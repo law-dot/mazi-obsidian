@@ -1,0 +1,1611 @@
+import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
+import { CharacterStore } from './store'
+import { ForeshadowingStore } from './foreshadowingStore'
+import { DictionaryStore } from './dictionaryStore'
+import { CardsView, VIEW_TYPE_CARDS } from './views/cardsView'
+import { GraphView, VIEW_TYPE_GRAPH } from './views/graphView'
+import { TimelineView, VIEW_TYPE_TIMELINE } from './views/timelineView'
+import {
+  ForeshadowingView,
+  VIEW_TYPE_FORESHADOWING
+} from './views/foreshadowingView'
+import { SnowflakeView, VIEW_TYPE_SNOWFLAKE } from './views/snowflakeView'
+import { ChapterTreeView, VIEW_TYPE_CHAPTER_TREE } from './views/chapterTreeView'
+import { OutlineView, VIEW_TYPE_OUTLINE } from './views/outlineView'
+import { DictionaryView, VIEW_TYPE_DICTIONARY } from './views/dictionaryView'
+import { OrgChartView, VIEW_TYPE_ORG_CHART } from './views/orgChartView'
+import { EventView, VIEW_TYPE_EVENT } from './views/eventView'
+import { SceneView, VIEW_TYPE_SCENE } from './views/sceneView'
+import { ItemView, VIEW_TYPE_ITEM } from './views/itemView'
+import { EventStore } from './eventStore'
+import { SceneStore, ItemStore } from './sceneItemStore'
+import { CharacterStateStore } from './characterStateStore'
+import {
+  CharacterStateView,
+  VIEW_TYPE_CHARACTER_STATE
+} from './views/characterStateView'
+import { ChapterMetaStore } from './chapterMetaStore'
+import {
+  ChapterMetaView,
+  VIEW_TYPE_CHAPTER_META
+} from './views/chapterMetaView'
+import { ChapterMetaModal } from './ui/chapterMetaModal'
+import { WritingStatsStore } from './writingStatsStore'
+import { writeChapterWordCount, countWords } from './utils/wordCount'
+import { InspirationStore } from './inspirationStore'
+import { TodoStore } from './todoStore'
+import {
+  InspirationView,
+  VIEW_TYPE_INSPIRATION
+} from './views/inspirationView'
+import { InspirationModal } from './ui/inspirationModal'
+import { SnapshotStore } from './snapshotStore'
+import { SnapshotModal } from './ui/snapshotModal'
+import {
+  ConsistencyView,
+  VIEW_TYPE_CONSISTENCY
+} from './views/consistencyView'
+import {
+  BeatSheetView,
+  VIEW_TYPE_BEAT_SHEET
+} from './views/beatSheetView'
+import { RecycleBinStore } from './recycleBinStore'
+import {
+  RecycleBinView,
+  VIEW_TYPE_RECYCLE_BIN
+} from './views/recycleBinView'
+import { Exporter, DEFAULT_EXPORT_OPTIONS } from './exporter'
+import { MapStore } from './mapStore'
+import { MapView, VIEW_TYPE_MAP } from './views/mapView'
+import { SnippetStore } from './snippetStore'
+import { MaziCompletionSuggest } from './ui/completionSuggest'
+import { SnippetManagerModal } from './ui/snippetModal'
+import { LinkScanModal } from './ui/linkScanModal'
+import type { Character } from './types'
+import { CharacterModal } from './ui/characterModal'
+import { MaziMenuModal } from './ui/menuModal'
+import { HomeView, VIEW_TYPE_HOME } from './views/homeView'
+import { NavHistory, type NavEntry } from './utils/navHistory'
+import { ChapterStatsService } from './utils/chapterStats'
+import { ExplorerWordCountBadge } from './explorerBadge'
+import { ProjectService } from './projectService'
+import { ProjectWizardModal } from './ui/projectWizardModal'
+import { ResetProjectModal } from './ui/resetProjectModal'
+import { normalizeVaultPath, systemFilePaths, systemReadmePath } from './project'
+import { WritingContextBar } from './utils/writingContextBar'
+import { setEmptyGuideCompactProvider } from './utils/emptyGuide'
+
+/** 视图 type → 中文名，用于导航面包屑与返回按钮 */
+const VIEW_LABELS: Record<string, string> = {
+  [VIEW_TYPE_HOME]: '写作首页',
+  [VIEW_TYPE_CHAPTER_TREE]: '章节树',
+  [VIEW_TYPE_OUTLINE]: '大纲',
+  [VIEW_TYPE_CARDS]: '角色卡片',
+  [VIEW_TYPE_GRAPH]: '关系图谱',
+  [VIEW_TYPE_TIMELINE]: '时间线',
+  [VIEW_TYPE_FORESHADOWING]: '伏笔面板',
+  [VIEW_TYPE_SNOWFLAKE]: '雪花画布',
+  [VIEW_TYPE_DICTIONARY]: '设定词条',
+  [VIEW_TYPE_ORG_CHART]: '组织架构',
+  [VIEW_TYPE_EVENT]: '事件',
+  [VIEW_TYPE_SCENE]: '场景',
+  [VIEW_TYPE_ITEM]: '物品',
+  [VIEW_TYPE_CHARACTER_STATE]: '角色状态',
+  [VIEW_TYPE_CHAPTER_META]: '章节元数据',
+  [VIEW_TYPE_INSPIRATION]: '灵感',
+  [VIEW_TYPE_CONSISTENCY]: '一致性检查',
+  [VIEW_TYPE_BEAT_SHEET]: '故事节拍',
+  [VIEW_TYPE_RECYCLE_BIN]: '回收站',
+  [VIEW_TYPE_MAP]: '地图'
+}
+
+/** 这些设置项都是 vault 内路径，读写时统一规范化，避免尾部斜杠导致匹配失效 */
+const PATH_SETTING_KEYS = [
+  'characterFolder', 'timelineFile', 'foreshadowingFile', 'snowflakeFile',
+  'snowflakeCanvasFile', 'snowflakeFolder', 'chapterRoot', 'outlineRoot',
+  'dictionaryRoot', 'eventRoot', 'sceneRoot', 'itemRoot', 'characterStateFile',
+  'writingStatsFile', 'inspirationFile', 'todoFile', 'beatSheetFile',
+  'recycleBinRoot', 'snapshotRoot', 'exportRoot', 'mapRoot', 'snippetFile',
+  'projectRoot', 'systemRoot'
+] as const
+
+export interface PluginData {
+  settings: MaziSettings
+  /** 关系图谱里每个角色节点的坐标，按角色名索引 */
+  positions: Record<string, { x: number; y: number }>
+  /** 无感引导的运行态：用户选择"不再提示"的条目 */
+  guidance: {
+    /** 已忽略的相似名称对，key 为排序后的 "a|b" */
+    dismissedNamePairs: string[]
+    /** 已忽略的术语揭示 id，如 "want-need" */
+    dismissedTerms: string[]
+  }
+  /** 写作首页记住的「上次停在这一章」，用于上下文跟随 */
+  lastChapterPath?: string
+  /** 项目开始日期自动锚点：项目开始日期留空时，记下首次打开首页那天 */
+  projectStartAuto?: string
+  /** 旧插件目录里的历史快照是否已迁入库内（成功后只做一次，避免清理后重启又复活） */
+  legacySnapshotMigrated?: boolean
+}
+
+export default class MaziPlugin extends Plugin {
+  data: PluginData = {
+    settings: { ...DEFAULT_SETTINGS },
+    positions: {},
+    guidance: { dismissedNamePairs: [], dismissedTerms: [] },
+    lastChapterPath: '',
+    projectStartAuto: '',
+    legacySnapshotMigrated: false
+  }
+  store!: CharacterStore
+  foreshadowingStore!: ForeshadowingStore
+  dictionaryStore!: DictionaryStore
+  eventStore!: EventStore
+  sceneStore!: SceneStore
+  itemStore!: ItemStore
+  characterStateStore!: CharacterStateStore
+  chapterMetaStore!: ChapterMetaStore
+  writingStatsStore!: WritingStatsStore
+  inspirationStore!: InspirationStore
+  todoStore!: TodoStore
+  snapshotStore!: SnapshotStore
+  recycleBinStore!: RecycleBinStore
+  exporter!: Exporter
+  mapStore!: MapStore
+  snippetStore!: SnippetStore
+  completionSuggest!: MaziCompletionSuggest
+  /** 底部状态栏「本章上下文」常驻条 */
+  writingContextBar!: WritingContextBar
+  /** 文件树 / 章节树 / 首页共用的章节统计（一次遍历，带缓存） */
+  chapterStats!: ChapterStatsService
+  /** Obsidian 原生文件管理器里的字数标注 */
+  explorerBadge!: ExplorerWordCountBadge
+  /** 初始化 / 系统数据整理 / 清空重置 */
+  projectService!: ProjectService
+  /** 本次会话已提示过的系统数据文件，避免反复弹 Notice */
+  private readonly warnedSystemFiles = new Set<string>()
+
+  /** 视图导航历史：支撑「返回上一处」与面包屑 */
+  readonly navHistory = new NavHistory()
+  private suppressNavPush = false
+
+  /** 卸载标记：所有延迟回调执行前先检查，避免卸载后继续写文件 / 打开面板 */
+  private _unloaded = false
+  /** 全新安装（首次加载时还没有 data.json）：只弹一次插件设置页 */
+  private isFreshInstall = false
+  /** 删除拦截的临时绕过深度（回收站彻底删除时用），支持嵌套 */
+  private bypassDeleteDepth = 0
+  /** 所有延迟任务句柄，onunload 统一清理 */
+  private readonly timers = new Set<number>()
+  private navHistoryUnsubscribe: (() => void) | null = null
+  /** 字数字段定时器：按章节 path 独立防抖 */
+  private readonly wordCountTimers = new Map<string, number>()
+  /** 章节版本快照定时器：按章节 path 独立 30 秒防抖 */
+  private readonly chapterSnapshotTimers = new Map<string, number>()
+  /** 全库总字数快照：聚合值只需一个全局定时器 */
+  private statsTimer: number | null = null
+  private statsTask: (() => Promise<void>) | null = null
+  /**
+   * 全书字数基线：path -> 实时正文字数。启动时 / 章节结构变化后全量重建一次，
+   * 编辑时只对当前章做「新字数 - 旧字数」的增量更新，不再每次遍历读全书。
+   */
+  private readonly wordBaseline = new Map<string, number>()
+  private wordBaselineTotal = 0
+  private wordBaselineReady = false
+  private wordBaselineBuilding: Promise<void> | null = null
+  private completionTimer: number | null = null
+  private editorTimer: number | null = null
+
+  // 记录被覆写的删除方法：原始引用 + 本次注入的包装器。
+  // onunload 时仅当“当前方法仍是我们的包装器”才还原，避免覆盖后来插件的补丁（LIFO）。
+  private _origVaultDelete: ((...args: unknown[]) => unknown) | null = null
+  private _vaultDeleteWrapper: ((...args: unknown[]) => unknown) | null = null
+  private _origAdapterTrash: ((path: string) => unknown) | null = null
+  private _adapterTrashWrapper: ((path: string) => unknown) | null = null
+  private _origAdapterRemove: ((path: string) => unknown) | null = null
+  private _adapterRemoveWrapper: ((path: string) => unknown) | null = null
+
+  async onload(): Promise<void> {
+    await this.loadPluginData()
+    this.store = new CharacterStore(this.app, () => this.data.settings)
+    this.foreshadowingStore = new ForeshadowingStore(
+      this.app,
+      () => this.data.settings.foreshadowingFile
+    )
+    this.dictionaryStore = new DictionaryStore(this.app, () => ({
+      dictionaryRoot: this.data.settings.dictionaryRoot
+    }))
+    this.eventStore = new EventStore(this.app, () => ({
+      eventRoot: this.data.settings.eventRoot
+    }))
+    this.sceneStore = new SceneStore(this.app, () => this.data.settings.sceneRoot)
+    this.itemStore = new ItemStore(this.app, () => this.data.settings.itemRoot)
+    this.characterStateStore = new CharacterStateStore(
+      this.app,
+      () => this.data.settings.characterStateFile
+    )
+    this.chapterMetaStore = new ChapterMetaStore(
+      this.app,
+      () => this.data.settings.chapterRoot
+    )
+    this.writingStatsStore = new WritingStatsStore(
+      this.app,
+      () => this.data.settings.writingStatsFile,
+      () => this.data.settings.dailyGoal
+    )
+    this.inspirationStore = new InspirationStore(
+      this.app,
+      () => this.data.settings.inspirationFile
+    )
+    this.todoStore = new TodoStore(
+      this.app,
+      () => this.data.settings.todoFile
+    )
+    this.snapshotStore = new SnapshotStore(
+      this.app,
+      () => this.data.settings.snapshotRoot,
+      `${this.app.vault.configDir}/plugins/${this.manifest.id}/snapshots`
+    )
+    this.recycleBinStore = new RecycleBinStore(
+      this.app,
+      () => this.data.settings.recycleBinRoot,
+      () => this.data.settings.recycleBinDays,
+      () => this.data.settings.chapterRoot,
+      (fn) => this.withDeleteBypass(fn)
+    )
+    this.exporter = new Exporter(this.app)
+    this.mapStore = new MapStore(
+      this.app,
+      () => this.data.settings.mapRoot || '小说/地图',
+      () => this.data.settings.sceneRoot || '小说/场景'
+    )
+    this.snippetStore = new SnippetStore(
+      this.app,
+      () => this.data.settings.snippetFile || '小说/补全短语.md'
+    )
+    this.completionSuggest = new MaziCompletionSuggest(this.app, this)
+    this.registerEditorSuggest(this.completionSuggest)
+
+    // 空状态引导卡按项目模式分级：正式写作→精简占位，体验模式→完整教学引导
+    setEmptyGuideCompactProvider(() => this.data.settings.projectMode === 'formal')
+
+    // 底部状态栏「本章上下文」：写作时就近看到当前章节的角色/场景/物品
+    this.writingContextBar = new WritingContextBar(this)
+    // 切换文件 / 切换标签页时刷新上下文条
+    this.registerEvent(
+      this.app.workspace.on('file-open', () => this.writingContextBar.schedule())
+    )
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', () =>
+        this.writingContextBar.schedule()
+      )
+    )
+    // 章节元数据（frontmatter）改动后，metadataCache 更新会触发此事件
+    this.registerEvent(
+      this.app.metadataCache.on('changed', (file) => {
+        const root = this.chapterRootPath()
+        if (file.path.startsWith(`${root}/`)) this.writingContextBar.schedule()
+      })
+    )
+
+    // 章节统计：优先读 frontmatter 字数字段，文件树标注与后续首页统计共用
+    this.chapterStats = new ChapterStatsService(
+      this.app,
+      () => this.chapterRootPath(),
+      () => this.data.settings.wordCountField || '字数',
+      (path) => this.isInternalPath(path)
+    )
+    this.projectService = new ProjectService(this)
+    this.explorerBadge = new ExplorerWordCountBadge(
+      this.app,
+      this,
+      this.chapterStats,
+      () => this.data.settings.showExplorerWordCount !== false,
+      () => this.chapterRootPath(),
+      () => normalizeVaultPath(this.data.settings.systemRoot || ''),
+      () => this.data.settings.hideSystemFolder === true,
+      () => this.warnSystemFolderClick()
+    )
+
+    // 补全索引：启动后构建一次，卡片或常用语变化时延迟重建
+    this.app.workspace.onLayoutReady(() => {
+      if (this._unloaded) return
+      void this.refreshCompletionIndex()
+      this.writingContextBar.schedule()
+      // 导航历史变化时刷新标题栏；保存退订函数，onunload 时解绑
+      this.navHistoryUnsubscribe = this.navHistory.onChange(() =>
+        this.refreshHeaderNav()
+      )
+      // 写作首页作为默认落地页；activateView 会检测已存在则不重复打开
+      if (this.data.settings.openHomeOnStartup !== false) {
+        void this.activateView(VIEW_TYPE_HOME)
+      }
+      // 会话恢复等情况下，给已经打开着的面板补上返回按钮
+      this.later(() => this.refreshHeaderNav(), 300)
+      // 文件树此时已渲染，启动字数标注（内部还有 200ms 首次刷新延迟）
+      this.explorerBadge.start()
+      // 把旧插件目录里的历史快照迁入库内（只复制、不删除原件）
+      this.later(() => void this.migrateLegacySnapshots(), 6000)
+      // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
+      this.applySystemFolderVisibility()
+    })
+
+    // 新装插件第一次使用：只打开本插件的设置页。
+    // 用户看过设置后自行决定初始化 / 清空 / 改路径，插件不自动改动库内任何内容。
+    if (this.isFreshInstall) {
+      this.later(() => {
+        if (this._unloaded) return
+        this.openPluginSettings()
+      }, 1800)
+    }
+
+    // 误打开系统数据文件时给一次提示（每个文件每次会话只提示一次）
+    this.registerEvent(
+      this.app.workspace.on('file-open', (file) => {
+        if (this._unloaded || !file) return
+        if (this.data.settings.warnOnSystemFileOpen === false) return
+        if (!this.isSystemFilePath(file.path)) return
+        if (this.warnedSystemFiles.has(file.path)) return
+        this.warnedSystemFiles.add(file.path)
+        new Notice(
+          '这是码字助手的系统数据文件，内部含 JSON 数据块，请勿手动编辑。请通过插件面板修改。',
+          8000
+        )
+      })
+    )
+    const isCompletionSource = (path: string): boolean => {
+      const settings = this.data.settings
+      // 插件自己生成的快照 / 回收站 / 导出文件不参与补全索引，
+      // 否则「角色目录留空=全库扫描」时每 30 秒一次快照都会触发全量重建
+      if (this.isInternalPath(path)) return false
+      // 角色目录留空表示全库扫描，任何 md 变化都可能影响补全
+      if (!(settings.characterFolder || '').trim()) return path.endsWith('.md')
+      const roots = [
+        settings.characterFolder,
+        settings.sceneRoot,
+        settings.itemRoot,
+        settings.dictionaryRoot
+      ]
+        .map((item) => (item || '').trim())
+        .filter(Boolean)
+      if (roots.some((root) => path.startsWith(`${root}/`))) return true
+      return path === (settings.snippetFile || '小说/补全短语.md')
+    }
+    const scheduleCompletionRefresh = (file?: TAbstractFile) => {
+      if (this._unloaded) return
+      if (file?.path && !isCompletionSource(file.path)) return
+      this.clearTimer(this.completionTimer)
+      this.completionTimer = this.later(() => {
+        this.completionTimer = null
+        void this.refreshCompletionIndex()
+      }, 600)
+    }
+    this.registerEvent(this.app.vault.on('create', scheduleCompletionRefresh))
+    this.registerEvent(this.app.vault.on('modify', scheduleCompletionRefresh))
+    this.registerEvent(this.app.vault.on('delete', scheduleCompletionRefresh))
+    this.registerEvent(this.app.vault.on('rename', scheduleCompletionRefresh))
+
+    // 章节的新建 / 删除 / 重命名会让字数基线的文件集合失效，下次快照全量重建一次
+    const invalidateOnStructure = (file: TAbstractFile, oldPath?: string) => {
+      if (this._unloaded) return
+      if (file.path && this.isChapterPath(file.path)) this.invalidateWordBaseline()
+      else if (oldPath && this.isChapterPath(oldPath)) this.invalidateWordBaseline()
+    }
+    this.registerEvent(this.app.vault.on('create', invalidateOnStructure))
+    this.registerEvent(this.app.vault.on('delete', invalidateOnStructure))
+    this.registerEvent(this.app.vault.on('rename', invalidateOnStructure))
+
+    // 劫持所有可能的删除路径：vault.delete + vault.adapter.trash + vault.adapter.remove
+    // 可通过设置关闭；接管失败时「拒绝删除」而不是回退到原始删除，
+    // 避免用户以为已进回收站、实际被永久删除。
+    const chapterRoot = () => this.chapterRootPath()
+
+    const shouldIntercept = (path: string): boolean => {
+      if (this._unloaded || this.bypassDeleteDepth > 0) return false
+      if (this.data.settings.interceptChapterDelete === false) return false
+      if (!path) return false
+      // 回收站 / 快照 / 导出目录里的文件必须能被正常删除（即使被配置在正文目录下），
+      // 否则「彻底删除」会被再次移回回收站，形成无限复活
+      if (this.isInternalPath(path)) return false
+      return (
+        path.startsWith(chapterRoot() + '/') && path.toLowerCase().endsWith('.md')
+      )
+    }
+
+    const doMoveToBin = async (path: string): Promise<boolean> => {
+      if (!shouldIntercept(path)) return false
+      const fileObj = this.app.vault.getAbstractFileByPath(path)
+      if (!(fileObj instanceof TFile)) {
+        throw new Error(`找不到章节文件：${path}`)
+      }
+      await this.recycleBinStore.moveToBin(fileObj)
+      new Notice(`章节已移到插件回收站：${path.replace(/^.*\//, '')}`)
+      return true
+    }
+
+    /** fail-closed：任何失败都中止删除，绝不再透传给原始删除方法 */
+    const interceptOrReject = async (path: string): Promise<boolean> => {
+      if (!shouldIntercept(path)) return false
+      try {
+        await doMoveToBin(path)
+        return true
+      } catch (err) {
+        console.error('[mazi] 移入回收站失败，已中止删除', path, err)
+        new Notice(
+          `删除已中止：无法把章节移入回收站（${(err as Error).message}）`,
+          6000
+        )
+        return true // 请求已消费：不删除、不再透传
+      }
+    }
+
+    // 1. 劫持 vault.delete（章节树代码、命令面板删除走这条路）
+    const vaultAny = this.app.vault as unknown as {
+      delete: (file: unknown, ...rest: unknown[]) => Promise<unknown>
+    }
+    const originalVaultDelete = vaultAny.delete.bind(this.app.vault)
+    this._origVaultDelete = originalVaultDelete
+    const vaultDeleteWrapper = async (file: unknown, ...rest: unknown[]) => {
+      const f = file as { path?: string } | null
+      if (f?.path && (await interceptOrReject(f.path))) return
+      return originalVaultDelete(file, ...rest)
+    }
+    this._vaultDeleteWrapper = vaultDeleteWrapper
+    vaultAny.delete = vaultDeleteWrapper
+
+    // 2. 劫持 vault.adapter.trash（Obsidian 文件管理器右键 → 系统回收站 走这条路）
+    const adapterAny = this.app.vault.adapter as unknown as {
+      trash?: (path: string) => Promise<unknown>
+      remove?: (path: string) => Promise<unknown>
+    }
+    if (adapterAny.trash) {
+      const originalTrash = adapterAny.trash.bind(this.app.vault.adapter)
+      this._origAdapterTrash = originalTrash
+      // 透传全部参数：adapter.trash(path, system) 的第二个参数决定是系统回收站
+      // 还是库内 .trash，丢掉会让「一键清空」退化为库内回收站
+      const trashWrapper = async (path: string, ...rest: unknown[]) => {
+        if (await interceptOrReject(path)) return
+        return (originalTrash as (...args: unknown[]) => Promise<unknown>)(
+          path,
+          ...rest
+        )
+      }
+      this._adapterTrashWrapper = trashWrapper
+      adapterAny.trash = trashWrapper
+    }
+    // 3. 劫持 vault.adapter.remove（有些 Obsidian 版本直接删）
+    if (adapterAny.remove) {
+      const originalRemove = adapterAny.remove.bind(this.app.vault.adapter)
+      this._origAdapterRemove = originalRemove
+      const removeWrapper = async (path: string, ...rest: unknown[]) => {
+        if (await interceptOrReject(path)) return
+        return (originalRemove as (...args: unknown[]) => Promise<unknown>)(
+          path,
+          ...rest
+        )
+      }
+      this._adapterRemoveWrapper = removeWrapper
+      adapterAny.remove = removeWrapper
+    }
+
+    this.registerView(VIEW_TYPE_HOME, (leaf) => new HomeView(leaf, this))
+    this.registerView(VIEW_TYPE_CARDS, (leaf) => new CardsView(leaf, this))
+    this.registerView(VIEW_TYPE_GRAPH, (leaf) => new GraphView(leaf, this))
+    this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this))
+    this.registerView(VIEW_TYPE_FORESHADOWING, (leaf) => new ForeshadowingView(leaf, this))
+    this.registerView(VIEW_TYPE_SNOWFLAKE, (leaf) => new SnowflakeView(leaf, this))
+    this.registerView(VIEW_TYPE_CHAPTER_TREE, (leaf) => new ChapterTreeView(leaf, this))
+    this.registerView(VIEW_TYPE_OUTLINE, (leaf) => new OutlineView(leaf, this))
+    this.registerView(VIEW_TYPE_DICTIONARY, (leaf) => new DictionaryView(leaf, this))
+    this.registerView(VIEW_TYPE_ORG_CHART, (leaf) => new OrgChartView(leaf, this))
+    this.registerView(VIEW_TYPE_EVENT, (leaf) => new EventView(leaf, this))
+    this.registerView(VIEW_TYPE_SCENE, (leaf) => new SceneView(leaf, this))
+    this.registerView(VIEW_TYPE_ITEM, (leaf) => new ItemView(leaf, this))
+    this.registerView(
+      VIEW_TYPE_CHARACTER_STATE,
+      (leaf) => new CharacterStateView(leaf, this)
+    )
+    this.registerView(
+      VIEW_TYPE_CHAPTER_META,
+      (leaf) => new ChapterMetaView(leaf, this)
+    )
+    this.registerView(
+      VIEW_TYPE_INSPIRATION,
+      (leaf) => new InspirationView(leaf, this)
+    )
+    this.registerView(
+      VIEW_TYPE_CONSISTENCY,
+      (leaf) => new ConsistencyView(leaf, this)
+    )
+    this.registerView(
+      VIEW_TYPE_BEAT_SHEET,
+      (leaf) => new BeatSheetView(leaf, this)
+    )
+    this.registerView(
+      VIEW_TYPE_RECYCLE_BIN,
+      (leaf) => new RecycleBinView(leaf, this)
+    )
+    this.registerView(VIEW_TYPE_MAP, (leaf) => new MapView(leaf, this))
+
+    // 右键菜单：选中正文文字 → 加入伏笔
+    ForeshadowingView.registerEditorMenu(this, this.foreshadowingStore)
+
+    // 监听 1：编辑器内容变化（用户输入立即触发，不等自动保存）
+    // 与监听 2 共享同一个全库字数防抖任务，一次输入只做一次全库读取。
+    this.registerEvent(
+      this.app.workspace.on('editor-change', (editor, view) => {
+        if (this._unloaded) return
+        const file = view.file
+        if (!file || !this.isChapterPath(file.path)) return
+        this.clearTimer(this.editorTimer)
+        this.editorTimer = this.later(() => {
+          this.editorTimer = null
+          const content = editor.getValue()
+          this.scheduleStatsSnapshot(() =>
+            this.recordSnapshotWithEditor(content, file)
+          )
+        }, 1500)
+      })
+    )
+
+    // 监听 2：文件 modify（处理非编辑器来源的修改）
+    this.registerEvent(
+      this.app.vault.on('modify', (f) => {
+        if (this._unloaded || !(f instanceof TFile)) return
+        if (!this.isChapterPath(f.path)) return
+
+        // 字数字段：按章节独立防抖，连续改多章不会再只更新最后一章
+        this.clearTimer(this.wordCountTimers.get(f.path) ?? null)
+        this.wordCountTimers.set(
+          f.path,
+          this.later(() => {
+            this.wordCountTimers.delete(f.path)
+            void writeChapterWordCount(
+              this.app,
+              f,
+              this.data.settings.wordCountField || '字数'
+            )
+          }, 1500)
+        )
+
+        // 全库总字数快照：与 editor-change 共享防抖（后触发者覆盖前者）。
+        // 外部修改只重读这一个文件做增量；编辑器来源由 recordSnapshotWithEditor 用实时内容算。
+        this.scheduleStatsSnapshot(() => this.recordSnapshot(f))
+
+        // 版本快照：每章独立 30 秒防抖
+        this.clearTimer(this.chapterSnapshotTimers.get(f.path) ?? null)
+        this.chapterSnapshotTimers.set(
+          f.path,
+          this.later(() => {
+            this.chapterSnapshotTimers.delete(f.path)
+            void this.snapshotStore.snapshot(f)
+          }, 30_000)
+        )
+      })
+    )
+
+    // 手动命令：立即记录码字快照
+    this.addCommand({
+      id: 'record-writing-snapshot',
+      name: '立即记录码字快照',
+      callback: () => {
+        void (async () => {
+          await this.recordSnapshot()
+          new Notice('快照已记录')
+        })()
+      }
+    })
+
+    // 灵感速记：打开面板
+    this.addCommand({
+      id: 'open-inspiration',
+      name: '打开灵感速记',
+      callback: () => {
+        void this.app.workspace.getRightLeaf(false)!.setViewState({
+          type: VIEW_TYPE_INSPIRATION,
+          active: true
+        })
+        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
+      }
+    })
+
+    // 灵感速记：快速记录（弹窗，可绑全局快捷键）
+    this.addCommand({
+      id: 'quick-inspiration',
+      name: '记录灵感',
+      callback: () => {
+        new InspirationModal(this.app, null, ({ content, tags }) => {
+          void this.inspirationStore!.add(content, tags).then(() => {
+            new Notice('灵感已记录')
+          })
+        }).open()
+      }
+    })
+
+    // 章节版本快照：查看当前章节历史
+    this.addCommand({
+      id: 'view-chapter-snapshots',
+      name: '查看当前章节历史版本',
+      callback: () => {
+        const file = this.app.workspace.getActiveFile()
+        if (!file) {
+          new Notice('没有打开的文件')
+          return
+        }
+        const root = this.chapterRootPath()
+        if (!file.path.startsWith(root + '/')) {
+          new Notice('当前文件不在正文章节目录下')
+          return
+        }
+        new SnapshotModal(this.app, this, file).open()
+      }
+    })
+
+    // 章节版本快照：手动给当前章节打一次快照
+    this.addCommand({
+      id: 'manual-chapter-snapshot',
+      name: '手动保存当前章节快照',
+      callback: () => {
+        void (async () => {
+          const file = this.app.workspace.getActiveFile()
+          if (!file) return
+          const root = this.chapterRootPath()
+          if (!file.path.startsWith(root + '/')) {
+            new Notice('当前文件不在正文章节目录下')
+            return
+          }
+          const ok = await this.snapshotStore!.snapshot(file)
+          new Notice(ok ? '快照已保存' : '内容与最新快照相同，已跳过')
+        })()
+      }
+    })
+
+    // 编辑器右键菜单：查看历史版本
+    this.registerEvent(
+      this.app.workspace.on('editor-menu', (menu, editor, view) => {
+        const file = view.file
+        if (!file) return
+        const root = this.chapterRootPath()
+        if (!file.path.startsWith(root + '/')) return
+
+        const selected = editor.getSelection().trim()
+        if (selected) {
+          menu.addItem((item) => {
+            item
+              .setTitle('加入补全')
+              .setIcon('sparkles')
+              .onClick(() => {
+                void (async () => {
+                  const added = await this.snippetStore.add(selected)
+                  new Notice(added ? '已加入补全' : '这条常用语已存在')
+                  this.refreshCompletionIndex()
+                })()
+              })
+          })
+        }
+
+        menu.addItem((item) => {
+          item
+            .setTitle('查看历史版本')
+            .setIcon('history')
+            .onClick(() => {
+              new SnapshotModal(this.app, this, file).open()
+            })
+        })
+        menu.addItem((item) => {
+          item
+            .setTitle('保存版本快照')
+            .setIcon('save')
+            .onClick(() => {
+              void this.snapshotStore!.snapshot(file).then((ok) => {
+                new Notice(ok ? '快照已保存' : '内容与最新快照相同，已跳过')
+              })
+            })
+        })
+      })
+    )
+
+    // 常用语补全库：管理入口
+    this.addCommand({
+      id: 'open-snippets',
+      name: '管理常用语补全',
+      callback: () => {
+        new SnippetManagerModal(this.app, this).open()
+      }
+    })
+
+    // 把正文中已登记的角色/场景/物品名转成链接
+    this.addCommand({
+      id: 'scan-links',
+      name: '扫描正文并转成链接',
+      callback: () => {
+        new LinkScanModal(this.app, this).open()
+      }
+    })
+
+    // 一致性检查：打开面板
+    this.addCommand({
+      id: 'open-consistency',
+      name: '打开一致性检查',
+      callback: () => {
+        void this.app.workspace.getRightLeaf(false)!.setViewState({
+          type: VIEW_TYPE_CONSISTENCY,
+          active: true
+        })
+        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
+      }
+    })
+
+    // 故事节拍表：打开面板
+    this.addCommand({
+      id: 'open-beat-sheet',
+      name: '打开故事节拍表',
+      callback: () => {
+        void this.app.workspace.getRightLeaf(false)!.setViewState({
+          type: VIEW_TYPE_BEAT_SHEET,
+          active: true
+        })
+        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
+      }
+    })
+
+    // 章节回收站：打开面板
+    this.addCommand({
+      id: 'open-recycle-bin',
+      name: '打开章节回收站',
+      callback: () => {
+        void this.app.workspace.getRightLeaf(false)!.setViewState({
+          type: VIEW_TYPE_RECYCLE_BIN,
+          active: true
+        })
+        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
+      }
+    })
+
+    // 手动清理回收站
+    this.addCommand({
+      id: 'cleanup-recycle-bin',
+      name: '立即清理过期回收站项目',
+      callback: () => {
+        void (async () => {
+          const n = await this.recycleBinStore.autoCleanup()
+          new Notice(n > 0 ? `已清理 ${n} 项` : '没有过期项目')
+        })()
+      }
+    })
+
+    // 导出当前卷（基于当前激活的章节文件所在卷）
+    this.addCommand({
+      id: 'export-current-volume',
+      name: '导出当前卷',
+      callback: () => {
+        void (async () => {
+          const active = this.app.workspace.getActiveFile()
+          const chapterRoot = this.chapterRootPath()
+          if (active && active.path.startsWith(chapterRoot + '/')) {
+            const rel = active.path.slice(chapterRoot.length + 1)
+            const parts = rel.split('/')
+            if (parts.length >= 2) {
+              const vol = parts[0]
+              const output = `${this.data.settings.exportRoot || '小说/导出'}/${vol}.txt`
+              try {
+                const opts = this.buildExportOpts()
+                const r = await this.exporter.exportVolume(
+                  `${chapterRoot}/${vol}`,
+                  output,
+                  opts
+                )
+                this.notifyExportDone(
+                  output,
+                  `导出成功：${vol} · ${r.chapterCount} 章 · ${r.wordCount} 字`
+                )
+              } catch (err) {
+                new Notice(`导出失败：${(err as Error).message}`)
+              }
+            }
+          } else {
+            new Notice('请先打开某卷下的章节文件，或用章节树右键导出')
+          }
+        })()
+      }
+    })
+
+    // 导出全书
+    this.addCommand({
+      id: 'export-whole-book',
+      name: '导出全书为单个 txt',
+      callback: () => void this.exportWholeBook()
+    })
+
+    // 打开地图面板
+    this.addCommand({
+      id: 'open-map-view',
+      name: '打开地图面板',
+      callback: () => {
+        void this.activateView(VIEW_TYPE_MAP, 'right')
+      }
+    })
+
+    // 启动时补算所有章节字数（字数字段缺失或为 0 的）
+    this.later(() => void this.refreshAllWordCounts(), 3000)
+
+    // 启动时自动清理回收站过期项目
+    this.later(() => {
+      void this.recycleBinStore.autoCleanup().then((n: number) => {
+        if (n > 0) console.info(`[mazi] 回收站自动清理了 ${n} 项`)
+      })
+    }, 5000)
+
+    // 左侧羽毛图标：直接打开写作首页（首页里有「全部功能」进入菜单）
+    this.addRibbonIcon('feather', '码字助手 · 写作首页', () => {
+      void this.activateView(VIEW_TYPE_HOME)
+    })
+
+    this.addCommand({
+      id: 'open-home',
+      name: '打开写作首页',
+      callback: () => void this.activateView(VIEW_TYPE_HOME)
+    })
+
+    this.addCommand({
+      id: 'nav-back',
+      name: '返回上一处面板',
+      checkCallback: (checking) => {
+        const can = this.navHistory.canBack()
+        if (!checking && can) void this.goBack()
+        return can
+      }
+    })
+    this.addCommand({
+      id: 'nav-forward',
+      name: '前进到下一处面板',
+      checkCallback: (checking) => {
+        const can = this.navHistory.canForward()
+        if (!checking && can) void this.goForward()
+        return can
+      }
+    })
+
+    this.addCommand({
+      id: 'new-character',
+      name: '新建角色',
+      callback: () => this.openCharacter(null)
+    })
+    this.addCommand({
+      id: 'open-character-cards',
+      name: '打开角色卡片',
+      callback: () => void this.activateView(VIEW_TYPE_CARDS)
+    })
+    this.addCommand({
+      id: 'open-relationship-graph',
+      name: '打开关系图谱',
+      callback: () => void this.activateView(VIEW_TYPE_GRAPH)
+    })
+    this.addCommand({
+      id: 'open-timeline',
+      name: '打开时间线',
+      callback: () => void this.activateView(VIEW_TYPE_TIMELINE)
+    })
+    this.addCommand({
+      id: 'open-foreshadowing',
+      name: '打开伏笔面板',
+      callback: () => void this.activateView(VIEW_TYPE_FORESHADOWING, 'right')
+    })
+    this.addCommand({
+      id: 'open-snowflake',
+      name: '打开雪花画布',
+      callback: () => void this.activateView(VIEW_TYPE_SNOWFLAKE)
+    })
+    this.addCommand({
+      id: 'open-chapter-tree',
+      name: '打开章节树',
+      callback: () => void this.activateView(VIEW_TYPE_CHAPTER_TREE)
+    })
+    this.addCommand({
+      id: 'open-outline',
+      name: '打开大纲总览',
+      callback: () => void this.activateView(VIEW_TYPE_OUTLINE)
+    })
+    this.addCommand({
+      id: 'open-dictionary',
+      name: '打开设定/词条',
+      callback: () => void this.activateView(VIEW_TYPE_DICTIONARY)
+    })
+    this.addCommand({
+      id: 'open-org-chart',
+      name: '打开组织架构看板',
+      callback: () => void this.activateView(VIEW_TYPE_ORG_CHART)
+    })
+    this.addCommand({
+      id: 'open-event',
+      name: '打开事件面板',
+      callback: () => void this.activateView(VIEW_TYPE_EVENT)
+    })
+    this.addCommand({
+      id: 'open-scene',
+      name: '打开场景面板',
+      callback: () => void this.activateView(VIEW_TYPE_SCENE)
+    })
+    this.addCommand({
+      id: 'open-item',
+      name: '打开物品面板',
+      callback: () => void this.activateView(VIEW_TYPE_ITEM)
+    })
+    this.addCommand({
+      id: 'open-character-state',
+      name: '打开角色状态时间线',
+      callback: () => void this.activateView(VIEW_TYPE_CHARACTER_STATE)
+    })
+    this.addCommand({
+      id: 'open-chapter-meta',
+      name: '打开章节元数据总览',
+      callback: () => void this.activateView(VIEW_TYPE_CHAPTER_META)
+    })
+    this.addCommand({
+      id: 'edit-current-chapter-meta',
+      name: '编辑当前章节元数据',
+      callback: () => {
+        const file = this.app.workspace.getActiveFile()
+        if (!file) {
+          new Notice('当前没有打开的文件')
+          return
+        }
+        const root = this.chapterRootPath()
+        if (!file.path.startsWith(root + '/')) {
+          new Notice(`当前文件不在章节目录（${root}）下`)
+          return
+        }
+        new ChapterMetaModal(this.app, this, file).open()
+      }
+    })
+
+    this.addCommand({
+      id: 'open-system-readme',
+      name: '打开使用说明',
+      callback: () => void this.projectService.openSystemReadme()
+    })
+
+    this.addCommand({
+      id: 'refresh-system-readme',
+      name: '重新生成使用说明',
+      callback: () => {
+        void this.projectService.writeSystemReadme(true).then((r) => {
+          new Notice(
+            r === 'skipped'
+              ? '未生成使用说明：请先运行初始化向导'
+              : '使用说明已更新为最新版',
+            5000
+          )
+        })
+      }
+    })
+
+    this.addCommand({
+      id: 'init-project',
+      name: '初始化 / 修改写作项目',
+      callback: () => new ProjectWizardModal(this.app, this).open()
+    })
+
+    this.addCommand({
+      id: 'reset-project',
+      name: '清空项目并重新初始化',
+      callback: () => new ResetProjectModal(this.app, this).open()
+    })
+
+    this.addSettingTab(new MaziSettingTab(this.app, this))
+  }
+
+  /** 基线代数：重建期间若结构变化，丢弃这次结果重新来过 */
+  private wordBaselineGeneration = 0
+
+  /** 章节结构（新建/删除/重命名/切换根目录）变化后调用，下次快照全量重建一次 */
+  private invalidateWordBaseline(): void {
+    this.wordBaselineReady = false
+    this.wordBaselineGeneration++
+  }
+
+  /**
+   * 确保全书字数基线就绪：只在首次或结构变化后全量读一次磁盘。
+   * 并发调用共享同一次重建；期间发生结构变化则丢弃旧结果重试。
+   */
+  private async ensureWordBaseline(): Promise<void> {
+    while (!this.wordBaselineReady) {
+      if (this._unloaded) return
+      if (this.wordBaselineBuilding) {
+        await this.wordBaselineBuilding
+        continue
+      }
+      const generation = this.wordBaselineGeneration
+      this.wordBaselineBuilding = (async () => {
+        // 复用章节统计：它优先读 frontmatter「字数」字段（零文件 IO），缺失才读全文，
+        // 且已排除内部目录。与文件树标注 / 首页统计同源，口径一致、避免两套实现。
+        // 先失效一次，确保拿到的不是上次渲染留下的旧快照。
+        this.chapterStats.invalidate()
+        const snap = await this.chapterStats.get()
+        if (generation !== this.wordBaselineGeneration || this._unloaded) return
+        this.wordBaseline.clear()
+        for (const [path, words] of snap.perFile) {
+          if (this._unloaded) return
+          this.wordBaseline.set(path, words)
+        }
+        this.wordBaselineTotal = snap.words
+        this.wordBaselineReady = true
+      })()
+      try {
+        await this.wordBaselineBuilding
+      } finally {
+        this.wordBaselineBuilding = null
+      }
+    }
+  }
+
+  /** 单章字数变化：用差值更新基线，返回最新全书总字数 */
+  private applyWordDelta(path: string, newWords: number): number {
+    const old = this.wordBaseline.get(path) ?? 0
+    if (old !== newWords) {
+      this.wordBaselineTotal += newWords - old
+      this.wordBaseline.set(path, newWords)
+    }
+    return this.wordBaselineTotal
+  }
+
+  /**
+   * 写码字统计快照。默认复用内存基线，不再每次遍历读全书：
+   * - changedFile：外部修改来源，只读这一章并重算差值
+   * - forceRebuild：用户点「重算」时强制全量重建，保证手动触发是真实扫描
+   */
+  async recordSnapshot(changedFile?: TFile, forceRebuild = false): Promise<void> {
+    try {
+      if (forceRebuild) this.invalidateWordBaseline()
+      await this.ensureWordBaseline()
+      if (this._unloaded) return
+      let total = this.wordBaselineTotal
+      if (changedFile && this.isChapterPath(changedFile.path)) {
+        const n = countWords(await this.app.vault.read(changedFile))
+        total = this.applyWordDelta(changedFile.path, n)
+      }
+      await this.writingStatsStore.recordSnapshot(total)
+      // 主动通知所有码字统计视图刷新（metadataCache 可能滞后，绕开它）
+      this.refreshWritingStatsViews()
+    } catch (err) {
+      console.warn('[mazi] 记录码字快照失败', err)
+    }
+  }
+
+  /** 刷新写作首页（码字统计已迁入其中） */
+  refreshWritingStatsViews(): void {
+    this.app.workspace.getLeavesOfType(VIEW_TYPE_HOME).forEach((leaf) => {
+      ;(leaf.view as HomeView).debouncedRender()
+    })
+  }
+
+  /** 编辑器实时快照：当前章用 editor.getValue()，其余章复用字数基线，只读当前章 */
+  async recordSnapshotWithEditor(
+    currentContent: string,
+    currentFile: TFile
+  ): Promise<void> {
+    try {
+      await this.ensureWordBaseline()
+      if (this._unloaded) return
+      const total = this.applyWordDelta(
+        currentFile.path,
+        countWords(currentContent)
+      )
+      await this.writingStatsStore.recordSnapshot(total)
+      this.refreshWritingStatsViews()
+    } catch (err) {
+      console.warn('[mazi] 编辑器快照失败', err)
+    }
+  }
+
+  /** 启动时调用：为所有章节补算字数字段（已有且大于 0 的跳过） */
+  async refreshAllWordCounts(): Promise<void> {
+    try {
+      const root = this.chapterRootPath()
+      const field = this.data.settings.wordCountField || '字数'
+      const files = this.app.vault
+        .getMarkdownFiles()
+        .filter((f) => f.path.startsWith(root + '/'))
+      let updated = 0
+      for (const f of files) {
+        const fm = this.app.metadataCache.getFileCache(f)?.frontmatter
+        const existing = Number(fm?.[field]) || 0
+        if (existing > 0) continue
+        await writeChapterWordCount(this.app, f, field)
+        updated++
+      }
+      if (updated > 0) {
+        console.info(`[mazi] 已为 ${updated} 个章节补算字数`)
+        await this.recordSnapshot()
+      }
+    } catch (err) {
+      console.warn('[mazi] 补算字数失败', err)
+    }
+  }
+
+  /** 设置项（章节根目录 / 字数字段名 / 显示开关）变化后即时刷新文件树标注 */
+  refreshExplorerBadges(): void {
+    if (this._unloaded) return
+    this.chapterStats?.invalidate()
+    this.invalidateWordBaseline() // 章节根目录可能变了，字数基线需重建
+    this.explorerBadge?.refresh()
+  }
+
+  /** 导出全书为单个 txt。首页按钮 / 命令面板 / 全部功能菜单共用。 */
+  async exportWholeBook(): Promise<void> {
+    const chapterRoot = this.chapterRootPath()
+    const output = `${this.data.settings.exportRoot || '小说/导出'}/全书.txt`
+    try {
+      const r = await this.exporter.exportWholeBook(
+        chapterRoot,
+        output,
+        this.buildExportOpts()
+      )
+      this.notifyExportDone(
+        output,
+        r.chapterCount === 0
+          ? `导出完成，但没有找到章节：${chapterRoot}`
+          : `全书导出成功：${r.volumeCount} 卷 · ${r.chapterCount} 章 · ${r.wordCount} 字`,
+        r.chapterCount === 0
+      )
+    } catch (err) {
+      new Notice(`导出失败：${(err as Error).message}`, 8000)
+    }
+  }
+
+  /**
+   * 导出完成后的统一提示：显示磁盘绝对路径（库内路径用户无法直接定位），
+   * 并尽量自动打开成品。warn=true 时只提示不打开（用于 0 章等异常情况）。
+   */
+  notifyExportDone(output: string, summary: string, warn = false): void {
+    let abs = output
+    try {
+      const adapter = this.app.vault.adapter as { getFullPath?: (p: string) => string }
+      if (typeof adapter.getFullPath === 'function') abs = adapter.getFullPath(output)
+    } catch {
+      // 拿不到绝对路径时退回库内路径
+    }
+    // Notice 支持换行；拉长显示时间，方便复制路径
+    new Notice(`${summary}\n📁 ${abs}`, warn ? 12000 : 16000)
+    if (warn) return
+    void this.openExportFile(output)
+  }
+
+  /** 尽量在 Obsidian 中打开导出的 txt（新标签），失败不影响路径提示 */
+  private async openExportFile(output: string): Promise<void> {
+    try {
+      await this.app.workspace.openLinkText(output, '', true)
+    } catch {
+      // 某些配置下 txt 无法作为笔记打开；完整路径已在 Notice 中给出
+    }
+  }
+
+  /** 根据当前设置构建导出选项 */
+  buildExportOpts() {
+    return {
+      ...DEFAULT_EXPORT_OPTIONS,
+      indentSpaces: this.data.settings.exportIndentSpaces,
+      titlePrefix: this.data.settings.exportChapterPrefix || '第 '
+    }
+  }
+
+  onunload(): void {
+    this._unloaded = true
+
+    // 先停文件树标注：断开 observer、清定时器、移除所有注入属性
+    this.explorerBadge?.stop()
+
+    // 移除底部状态栏上下文条
+    this.writingContextBar?.destroy()
+
+    // 清理全部延迟任务：卸载后不再写快照、补算字数、重建索引或打开面板
+    for (const id of this.timers) window.clearTimeout(id)
+    this.timers.clear()
+    this.wordCountTimers.clear()
+    this.chapterSnapshotTimers.clear()
+    this.completionTimer = null
+    this.editorTimer = null
+    this.statsTimer = null
+    this.statsTask = null
+    this.wordBaseline.clear()
+    this.wordBaselineBuilding = null
+    this.navHistoryUnsubscribe?.()
+    this.navHistoryUnsubscribe = null
+
+    // 统一 detach 本插件所有视图（含此前遗漏的地图面板）
+    for (const type of Object.keys(VIEW_LABELS)) {
+      this.app.workspace.detachLeavesOfType(type)
+    }
+
+    // 还原被覆写的删除方法：仅当当前仍是我们的包装器时才还原，避免覆盖后来插件的补丁
+    const vaultAny = this.app.vault as unknown as {
+      delete: (...args: unknown[]) => unknown
+    }
+    if (
+      this._vaultDeleteWrapper &&
+      vaultAny.delete === this._vaultDeleteWrapper &&
+      this._origVaultDelete
+    ) {
+      vaultAny.delete = this._origVaultDelete
+    }
+    const adapterAny = this.app.vault.adapter as unknown as {
+      trash?: (...args: unknown[]) => unknown
+      remove?: (...args: unknown[]) => unknown
+    }
+    if (
+      this._adapterTrashWrapper &&
+      adapterAny.trash === this._adapterTrashWrapper &&
+      this._origAdapterTrash
+    ) {
+      adapterAny.trash = this._origAdapterTrash
+    }
+    if (
+      this._adapterRemoveWrapper &&
+      adapterAny.remove === this._adapterRemoveWrapper &&
+      this._origAdapterRemove
+    ) {
+      adapterAny.remove = this._origAdapterRemove
+    }
+  }
+
+  /**
+   * 打开「设置 → 第三方插件 → 本插件」标签页。
+   * app.setting 属于客户端内部 API，类型定义里没有声明，这里用 duck typing；
+   * 版本差异导致不可用时退回通用设置窗口，不抛错、不阻塞启动。
+   */
+  private openPluginSettings(): void {
+    const app = this.app as unknown as {
+      setting?: { open(): void; openTabById(id: string): unknown }
+      commands?: { executeCommandById(id: string): boolean }
+    }
+    try {
+      const pane = app.setting
+      if (
+        pane &&
+        typeof pane.open === 'function' &&
+        typeof pane.openTabById === 'function'
+      ) {
+        pane.open()
+        pane.openTabById(this.manifest.id)
+        return
+      }
+    } catch (err) {
+      console.warn('[mazi] 打开插件设置页失败，回退到通用设置窗口', err)
+    }
+    try {
+      app.commands?.executeCommandById('app:open-settings')
+    } catch (err) {
+      console.warn('[mazi] 无法打开设置窗口', err)
+    }
+  }
+
+  async loadPluginData(): Promise<void> {
+    const saved = (await this.loadData()) as Partial<PluginData> | null
+    // 首次安装时 data.json 尚不存在；此时只引导到设置页，不自动建目录 / 不清内容
+    this.isFreshInstall = saved === null
+    this.data = {
+      settings: { ...DEFAULT_SETTINGS, ...(saved?.settings ?? {}) },
+      positions: saved?.positions ?? {},
+      guidance: {
+        dismissedNamePairs: saved?.guidance?.dismissedNamePairs ?? [],
+        dismissedTerms: saved?.guidance?.dismissedTerms ?? []
+      },
+      lastChapterPath: saved?.lastChapterPath ?? '',
+      projectStartAuto: saved?.projectStartAuto ?? '',
+      legacySnapshotMigrated: saved?.legacySnapshotMigrated === true
+    }
+    this.cleanSettings()
+  }
+
+  async savePluginData(): Promise<void> {
+    this.cleanSettings()
+    await this.saveData(this.data)
+  }
+
+  openCharacter(character: Character | null): void {
+    new CharacterModal(this.app, this, character).open()
+  }
+
+  /** 打开「全部功能」菜单（写作首页里的入口调用） */
+  openMenu(): void {
+    new MaziMenuModal(this.app, this).open()
+  }
+
+  /** 角色/伏笔/时间线改动后，让已打开的面板重新读取数据 */
+  refreshViews(): void {
+    void this.refreshCompletionIndex()
+    this.app.workspace.getLeavesOfType(VIEW_TYPE_CARDS).forEach((leaf) => {
+      ;(leaf.view as CardsView).render()
+    })
+    this.app.workspace.getLeavesOfType(VIEW_TYPE_GRAPH).forEach((leaf) => {
+      ;(leaf.view as GraphView).render()
+    })
+    this.app.workspace.getLeavesOfType(VIEW_TYPE_FORESHADOWING).forEach((leaf) => {
+      ;(leaf.view as ForeshadowingView).reload()
+    })
+    // 时间线视图会在 onOpen 时读取一次，但时间线数据文件没有 vault.on('change') 触发
+    // 所以这里只在明确需要时通过 reload 按钮手动刷新
+  }
+
+  /** 重建输入补全索引 */
+  refreshCompletionIndex(): Promise<void> {
+    return this.completionSuggest
+      ? this.completionSuggest.refresh()
+      : Promise.resolve()
+  }
+
+  getPosition(name: string): { x: number; y: number } | undefined {
+    return this.data.positions[name]
+  }
+
+  setPosition(name: string, position: { x: number; y: number }): void {
+    this.data.positions[name] = position
+  }
+
+  async savePositions(): Promise<void> {
+    await this.savePluginData()
+  }
+
+  async activateView(type: string, location: 'tab' | 'right' = 'tab'): Promise<void> {
+    // 记录来路。goBack/goForward 触发的激活由 suppressNavPush 抑制，避免栈错乱。
+    if (!this.suppressNavPush) {
+      this.navHistory.push({ type, label: VIEW_LABELS[type] ?? type })
+    }
+
+    const existing = this.app.workspace.getLeavesOfType(type)
+    if (existing.length > 0) {
+      // revealLeaf 复用已存在的 leaf：视图 DOM 与滚动位置都保留，实现「跨面板不丢位置」
+      await this.app.workspace.revealLeaf(existing[0])
+      this.refreshHeaderNav()
+      return
+    }
+    let leaf: WorkspaceLeaf | null
+    if (location === 'right') {
+      leaf = this.app.workspace.getRightLeaf(false)
+    } else {
+      leaf = this.app.workspace.getLeaf('tab')
+    }
+    if (!leaf) {
+      new Notice('无法创建面板')
+      return
+    }
+    await leaf.setViewState({ type, active: true })
+    await this.app.workspace.revealLeaf(leaf)
+    this.refreshHeaderNav()
+  }
+
+  /** 返回上一处面板（对应「返回上一处面板」命令） */
+  async goBack(): Promise<void> {
+    const target = this.navHistory.back()
+    if (!target) return
+    await this.activateSuppressed(target.type)
+  }
+
+  /** 前进到下一处面板（对应「前进到下一处面板」命令） */
+  async goForward(): Promise<void> {
+    const target = this.navHistory.forward()
+    if (!target) return
+    await this.activateSuppressed(target.type)
+  }
+
+  /** 从某个具体视图返回它自己的上一处（标题栏返回按钮用） */
+  async goBackFrom(type: string): Promise<void> {
+    const target = this.navHistory.backFrom(type)
+    if (!target) return
+    await this.activateSuppressed(target.type)
+  }
+
+  /** 不写历史地激活视图（回退/前进专用） */
+  private async activateSuppressed(type: string): Promise<void> {
+    this.suppressNavPush = true
+    try {
+      await this.activateView(type)
+    } finally {
+      this.suppressNavPush = false
+    }
+    this.refreshHeaderNav()
+  }
+
+  /**
+   * 给所有已打开的码字助手面板，在 Obsidian 原生标题栏注入「← 返回」按钮与面包屑。
+   * 只改 .view-header —— 各视图 onOpen 只清空自己的内容区，不会覆盖这里。
+   */
+  refreshHeaderNav(): void {
+    if (this._unloaded) return
+    for (const type of Object.keys(VIEW_LABELS)) {
+      for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+        const viewEl = (leaf.view as unknown as { containerEl: HTMLElement }).containerEl
+        if (!viewEl) continue
+        const header = viewEl.querySelector(':scope > .view-header') as HTMLElement | null
+        if (!header) continue
+
+        const path = this.navHistory.pathFor(type)
+        const prev: NavEntry | null = path.length >= 2 ? path[path.length - 2] : null
+        const crumb =
+          path.map((e) => e.label).join(' › ') || VIEW_LABELS[type] || type
+
+        let nav = header.querySelector(':scope > .mazi-nav') as HTMLElement | null
+        if (!nav) {
+          nav = document.createElement('div')
+          nav.className = 'mazi-nav'
+          header.prepend(nav)
+        }
+        nav.empty()
+        const back = nav.createEl('button', {
+          cls: 'mazi-nav-back',
+          text: '←'
+        })
+        nav.createEl('span', { cls: 'mazi-nav-crumb', text: crumb })
+        if (prev) {
+          back.disabled = false
+          back.title = `返回：${prev.label}\n路径：${crumb}`
+          back.addEventListener('click', (ev) => {
+            ev.stopPropagation()
+            void this.goBackFrom(type)
+          })
+        } else {
+          back.disabled = true
+          back.title = '已经是最早的面板'
+        }
+      }
+    }
+  }
+
+  /** 统一登记定时器：卸载后不再执行，且句柄可被 onunload 清理 */
+  private later(fn: () => void, ms: number): number {
+    const id = window.setTimeout(() => {
+      this.timers.delete(id)
+      if (!this._unloaded) fn()
+    }, ms)
+    this.timers.add(id)
+    return id
+  }
+
+  private clearTimer(id: number | null): void {
+    if (id === null) return
+    window.clearTimeout(id)
+    this.timers.delete(id)
+  }
+
+  /** 规范化后的章节根目录：设置里多打一个尾斜杠也不会让所有匹配失效 */
+  chapterRootPath(): string {
+    return (this.data.settings.chapterRoot || '小说/正文')
+      .trim()
+      .replace(/^\/+|\/+$/g, '')
+  }
+
+  /** 插件自己生成/管理的数据目录（快照、回收站、导出、系统数据） */
+  private internalRoots(): string[] {
+    const s = this.data.settings
+    return [s.snapshotRoot, s.recycleBinRoot, s.exportRoot, s.systemRoot]
+      .map((item) => (item || '').trim().replace(/^\/+|\/+$/g, ''))
+      .filter(Boolean)
+  }
+
+  /** 是否属于插件系统数据文件（使用说明是给人看的文档，不算数据文件） */
+  isSystemFilePath(path: string): boolean {
+    const p = normalizeVaultPath(path)
+    if (!p) return false
+    // 打开「说明.md」不该弹「请勿手动编辑」警告
+    if (p === systemReadmePath(this.data.settings)) return false
+    const root = normalizeVaultPath(this.data.settings.systemRoot || '')
+    if (root && (p === root || p.startsWith(`${root}/`))) return true
+    return systemFilePaths(this.data.settings).includes(p)
+  }
+
+  /** 点击系统数据目录文件夹时的警示（每会话一次，受开关控制） */
+  warnSystemFolderClick(): void {
+    if (this._unloaded) return
+    if (this.data.settings.warnOnSystemFileOpen === false) return
+    const key = '__system_folder__'
+    if (this.warnedSystemFiles.has(key)) return
+    this.warnedSystemFiles.add(key)
+    new Notice(
+      '这是码字助手的系统数据目录，里面的文件由插件自动维护（含 JSON 数据块），请勿手动改动。请通过对应插件面板管理数据。',
+      8000
+    )
+  }
+
+  /** 应用「在文件管理器隐藏系统数据目录」开关；DOM 标记由文件树模块负责 */
+  applySystemFolderVisibility(): void {
+    if (this._unloaded) return
+    this.explorerBadge?.refresh()
+  }
+
+  /** 是否属于插件内部数据，而非用户正文 */
+  isInternalPath(path: string): boolean {
+    return this.internalRoots().some(
+      (root) => path === root || path.startsWith(root + '/')
+    )
+  }
+
+  /**
+   * 是否是需要统计/打快照的真实章节。
+   * 关键：内部目录即使被用户配置到正文目录下也必须排除，否则插件会给自己的
+   * 快照文件再打快照，30 秒一轮无限增殖；非 md 附件也不该被写 frontmatter。
+   */
+  private isChapterPath(path: string): boolean {
+    return (
+      path.startsWith(this.chapterRootPath() + '/') &&
+      path.toLowerCase().endsWith('.md') &&
+      !this.isInternalPath(path)
+    )
+  }
+
+  /**
+   * 关系图 / 角色卡等视图的数据变化过滤：只认相关目录下的 md。
+   * 过滤掉码字统计、时间线、伏笔、待办等系统数据的写入（尤其每次编辑停顿的字数写回），
+   * 避免这些视图反复重建。includeChapters=true 时同时认章节目录（角色卡的章节反向索引需要）。
+   */
+  isDataChangeRelevant(path: string, includeChapters = false): boolean {
+    const p = normalizeVaultPath(path)
+    if (!p || !p.toLowerCase().endsWith('.md') || this.isInternalPath(p)) return false
+    const settings = this.data.settings
+    const roots = [settings.characterFolder, ...(includeChapters ? [settings.chapterRoot] : [])]
+      .map((item) => normalizeVaultPath(item || ''))
+      .filter(Boolean)
+    if (!roots.length) return true // 未配置时宽松放行，避免漏刷新
+    return roots.some((root) => p === root || p.startsWith(`${root}/`))
+  }
+
+  /**
+   * 全库总字数快照：editor-change 与 vault.modify 两条链路共享同一个防抖，
+   * 一次输入只做一次全库读取；后触发的任务覆盖前一个，保证用上编辑器里的实时内容。
+   */
+  private scheduleStatsSnapshot(task: () => Promise<void>): void {
+    if (this._unloaded) return
+    this.statsTask = task
+    this.clearTimer(this.statsTimer)
+    this.statsTimer = this.later(() => {
+      this.statsTimer = null
+      const run = this.statsTask
+      this.statsTask = null
+      if (run) void run()
+    }, 1800)
+  }
+
+  /** 让内部「彻底删除」绕过章节回收站拦截（支持嵌套） */
+  async withDeleteBypass(fn: () => Promise<unknown>): Promise<unknown> {
+    this.bypassDeleteDepth++
+    try {
+      return await fn()
+    } finally {
+      this.bypassDeleteDepth--
+    }
+  }
+
+  /** 旧版快照放在插件配置目录里，卸载插件即丢失；启动时复制一份到库内 */
+  private async migrateLegacySnapshots(): Promise<void> {
+    if (this._unloaded || this.data.legacySnapshotMigrated) return
+    try {
+      const copied = await this.snapshotStore.migrateLegacy()
+      // 只迁移一次：否则用户手动清掉库内副本后，重启又会被旧目录「复活」
+      this.data.legacySnapshotMigrated = true
+      await this.savePluginData()
+      if (copied > 0) {
+        new Notice(
+          `码字助手：已把 ${copied} 个历史快照迁移到「${this.data.settings.snapshotRoot || '小说/快照'}」，旧文件保留未删除，确认后可自行清理`,
+          8000
+        )
+      }
+    } catch (err) {
+      // 失败时不写标记，下次启动自动重试
+      console.error('[mazi] 历史快照迁移失败', err)
+    }
+  }
+
+  /** 统一规范化所有路径设置，读配置与写配置前后都调用一次 */
+  private cleanSettings(): void {
+    const settings = this.data.settings as unknown as Record<string, unknown>
+    for (const key of PATH_SETTING_KEYS) {
+      const value = settings[key]
+      if (typeof value === 'string') {
+        settings[key] = value
+          .trim()
+          .replace(/\/{2,}/g, '/')
+          .replace(/^\/+|\/+$/g, '')
+      }
+    }
+  }
+}

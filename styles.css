@@ -1,0 +1,2889 @@
+/* ============================================================
+   码字助手 · 设计 token
+   全部回退到 Obsidian 原生变量，自动适配亮色/暗色/第三方主题。
+   改主题时只需在这里调一次，各面板跟着变。
+   ============================================================ */
+:root {
+  --mazi-radius-sm: var(--radius-s, 4px);
+  --mazi-radius-md: var(--radius-m, 8px);
+  --mazi-radius-lg: var(--radius-l, 12px);
+
+  --mazi-gap-1: 4px;
+  --mazi-gap-2: 8px;
+  --mazi-gap-3: 12px;
+  --mazi-gap-4: 16px;
+
+  --mazi-card-bg: var(--background-secondary);
+  --mazi-card-bg-hover: var(--background-secondary-alt);
+  --mazi-line: var(--background-modifier-border);
+  --mazi-ink: var(--text-normal);
+  --mazi-ink-2: var(--text-muted);
+  --mazi-ink-3: var(--text-faint);
+  --mazi-accent: var(--text-accent);
+  --mazi-on-accent: var(--text-on-accent, var(--text-normal));
+
+  --mazi-shadow-1: 0 1px 3px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.1));
+  --mazi-shadow-2: 0 2px 8px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.15));
+  --mazi-shadow-3: 0 4px 16px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
+
+  /* 语义色调：优先主题原生色，缺失时用近似色回退 */
+  --mazi-tone-accent: var(--text-accent);
+  --mazi-tone-success: var(--text-success, #4ec9a0);
+  --mazi-tone-warn: var(--text-warning, #e5a34a);
+  --mazi-tone-teal: var(--text-accent);
+  --mazi-tone-purple: var(--text-accent);
+  /* 卡片顶部高光条用的半透明强调色 */
+  --mazi-gloss: linear-gradient(180deg, var(--background-modifier-hover, rgba(255,255,255,0.06)), transparent 60%);
+
+  /* 热力日历 5 级色阶：成功色与背景色混合，自动适配亮/暗主题。
+     前几行是 color-mix 不受支持时的回退，保证任何版本都能显示。 */
+  --mazi-heat-0: var(--background-secondary);
+  --mazi-heat-1: var(--background-modifier-hover);
+  --mazi-heat-2: var(--background-modifier-hover);
+  --mazi-heat-3: var(--mazi-tone-success);
+  --mazi-heat-4: var(--mazi-tone-success);
+  --mazi-heat-1: color-mix(in srgb, var(--mazi-tone-success) 20%, var(--background-secondary));
+  --mazi-heat-2: color-mix(in srgb, var(--mazi-tone-success) 42%, var(--background-secondary));
+  --mazi-heat-3: color-mix(in srgb, var(--mazi-tone-success) 66%, var(--background-secondary));
+  --mazi-heat-4: color-mix(in srgb, var(--mazi-tone-success) 88%, var(--background-secondary));
+}
+
+/* GitHub 贡献图配色：按明/暗主题覆盖为经典翠绿 5 级阶梯。
+   上面 :root 里的 color-mix 作为主题 class 缺失时的回退。 */
+body.theme-light {
+  --mazi-heat-0: #ebedf0;
+  --mazi-heat-1: #9be9a8;
+  --mazi-heat-2: #40c463;
+  --mazi-heat-3: #30a14e;
+  --mazi-heat-4: #216e39;
+}
+body.theme-dark {
+  --mazi-heat-0: #21262d;
+  --mazi-heat-1: #0e4429;
+  --mazi-heat-2: #006d32;
+  --mazi-heat-3: #26a641;
+  --mazi-heat-4: #39d353;
+}
+
+/* ========== 通用 ========== */
+.mazi-cards-view,
+.mazi-graph-view,
+.mazi-timeline-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.mazi-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mazi-toolbar .mazi-search {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.mazi-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.mazi-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.mazi-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mazi-icon-button .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.mazi-tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mazi-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.mazi-chip.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.mazi-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--text-muted);
+}
+
+/* ========== 角色卡片 ========== */
+.mazi-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.mazi-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.mazi-card:hover {
+  border-color: var(--interactive-accent);
+  transform: translateY(-2px);
+}
+
+.mazi-card-media {
+  position: relative;
+  height: 150px;
+  background: var(--background-secondary-alt);
+}
+
+/* 强调色色带：20px 纯色扁平色带 */
+.mazi-card-media::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 20px;
+  background: var(--mazi-accent, var(--interactive-accent));
+  pointer-events: none;
+}
+
+.mazi-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 顶部对齐：完整保留头部/脸，多余部分从下方裁掉（默认居中会切头） */
+  object-position: center top;
+  display: block;
+}
+
+.mazi-card-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 42px;
+  color: var(--text-muted);
+  background: linear-gradient(
+    160deg,
+    var(--background-secondary-alt),
+    var(--background-secondary)
+  );
+}
+
+.mazi-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.mazi-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mazi-card-name {
+  font-weight: 600;
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mazi-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.mazi-card-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.mazi-card-summary {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mazi-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.mazi-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  background: var(--background-modifier-hover);
+}
+
+.mazi-card-relations {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+/* ========== 角色面板 ========== */
+.mazi-character-modal {
+  min-width: 420px;
+}
+
+/* 角色长文本输入：更宽的 control 区 + 自动换行 + 高度自适应 */
+.mazi-character-modal .mazi-wide-setting .setting-item-info {
+  flex: 0 1 36%;
+  min-width: 110px;
+}
+.mazi-character-modal .mazi-wide-setting .setting-item-control {
+  flex: 1 1 64%;
+  min-width: 0;
+}
+.mazi-character-modal textarea.mazi-auto-grow {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 220px;
+  min-height: 3.4em;
+  max-height: 55vh;
+  padding: 6px 8px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  resize: vertical;
+  overflow-y: auto;
+}
+
+.mazi-char-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.mazi-char-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  font-size: 30px;
+  color: var(--mazi-on-accent);
+  background: var(--mazi-avatar-color, var(--interactive-accent));
+  border: 1px solid var(--background-modifier-border);
+}
+
+.mazi-char-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mazi-char-avatar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mazi-relations-section {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.mazi-section-title {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.mazi-section-hint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin: 2px 0 8px;
+}
+
+.mazi-relations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mazi-relation-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(120px, 1.2fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.mazi-relation-row .mazi-relation-type {
+  width: 100%;
+}
+
+.mazi-add-relation {
+  margin-top: 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+.mazi-empty-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  padding: 4px 0;
+}
+
+.mazi-modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.mazi-footer-spacer {
+  flex: 1;
+}
+
+/* 场景弹窗 · 关联章节已选标签 */
+.mazi-chapter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 6px;
+}
+.mazi-chapter-chips-empty {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  padding: 2px 0;
+}
+.mazi-chapter-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  padding: 2px 6px 2px 10px;
+}
+.mazi-chapter-chip-x {
+  cursor: pointer;
+  margin-left: 2px;
+  padding: 0 2px;
+  color: var(--text-faint);
+  font-size: 1.1em;
+  line-height: 1;
+}
+.mazi-chapter-chip-x:hover {
+  color: var(--text-error);
+}
+
+/* 场景弹窗 · 关联地图 */
+.mazi-map-row {
+  padding: 2px 0 6px;
+}
+.mazi-map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  padding: 2px 6px 2px 10px;
+}
+.mazi-map-chip-open {
+  cursor: pointer;
+  color: var(--text-accent);
+  border-left: 1px solid var(--background-modifier-border);
+  padding-left: 6px;
+}
+.mazi-map-chip-open:hover {
+  text-decoration: underline;
+}
+
+/* ========== 关系图谱 ========== */
+.mazi-graph-title {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.mazi-graph-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  background-image: radial-gradient(
+    var(--background-modifier-border) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  overflow: hidden;
+}
+
+.mazi-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.mazi-graph-svg:active {
+  cursor: grabbing;
+}
+
+.mazi-graph-node {
+  cursor: pointer;
+}
+
+.mazi-node-halo {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 3px;
+}
+
+.mazi-graph-node:hover .mazi-node-halo {
+  stroke: var(--interactive-accent);
+  opacity: 0.6;
+}
+
+.mazi-node-avatar {
+  pointer-events: none;
+}
+
+.mazi-node-fallback {
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+}
+
+.mazi-node-initial {
+  fill: var(--mazi-on-accent);
+  font-size: 26px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.mazi-node-name {
+  fill: var(--text-normal);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.mazi-node-role {
+  fill: var(--text-muted);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.mazi-graph-edge {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+  transition: opacity 120ms ease;
+}
+
+.mazi-graph-edge.is-dimmed {
+  opacity: 0.12;
+}
+
+.mazi-graph-edge-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.mazi-arrow-head {
+  fill: var(--text-faint);
+}
+
+/* ========== 时间线 ========== */
+.mazi-timeline-columns {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.mazi-timeline-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 0 0 300px;
+  width: 300px;
+  padding: 12px;
+  border-right: 1px solid var(--background-modifier-border);
+  overflow-y: auto;
+}
+
+.mazi-timeline-column:last-child {
+  border-right: none;
+}
+
+.mazi-timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mazi-timeline-title {
+  flex: 1;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mazi-timeline-title:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-timeline-title-input {
+  flex: 1;
+  width: 100%;
+  text-align: center;
+  font-weight: 600;
+}
+
+.mazi-timeline-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+}
+
+.mazi-timeline-rail::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--background-modifier-border);
+}
+
+.mazi-timeline-item {
+  position: relative;
+  cursor: grab;
+}
+
+.mazi-timeline-item.is-dragging {
+  opacity: 0.4;
+}
+
+.mazi-timeline-item.is-drop-before {
+  box-shadow: 0 -2px 0 0 var(--interactive-accent);
+}
+
+.mazi-timeline-rail.is-drop-end {
+  box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
+}
+
+.mazi-timeline-dot {
+  position: absolute;
+  top: 14px;
+  left: -19px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  border: 2px solid var(--background-primary);
+  box-sizing: content-box;
+}
+
+.mazi-timeline-card {
+  position: relative;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+
+.mazi-timeline-card:hover {
+  border-color: var(--interactive-accent);
+}
+
+.mazi-timeline-node-title {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+  padding-right: 44px;
+}
+
+.mazi-timeline-node-desc {
+  margin-top: 2px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mazi-timeline-node-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.mazi-timeline-card:hover .mazi-timeline-node-actions {
+  opacity: 1;
+}
+
+.mazi-add-node {
+  flex-shrink: 0;
+}
+
+.mazi-timeline-node-modal textarea {
+  width: 100%;
+  min-height: 80px;
+}
+
+/* ========== 快捷面板 ========== */
+.mazi-menu-modal {
+  min-width: 400px;
+}
+
+.mazi-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 16px;
+}
+
+/* 流程分组标题：常驻区/六段写作动线的分隔 */
+.mazi-menu-section {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 14px 2px 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.mazi-menu-section:first-child {
+  margin-top: 2px;
+}
+.mazi-menu-section-title {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+.mazi-menu-section-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.mazi-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.mazi-menu-item:hover {
+  border-color: var(--background-modifier-border);
+  background: var(--background-modifier-hover);
+}
+
+.mazi-menu-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-accent);
+}
+
+.mazi-menu-icon .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.mazi-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mazi-menu-title {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.mazi-menu-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* ========== 伏笔 ========== */
+.mazi-foreshadowing-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.mazi-foreshadowing-toolbar {
+  align-items: stretch;
+}
+
+.mazi-foreshadowing-status-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mazi-foreshadowing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mazi-foreshadowing-card {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.mazi-foreshadowing-card.is-resolved {
+  background: var(--background-primary);
+  border-style: dashed;
+}
+
+.mazi-foreshadowing-status {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-warning);
+}
+
+.mazi-foreshadowing-status.is-resolved {
+  background: var(--text-success);
+}
+
+.mazi-foreshadowing-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mazi-foreshadowing-quote {
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  font-style: italic;
+  color: var(--text-normal);
+  padding: 4px 8px;
+  border-left: 2px solid var(--interactive-accent);
+  background: var(--background-primary);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  overflow-wrap: anywhere;
+}
+
+.mazi-foreshadowing-card.is-resolved .mazi-foreshadowing-quote {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+
+.mazi-foreshadowing-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  padding-left: 10px;
+  margin-top: 2px;
+}
+
+.mazi-foreshadowing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+
+.mazi-link-button {
+  background: none;
+  border: none;
+  color: var(--text-accent);
+  padding: 0;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.mazi-link-button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-radius: 3px;
+  padding: 0 4px;
+  text-decoration: none;
+}
+
+.mazi-foreshadowing-resolved {
+  display: flex;
+  gap: 8px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.mazi-foreshadowing-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.mazi-empty-hint-block {
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.5;
+  max-width: 260px;
+  margin: 0;
+}
+
+/* 弹窗：伏笔内容预览 */
+.mazi-foreshadowing-modal {
+  min-width: 460px;
+  max-width: 560px;
+}
+
+.mazi-foreshadowing-content {
+  margin-bottom: 12px;
+}
+
+.mazi-foreshadowing-content-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.mazi-foreshadowing-content-quote {
+  padding: 8px 12px;
+  background: var(--background-secondary);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  font-style: italic;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mazi-foreshadowing-pick-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: 12px 0 4px;
+}
+
+.mazi-foreshadowing-resolved-current {
+  padding: 8px 12px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+}
+
+/* ========== 雪花写作（Gingko 风格）========== */
+.mazi-gingko-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+}
+
+.mazi-gingko-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+
+.mazi-gingko-title {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.mazi-gingko-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.mazi-gingko-actions button {
+  padding: 4px 10px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.mazi-gingko-actions button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-gingko-actions button.mod-cta {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-gingko-board {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: auto;
+  background-color: var(--background-primary);
+  background-image:
+    linear-gradient(var(--background-modifier-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--background-modifier-border) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.mazi-gingko-svg {
+  pointer-events: none;
+}
+
+.mazi-gingko-edge {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.mazi-gingko-card {
+  position: absolute;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  padding: 6px 8px 6px 22px;
+  box-sizing: border-box;
+  box-shadow: var(--mazi-shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 100ms ease, box-shadow 100ms ease;
+}
+
+.mazi-gingko-card:hover {
+  border-color: var(--interactive-accent);
+  box-shadow: var(--mazi-shadow-2);
+}
+
+.mazi-gingko-collapse {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.mazi-gingko-collapse:hover:not(.is-leaf) {
+  color: var(--text-accent);
+}
+
+.mazi-gingko-collapse.is-leaf {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.mazi-gingko-card-title {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.mazi-gingko-card-subtitle {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mazi-gingko-card-actions {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.mazi-gingko-card:hover .mazi-gingko-card-actions {
+  opacity: 1;
+}
+
+.mazi-gingko-card-actions .mazi-icon-button {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.mazi-gingko-card-actions .mazi-icon-button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-new-node-modal {
+  min-width: 360px;
+}
+
+.mazi-snowflake-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+  pointer-events: none;
+}
+
+/* 右键菜单 */
+.mazi-context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: 4px;
+  box-shadow: var(--mazi-shadow-3);
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+}
+
+.mazi-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mazi-context-menu button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-context-menu button:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.mazi-new-node-modal {
+  min-width: 360px;
+}
+
+/* ========== 章节树 ========== */
+.mazi-chapter-tree-view {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 侧栏里 Obsidian 会把 contentEl 套进 .view-content，
+   需要强制它变成 flex 纵向布局并给满高度 */
+.workspace-ribbon ~ .view-content:has(> .mazi-chapter-tree-view),
+.view-content:has(> .mazi-chapter-tree-view) {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.mazi-chapter-tree-view.view-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mazi-chapter-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+
+.mazi-chapter-title {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.mazi-chapter-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.mazi-chapter-actions button {
+  padding: 3px 8px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.mazi-chapter-actions button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-chapter-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.mazi-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  cursor: default;
+}
+
+.mazi-collapse-btn {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.mazi-collapse-btn:hover {
+  color: var(--text-accent);
+}
+
+.mazi-volume-name {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mazi-volume-count {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.mazi-volume-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.mazi-volume-row:hover .mazi-volume-actions {
+  opacity: 1;
+}
+
+.mazi-chapter-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px 3px 32px;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+
+.mazi-chapter-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-chapter-bullet {
+  color: var(--text-faint);
+  font-size: 10px;
+  width: 10px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.mazi-chapter-name {
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mazi-chapter-wc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.mazi-chapter-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  margin-left: 4px;
+}
+
+.mazi-chapter-row:hover .mazi-chapter-actions {
+  opacity: 1;
+}
+
+.mazi-chapter-row .mazi-icon-button,
+.mazi-volume-row .mazi-icon-button {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.mazi-chapter-row .mazi-icon-button:hover,
+.mazi-volume-row .mazi-icon-button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+/* ===== 无感引导 ===== */
+.mazi-guidance-details {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin: 6px 0;
+  background: var(--background-secondary);
+}
+
+.mazi-guidance-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-muted);
+  list-style: none;
+}
+
+.mazi-guidance-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mazi-guidance-details > summary::before {
+  content: '▸ ';
+  font-size: 0.85em;
+}
+
+.mazi-guidance-details[open] > summary::before {
+  content: '▾ ';
+}
+
+.mazi-guidance-subhint {
+  font-size: 0.85em;
+  color: var(--text-faint);
+  margin: 4px 0 8px;
+  line-height: 1.5;
+}
+
+/* 轻提示里的可点动作链接 */
+.mazi-guidance-notice {
+  line-height: 1.5;
+}
+
+.mazi-hint-link {
+  cursor: pointer;
+  color: var(--link-color);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mazi-hint-link:hover {
+  color: var(--link-color-hover);
+}
+
+/* ========== 写作首页 ========== */
+/* 使用全局设计 token（--mazi-card-bg / --mazi-line 等在文件顶部定义） */
+.mazi-home {
+  --mazi-border: var(--mazi-line);
+}
+
+/* 顶栏：毛玻璃质感 + 强调色底边 */
+.mazi-home-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--mazi-border);
+  background: var(--background-primary-alt);
+  box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.08));
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.mazi-home-logo {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-accent);
+  letter-spacing: 0.5px;
+}
+
+.mazi-home-toolbar-spacer {
+  flex: 1;
+}
+
+.mazi-home-tool-btn {
+  font-size: 12px;
+  padding: 5px 12px;
+  cursor: pointer;
+  border-radius: var(--mazi-radius-sm);
+  transition: background 120ms, transform 120ms;
+}
+
+.mazi-home-tool-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-home-tool-btn:active {
+  transform: translateY(1px);
+}
+
+.mazi-home-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 14px 32px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ===== 体验模式常驻提示条 ===== */
+.mazi-trial-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--mazi-tone-warn, var(--background-modifier-border));
+  border-radius: var(--mazi-radius-md, 8px);
+  background: color-mix(in srgb, var(--mazi-tone-warn, var(--text-warning)) 10%, var(--background-secondary));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mazi-trial-banner-icon {
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.mazi-trial-banner-text {
+  flex: 1 1 auto;
+  color: var(--text-muted);
+}
+.mazi-trial-banner-text strong {
+  color: var(--text-normal);
+}
+.mazi-trial-banner-btn {
+  flex: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .mazi-trial-banner { flex-wrap: wrap; }
+  .mazi-trial-banner-text { flex-basis: 100%; }
+}
+
+/* ===== 正在写：主视觉 hero 卡 ===== */
+.mazi-home-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--mazi-border);
+  border-left: 4px solid var(--text-accent);
+  border-radius: var(--mazi-radius-lg);
+  background: var(--mazi-gloss), var(--background-secondary);
+  box-shadow: var(--mazi-shadow-2);
+  overflow: hidden;
+  flex-wrap: wrap;
+}
+
+.mazi-home-head::after {
+  content: '';
+  position: absolute;
+  right: -30px;
+  top: -30px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--text-accent);
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+.mazi-home-head-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  font-size: 24px;
+  border-radius: var(--mazi-radius-md);
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--mazi-shadow-1);
+}
+
+.mazi-home-head-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.mazi-home-head-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-accent);
+  letter-spacing: 0.5px;
+  margin-bottom: 3px;
+}
+
+.mazi-home-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mazi-home-title:hover {
+  color: var(--text-accent);
+}
+
+.mazi-home-today {
+  font-size: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.mazi-home-today.is-positive {
+  color: var(--text-success);
+  font-weight: 500;
+}
+
+/* ===== 数据卡：立体 + 色调 + hover 抬升 ===== */
+.mazi-home-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mazi-home-card {
+  --tone: var(--mazi-tone-accent);
+  position: relative;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  padding: 14px 12px 13px;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: var(--mazi-shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.mazi-home-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--tone);
+  opacity: 0.9;
+}
+
+.mazi-home-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--tone);
+  box-shadow: var(--mazi-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* 语义色调 */
+.mazi-home-card.tone-accent { --tone: var(--mazi-tone-accent); }
+.mazi-home-card.tone-success { --tone: var(--mazi-tone-success); }
+.mazi-home-card.tone-warn { --tone: var(--mazi-tone-warn); }
+.mazi-home-card.tone-teal { --tone: var(--mazi-tone-teal); }
+.mazi-home-card.tone-purple { --tone: var(--mazi-tone-purple); }
+
+.mazi-home-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.mazi-home-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  font-size: 13px;
+  border-radius: var(--mazi-radius-sm);
+  background: var(--background-modifier-hover);
+  color: var(--tone);
+}
+
+.mazi-home-card-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.mazi-home-card-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--tone);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mazi-home-card-value.is-warn,
+.mazi-home-card-value.is-success,
+.mazi-home-card-value.is-info {
+  color: var(--tone);
+}
+
+.mazi-home-card-sub {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 通用区块卡：清晰边界 ===== */
+.mazi-home-section {
+  background: var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--mazi-shadow-1);
+}
+
+.mazi-home-section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.mazi-home-section-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.mazi-home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mazi-home-chip {
+  --tone: var(--mazi-tone-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 5px 11px;
+  border: 1px solid var(--mazi-border);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--mazi-radius-sm);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+  line-height: 1.4;
+  box-shadow: var(--mazi-shadow-1);
+  transition: transform 120ms, box-shadow 120ms, border-color 120ms;
+}
+
+.mazi-home-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--tone);
+  border-left-color: var(--tone);
+  color: var(--tone);
+  box-shadow: var(--mazi-shadow-2);
+}
+
+.mazi-home-chip.tone-teal { --tone: var(--mazi-tone-teal); }
+.mazi-home-chip.tone-accent { --tone: var(--mazi-tone-accent); }
+.mazi-home-chip.tone-purple { --tone: var(--mazi-tone-purple); }
+.mazi-home-chip.tone-warn { --tone: var(--mazi-tone-warn); }
+
+.mazi-home-hint {
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.6;
+  padding: 4px 0;
+}
+
+/* ===== 灵感速记：强调色描边 + 内阴影输入 ===== */
+.mazi-home-capture {
+  position: relative;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-top: 3px solid var(--mazi-tone-success);
+  border-radius: var(--mazi-radius-lg);
+  padding: 14px 16px 16px;
+  box-shadow: var(--mazi-shadow-2);
+}
+
+.mazi-home-capture-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.mazi-home-capture-sub {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+.mazi-home-capture-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--background-primary);
+  box-shadow: inset 0 1px 3px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.08));
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.mazi-home-capture-input:focus {
+  border-color: var(--mazi-tone-success);
+  box-shadow: inset 0 1px 3px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.08)), 0 0 0 2px var(--background-modifier-hover);
+}
+
+.mazi-home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 56px 20px;
+  gap: 8px;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px dashed var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  box-shadow: var(--mazi-shadow-1);
+}
+
+.mazi-home-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  font-size: 36px;
+  border-radius: 50%;
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--mazi-shadow-2);
+}
+
+.mazi-home-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.mazi-home-empty-sub {
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.6;
+  max-width: 320px;
+  margin-bottom: 10px;
+}
+
+/* ========== 统一：面板标题栏的「返回上一处」+ 面包屑 ========== */
+.mazi-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.mazi-nav-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  line-height: 1;
+  font-size: 15px;
+  flex-shrink: 0;
+  cursor: pointer;
+  color: var(--mazi-ink-2);
+  border-radius: var(--mazi-radius-sm);
+}
+
+.mazi-nav-back:hover:not(:disabled) {
+  color: var(--mazi-accent);
+  background: var(--mazi-card-bg-hover);
+}
+
+.mazi-nav-back:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mazi-nav-crumb {
+  font-size: var(--font-ui-smaller);
+  color: var(--mazi-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+/* 窄栏下只保留返回箭头，面包屑让位给标题 */
+@media (max-width: 560px) {
+  .mazi-nav-crumb { display: none; }
+}
+
+/* ========== 统一：信息层级组件（供各面板复用，风格一致） ========== */
+.mazi-panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mazi-ink);
+  line-height: 1.4;
+}
+
+.mazi-panel-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--mazi-ink-2);
+  line-height: 1.6;
+}
+
+.mazi-panel-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mazi-ink);
+  margin-bottom: var(--mazi-gap-2);
+}
+
+.mazi-panel-card {
+  background: var(--mazi-card-bg);
+  border-radius: var(--mazi-radius-md);
+  padding: var(--mazi-gap-3);
+}
+
+.mazi-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--mazi-gap-2);
+  padding: 48px 20px;
+  color: var(--mazi-ink-2);
+}
+
+.mazi-empty-state-icon { font-size: 36px; opacity: 0.6; }
+.mazi-empty-state-title { font-size: 15px; font-weight: 600; color: var(--mazi-ink); }
+.mazi-empty-state-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--mazi-ink-3);
+  line-height: 1.6;
+  max-width: 320px;
+}
+
+/* ========== 写作首页 · 今日概览（合并原「码字进度」） ========== */
+/* 宽卡：顶部渐变强调条，栏目名固定为「今日概览」 */
+.mazi-home-overview {
+  position: relative;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  padding: 16px;
+  box-shadow: var(--mazi-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.mazi-home-overview::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--text-accent), var(--mazi-tone-success), var(--mazi-tone-warn));
+  opacity: 0.8;
+}
+
+.mazi-home-overview-head {
+  display: flex;
+  align-items: center;
+  gap: var(--mazi-gap-2);
+  margin-bottom: 14px;
+}
+
+.mazi-home-overview-head .mazi-home-section-title {
+  margin-bottom: 0;
+  margin-right: auto;
+}
+
+.mazi-home-overview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mazi-home-stats-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.mazi-home-stats-cards .mazi-home-card {
+  background: var(--background-primary);
+  padding: 11px 10px 10px;
+}
+
+.mazi-home-stats-cards .mazi-home-card-value { font-size: 18px; }
+
+/* 目标进度：槽 + 渐变填充 + 柔光 */
+.mazi-home-goal {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  background: var(--background-primary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-md);
+  box-shadow: inset 0 1px 2px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.05));
+}
+
+.mazi-home-goal-head {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--mazi-ink-2);
+  margin-bottom: 9px;
+}
+
+.mazi-home-goal-num {
+  margin-left: auto;
+  color: var(--mazi-ink);
+  font-weight: 600;
+}
+
+.mazi-home-goal-bar {
+  height: 9px;
+  background: var(--background-secondary);
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.08));
+}
+
+.mazi-home-goal-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--text-accent), var(--mazi-tone-success));
+  border-radius: 5px;
+  box-shadow: 0 0 8px var(--text-accent);
+  transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mazi-home-goal-fill.is-done {
+  background: linear-gradient(90deg, var(--mazi-tone-success), var(--mazi-tone-success));
+  box-shadow: 0 0 10px var(--mazi-tone-success);
+}
+
+.mazi-home-goal-fill.is-low {
+  background: linear-gradient(90deg, var(--mazi-tone-warn), var(--mazi-tone-success));
+  box-shadow: 0 0 8px var(--mazi-tone-warn);
+}
+
+/* 图表区：内嵌浅槽 */
+.mazi-home-chart,
+.mazi-home-weeks {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--background-primary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-md);
+}
+
+.mazi-home-chart-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mazi-ink-2);
+  margin-bottom: 10px;
+}
+
+.mazi-home-week-row {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--mazi-border);
+}
+
+.mazi-home-week-row:last-child { border-bottom: none; }
+
+.mazi-home-week-row span:first-child { color: var(--mazi-ink-2); }
+
+.mazi-home-week-sum {
+  margin-left: auto;
+  color: var(--mazi-tone-success);
+  font-weight: 600;
+}
+
+.mazi-home-overview-tip {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--mazi-border);
+}
+
+.mazi-home-delta-hint {
+  margin: 6px 2px 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+@media (max-width: 560px) {
+  .mazi-home-stats-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ========== 顶部驾驶舱：热力图 / 今日概览 / 今日待办 各占一栏 ========== */
+.mazi-home-top-row {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.mazi-home-top-row > * { width: 100%; }
+
+/* ========== 日历驾驶舱：全年热力图 ========== */
+.mazi-home-cal {
+  position: relative;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  padding: 16px 16px 12px;
+  box-shadow: var(--mazi-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mazi-home-cal::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--mazi-tone-success), var(--text-accent), var(--mazi-tone-warn));
+  opacity: 0.85;
+}
+
+.mazi-home-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.mazi-home-cal-head .mazi-home-section-title {
+  margin-bottom: 0;
+  margin-right: auto;
+}
+
+.mazi-home-cal-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mazi-tone-success);
+  white-space: nowrap;
+}
+
+/* ===== 全年热力图：列 = 周(53)，行 = 星期(7) =====
+   格宽不写死：列用 minmax(0,1fr) 按容器宽度均分，格子 aspect-ratio:1 保持正方形。
+   页面变窄时格子自动缩小、变宽时自动拉伸，格子区始终铺满整栏且右侧不留白。 */
+.mazi-year-scroll {
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  padding-bottom: 2px;
+}
+
+.mazi-year-graph {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  --mazi-cell-gap: 3px;
+}
+
+.mazi-year-wd {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: var(--mazi-cell-gap);
+  width: 14px;
+}
+
+.mazi-year-wd-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-right: 1px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--mazi-ink-3);
+}
+
+.mazi-year-cells {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(var(--mazi-weeks, 53), minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: var(--mazi-cell-gap);
+  width: 100%;
+  min-width: 0;
+}
+
+.mazi-year-cell {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 2px;
+  background: var(--mazi-heat-0);
+  transition: outline-color 120ms;
+}
+
+.mazi-year-cell.lvl-0 { background: var(--mazi-heat-0); }
+.mazi-year-cell.lvl-1 { background: var(--mazi-heat-1); }
+.mazi-year-cell.lvl-2 { background: var(--mazi-heat-2); }
+.mazi-year-cell.lvl-3 { background: var(--mazi-heat-3); }
+.mazi-year-cell.lvl-4 { background: var(--mazi-heat-4); }
+
+.mazi-year-cell.is-future {
+  background: transparent;
+}
+
+.mazi-year-cell:hover {
+  outline: 1px solid var(--mazi-ink-2);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.mazi-year-cell.is-today {
+  outline: 2px solid var(--mazi-tone-warn);
+  outline-offset: 1px;
+}
+
+/* 图例：色块是 span，行内元素默认吃不到宽高；且它不在 .mazi-year-graph 内，
+   继承不到自适应列宽，所以必须显式 display + 固定尺寸，否则色块会塌成 0×0 看不见。 */
+.mazi-home-cal-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.mazi-home-cal-legend-label {
+  font-size: 11px;
+  color: var(--mazi-ink-3);
+}
+
+.mazi-year-cell.is-legend {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  aspect-ratio: auto;
+  flex: 0 0 11px;
+  cursor: default;
+}
+
+.mazi-year-cell.is-legend:hover {
+  outline: none;
+}
+
+.mazi-home-cal-legend-note {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--mazi-ink-3);
+}
+
+/* ========== 今日概览 / 今日待办卡片 ========== */
+.mazi-home-today-card,
+.mazi-home-todo-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--mazi-gloss), var(--background-secondary);
+  border: 1px solid var(--mazi-border);
+  border-radius: var(--mazi-radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--mazi-shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.mazi-home-today-card .mazi-home-section-title,
+.mazi-home-todo-card .mazi-home-section-title {
+  margin-bottom: 12px;
+}
+
+/* 今日概览 */
+.mazi-home-today-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--background-primary);
+  border-radius: var(--mazi-radius-md);
+  margin-bottom: 12px;
+}
+
+.mazi-home-today-day {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--mazi-tone-accent);
+}
+
+.mazi-home-today-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mazi-home-today-ym {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mazi-ink);
+}
+
+.mazi-home-today-week {
+  font-size: 12px;
+  color: var(--mazi-ink-2);
+}
+
+/* 项目第 X 天横幅 */
+.mazi-home-today-project {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--mazi-ink-2);
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  border-radius: var(--mazi-radius-md);
+  background: linear-gradient(90deg, var(--mazi-heat-1), transparent);
+  border-left: 3px solid var(--mazi-tone-success);
+}
+
+.mazi-home-today-project-icon { font-size: 14px; }
+.mazi-home-today-project-text strong { color: var(--mazi-ink); font-weight: 600; }
+
+.mazi-home-today-project-days {
+  color: var(--mazi-tone-success) !important;
+  font-size: 14px;
+}
+
+.mazi-home-today-prog { margin-bottom: 10px; }
+
+.mazi-home-today-prog-head {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--mazi-ink-2);
+  margin-bottom: 9px;
+}
+
+.mazi-home-today-prog-num {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--mazi-ink);
+}
+
+.mazi-home-today-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--mazi-ink-2);
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+/* 今日待办 */
+.mazi-home-todo-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mazi-home-todo-head .mazi-home-section-title {
+  margin-bottom: 0;
+  margin-right: auto;
+}
+
+.mazi-home-todo-clear {
+  font-size: 11px;
+  padding: 2px 8px;
+  color: var(--mazi-ink-2);
+  cursor: pointer;
+}
+
+.mazi-home-todo-input-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mazi-home-todo-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mazi-home-todo-add {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.mazi-home-todo-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.mazi-home-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--mazi-line);
+}
+
+.mazi-home-todo-item:last-child { border-bottom: none; }
+
+.mazi-home-todo-check {
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: var(--mazi-tone-success);
+}
+
+.mazi-home-todo-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mazi-home-todo-item.is-done .mazi-home-todo-text {
+  text-decoration: line-through;
+  color: var(--mazi-ink-3);
+}
+
+.mazi-home-todo-overdue {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  color: var(--mazi-tone-warn);
+  background: var(--background-modifier-hover);
+  white-space: nowrap;
+}
+
+.mazi-home-todo-del {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--mazi-ink-3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mazi-home-todo-del:hover { color: var(--text-error); }
+
+.mazi-home-todo-progress {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--mazi-ink-3);
+}
+
+/* 顶部驾驶舱本身就是纵向排列，窄栏无需额外处理；
+   热力图随栏宽缩小格距与坐标列，格子依旧铺满 */
+@media (max-width: 720px) {
+  .mazi-home-cal-head { gap: 6px; }
+  .mazi-home-cal-summary { width: 100%; }
+  .mazi-year-graph { --mazi-cell-gap: 2px; }
+  .mazi-home-cal-legend-note { width: 100%; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .mazi-year-graph { grid-template-columns: 10px minmax(0, 1fr); gap: 4px; }
+  .mazi-year-wd { width: 10px; }
+  .mazi-year-wd-cell { font-size: 8px; }
+}
+
+/* ============================================================
+   Obsidian 原生文件管理器 · 章节字数标注
+   只写 data-mazi-words 属性，不改 DOM 结构；卸载插件移除属性即完全还原。
+   配色全部走原生变量，自动适配亮色 / 暗色 / 第三方主题。
+   ============================================================ */
+.nav-file-title[data-mazi-words]::after,
+.nav-folder-title[data-mazi-words]::after {
+  content: attr(data-mazi-words);
+  flex-shrink: 0;
+  align-self: center;
+  margin-left: auto;
+  padding-left: 8px;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-smaller, 11px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  color: var(--text-faint);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* 根节点（章节根目录）稍作强调，便于一眼看到全书总量 */
+.nav-folder-title[data-mazi-badge='folder'][data-mazi-words^='共 ']::after {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* 侧栏过窄时隐藏标注，避免把文件名挤没；用户也可在设置里整体关闭 */
+@media (max-width: 420px) {
+  .nav-file-title[data-mazi-words]::after { display: none; }
+}
+
+/* ===== 项目初始化 / 系统数据 / 清空重置（v0.0.16） ===== */
+
+/* 文件树里隐藏系统数据目录：标记由 explorerBadge 写到整个 .tree-item 上 */
+body.mazi-hide-system .tree-item[data-mazi-system='1'] {
+  display: none !important;
+}
+
+/* 全书规划卡 */
+.mazi-home-plan {
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+.mazi-home-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.mazi-home-plan-metric {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+.mazi-home-plan-label {
+  font-size: var(--font-ui-smaller, 11px);
+  color: var(--text-muted);
+}
+.mazi-home-plan-value {
+  margin: 2px 0;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+.mazi-home-plan-sub {
+  font-size: var(--font-ui-smaller, 11px);
+  color: var(--text-faint);
+}
+.mazi-home-plan-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 8px;
+}
+.mazi-home-plan-details > summary {
+  cursor: pointer;
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+.mazi-home-plan-rows { margin-top: 8px; }
+.mazi-home-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.mazi-home-plan-name {
+  width: 38%;
+  min-width: 110px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+  font-size: var(--font-ui-smaller, 12px);
+}
+.mazi-home-plan-name:hover { color: var(--interactive-accent); }
+.mazi-home-plan-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+.mazi-home-plan-bar-fill {
+  height: 100%;
+  background: var(--interactive-accent);
+  opacity: 0.75;
+}
+.mazi-home-plan-bar-fill.is-below {
+  background: var(--text-error);
+  opacity: 0.7;
+}
+.mazi-home-plan-words {
+  width: 76px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-ui-smaller, 11px);
+  color: var(--text-faint);
+}
+.mazi-home-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 初始化向导 / 清空确认弹窗 */
+.mazi-wizard-lead {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.6;
+}
+.mazi-wizard-error {
+  min-height: 18px;
+  margin-top: 6px;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller, 12px);
+}
+.mazi-wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.mazi-reset-danger {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--text-error);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.6;
+}
+.mazi-reset-danger strong { color: var(--text-error); }
+.mazi-reset-loading { color: var(--text-muted); }
+.mazi-reset-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+.mazi-reset-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--background-secondary);
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+.mazi-reset-summary-row strong {
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+.mazi-reset-paths, .mazi-settings-paths {
+  margin: 10px 0;
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+}
+.mazi-reset-paths > summary, .mazi-settings-paths > summary { cursor: pointer; }
+.mazi-reset-paths ul, .mazi-settings-paths ul { margin: 6px 0 0; padding-left: 20px; }
+.mazi-reset-paths li, .mazi-settings-paths li {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller, 11px);
+  word-break: break-all;
+}
+.mazi-settings-intro {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-left: 3px solid var(--interactive-accent);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.6;
+}
+.mazi-settings-status {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+/* ===== v0.0.18：热力图单独一栏；今日概览合并原「码字进度」 ===== */
+
+/* 身份行：大字日期 + 项目第 X 天并排 */
+.mazi-home-overview-identity {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.mazi-home-overview-identity .mazi-home-today-hero {
+  margin-bottom: 0;
+  flex: 0 0 auto;
+}
+.mazi-home-overview-identity .mazi-home-today-project {
+  margin-bottom: 0;
+  flex: 1 1 220px;
+  align-items: center;
+}
+
+/* 按周汇总默认折叠；展开后沿用原有周行样式 */
+.mazi-home-overview-weeks { margin-bottom: 14px; }
+.mazi-home-overview-weeks > summary { cursor: pointer; list-style: none; }
+.mazi-home-overview-weeks > summary::-webkit-details-marker { display: none; }
+.mazi-home-overview-weeks > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--mazi-ink-3);
+}
+.mazi-home-overview-weeks[open] > summary::before { content: '▾'; }
+.mazi-home-overview-weeks > .mazi-home-chart-title { margin-bottom: 0; }
+.mazi-home-overview-weeks[open] > .mazi-home-chart-title { margin-bottom: 10px; }
+
+.mazi-home-overview-tip { margin-bottom: 0; }
+
+@media (max-width: 560px) {
+  .mazi-home-overview-identity .mazi-home-today-project { flex-basis: 100%; }
+}
+
+/* ========== 底部状态栏：本章上下文常驻条 ========== */
+.mazi-context-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 46vw;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.mazi-context-label {
+  color: var(--text-faint);
+  margin-right: 2px;
+}
+.mazi-context-idle,
+.mazi-context-empty {
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mazi-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  height: 17px;
+  line-height: 17px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 9px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.mazi-context-chip:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+.mazi-context-chip-icon { font-size: 11px; }
+.mazi-context-character .mazi-context-chip-icon { color: var(--text-accent); }
+.mazi-context-scene .mazi-context-chip-icon { color: var(--text-success); }
+.mazi-context-item .mazi-context-chip-icon { color: var(--text-warning); }
+
+/* ========== 空状态引导卡：新手第一次打开面板时看懂用途 ========== */
+.mazi-empty-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 380px;
+  margin: 8vh auto 0;
+  padding: 32px 26px;
+  border: 1px solid var(--mazi-border, var(--background-modifier-border));
+  border-radius: var(--mazi-radius-lg, 12px);
+  background: var(--background-secondary);
+  box-shadow: var(--mazi-shadow-1, none);
+}
+.mazi-empty-guide-icon {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 14px;
+}
+.mazi-empty-guide-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-normal);
+  margin-bottom: 10px;
+}
+.mazi-empty-guide-desc {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+.mazi-empty-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  padding: 10px 14px;
+  border-radius: var(--mazi-radius-md, 8px);
+  background: var(--background-primary);
+  border: 1px dashed var(--background-modifier-border);
+  margin-bottom: 18px;
+}
+.mazi-empty-guide-step-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--interactive-accent);
+  white-space: nowrap;
+}
+.mazi-empty-guide-btn {
+  cursor: pointer;
+}
+/* 正式写作模式：精简占位——去掉教学味的大卡片感，只留轻量的空状态提示 */
+.mazi-empty-guide.is-compact {
+  max-width: 320px;
+  margin-top: 4vh;
+  padding: 20px 22px;
+  box-shadow: none;
+  border-style: dashed;
+}
+.mazi-empty-guide.is-compact .mazi-empty-guide-icon {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+.mazi-empty-guide.is-compact .mazi-empty-guide-title {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.mazi-empty-guide.is-compact .mazi-empty-guide-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+  margin-bottom: 12px;
+}
+.mazi-empty-filter {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 13px;
+}

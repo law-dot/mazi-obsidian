@@ -1,0 +1,62 @@
+import { App, TFile } from 'obsidian'
+
+/**
+ * 计算章节正文字数：
+ * - 去掉 frontmatter / 代码块 / 行内代码 / 图片 / 链接 URL / 标记符号 / 空白
+ * - 中文按字算，英文按字符算（与章节树显示一致）
+ */
+export function countWords(markdown: string): number {
+  const body = markdown.replace(/^---[\s\S]*?---\s*/, '')
+  const plain = body
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`[^`]*`/g, '')
+    .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, display) => {
+      if (/\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(String(target))) return ''
+      return display || target
+    })
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~\-|]/g, '')
+    .replace(/\s+/g, '')
+  return plain.length
+}
+
+/** 读取章节文件并计算字数 */
+export async function computeChapterWordCount(
+  app: App,
+  file: TFile
+): Promise<number> {
+  try {
+    const text = await app.vault.read(file)
+    return countWords(text)
+  } catch {
+    return 0
+  }
+}
+
+/** 正在写入字数的文件集合，防止插件自身写入触发的嵌套调用 */
+const wordCountWrites = new Set<string>()
+
+/** 计算单章字数并写入 frontmatter 的「字数」字段 */
+export async function writeChapterWordCount(
+  app: App,
+  file: TFile,
+  field = '字数'
+): Promise<number> {
+  const wc = await computeChapterWordCount(app, file)
+  const key = file.path
+  if (wordCountWrites.has(key)) return wc
+  wordCountWrites.add(key)
+  try {
+    await app.fileManager.processFrontMatter(file, (fm) => {
+      // 值未变化时不写，避免自身写入触发的文件变更事件造成回写循环
+      if (fm[field] === wc) return
+      fm[field] = wc
+    })
+  } catch (err) {
+    console.warn('[mazi] 写入字数字段失败', file.path, err)
+  } finally {
+    wordCountWrites.delete(key)
+  }
+  return wc
+}

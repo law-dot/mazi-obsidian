@@ -1,0 +1,425 @@
+import {
+  App,
+  FuzzySuggestModal,
+  Modal,
+  normalizePath,
+  Notice,
+  setIcon,
+  Setting,
+  TFile
+} from 'obsidian'
+import type MaziPlugin from '../main'
+import type { Character, CharacterDraft, Relation } from '../types'
+import { EMPTY_DRAFT } from '../types'
+import { findSimilarNames } from '../utils/nameSimilarity'
+import {
+  dismissNamePair,
+  dismissTerm,
+  guidanceEnabled,
+  isNamePairDismissed,
+  isTermDismissed,
+  showGuidanceNotice
+} from '../utils/guidance'
+
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg|bmp)$/i
+
+/** 从库内图片中挑一张作为头像；素材目录内的图片排在最前 */
+export class ImagePickerModal extends FuzzySuggestModal<TFile> {
+  constructor(
+    app: App,
+    private onPick: (file: TFile) => void,
+    private assetFolder = ''
+  ) {
+    super(app)
+    this.setPlaceholder('搜索图片文件名…')
+  }
+
+  getItems(): TFile[] {
+    const images = this.app.vault.getFiles().filter((file) => IMAGE_EXT.test(file.path))
+    const asset = this.assetFolder.replace(/^\/+|\/+$/g, '')
+    if (!asset) return images
+    // 素材目录（含其子目录）内的图片优先，其余保持原顺序
+    return [
+      ...images.filter((f) => f.path === asset || f.path.startsWith(asset + '/')),
+      ...images.filter((f) => f.path !== asset && !f.path.startsWith(asset + '/'))
+    ]
+  }
+
+  getItemText(file: TFile): string {
+    return file.path
+  }
+
+  onChooseItem(file: TFile): void {
+    this.onPick(file)
+  }
+}
+
+/**
+ * 角色面板：新建与编辑共用。
+ * 保存后只写 frontmatter，正文保持用户自己的写法。
+ */
+export class CharacterModal extends Modal {
+  private draft: CharacterDraft
+  private relationsEl!: HTMLElement
+  private avatarEl!: HTMLElement
+  private tagInput!: HTMLInputElement
+
+  constructor(
+    app: App,
+    private plugin: MaziPlugin,
+    private existing: Character | null
+  ) {
+    super(app)
+    this.draft = existing ? toDraft(existing) : { ...EMPTY_DRAFT, tags: [], relations: [] }
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    contentEl.addClass('mazi-character-modal')
+    titleEl.setText(this.existing ? this.draft.name || '角色' : '新建角色')
+
+    this.renderHeader(contentEl)
+
+    new Setting(contentEl).setName('姓名').addText((text) =>
+      text.setValue(this.draft.name).onChange((value) => {
+        this.draft.name = value
+        titleEl.setText(this.existing ? value || '角色' : '新建角色')
+      })
+    )
+
+    new Setting(contentEl)
+      .setName('别称')
+      .setDesc('正文里指代这个角色的其他叫法，逗号分隔。只有登记过的别称才会被自动识别并转成链接。')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：白老夫人, 老夫人')
+          .setValue(this.draft.aliases.join(', '))
+          .onChange((value) => {
+            this.draft.aliases = value
+              .split(/[,，、]/)
+              .map((item) => item.trim())
+              .filter(Boolean)
+          })
+      )
+
+    new Setting(contentEl)
+      .setName('性别')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：女')
+          .setValue(this.draft.gender)
+          .onChange((value) => (this.draft.gender = value))
+      )
+
+    new Setting(contentEl)
+      .setName('年龄')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：21')
+          .setValue(this.draft.age)
+          .onChange((value) => (this.draft.age = value))
+      )
+
+    new Setting(contentEl)
+      .setName('定位')
+      .setDesc('主角、配角、反派…用于筛选')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：主角')
+          .setValue(this.draft.role)
+          .onChange((value) => (this.draft.role = value))
+      )
+
+    new Setting(contentEl).setName('标签').addText((text) => {
+      this.tagInput = text.inputEl
+      text
+        .setPlaceholder('用逗号分隔，如：青冥宗, 剑修')
+        .setValue(this.draft.tags.join(', '))
+        .onChange((value) => {
+          this.draft.tags = value
+            .split(/[,，、]/)
+            .map((item) => item.trim())
+            .filter(Boolean)
+        })
+    })
+
+    new Setting(contentEl)
+      .setName('一句话简介')
+      .setClass('mazi-wide-setting')
+      .addTextArea((area) => {
+        area.inputEl.addClass('mazi-auto-grow')
+        this.attachAutoGrow(area.inputEl)
+        area
+          .setPlaceholder('卡片上显示的短描述')
+          .setValue(this.draft.summary)
+          .onChange((value) => (this.draft.summary = value))
+      })
+
+    // 无感引导样板②：人物弧线 Want / Need。选填、默认折叠，不填也能保存。
+    const guidance = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
+    guidance.createEl('summary', {
+      cls: 'mazi-guidance-summary',
+      text: '写作引导 · 人物弧线（选填）'
+    })
+    guidance.createDiv({
+      cls: 'mazi-guidance-subhint',
+      text: '填不填随你。给主角写上"想要什么 / 真正需要什么"，他就有了驱动力——这是让读者记住角色的关键。'
+    })
+    new Setting(guidance)
+      .setName('想要什么（Want）')
+      .setDesc('他外在追求的目标，比如"当上太子""报杀父之仇"。')
+      .setClass('mazi-wide-setting')
+      .addTextArea((area) => {
+        area.inputEl.addClass('mazi-auto-grow')
+        this.attachAutoGrow(area.inputEl)
+        area.setValue(this.draft.want).onChange((value) => (this.draft.want = value))
+      })
+    new Setting(guidance)
+      .setName('真正需要什么（Need）')
+      .setDesc('他内心其实缺的东西，比如"被接纳""学会放下"。')
+      .setClass('mazi-wide-setting')
+      .addTextArea((area) => {
+        area.inputEl.addClass('mazi-auto-grow')
+        this.attachAutoGrow(area.inputEl)
+        area.setValue(this.draft.need).onChange((value) => (this.draft.need = value))
+      })
+
+    new Setting(contentEl).setName('标记色').addColorPicker((picker) =>
+      picker.setValue(this.draft.color || '#5B8FF9').onChange((value) => (this.draft.color = value))
+    )
+
+    this.renderRelations(contentEl)
+    this.renderFooter(contentEl)
+  }
+
+  onClose(): void {
+    this.contentEl.empty()
+  }
+
+  /** 多行输入框：自动换行 + 高度随内容增长（setValue 不触发 input，首帧手动撑开） */
+  private attachAutoGrow(area: HTMLTextAreaElement): void {
+    const resize = () => {
+      area.style.height = 'auto'
+      area.style.height = `${area.scrollHeight}px`
+    }
+    area.addEventListener('input', resize)
+    requestAnimationFrame(resize)
+  }
+
+  private renderHeader(parent: HTMLElement): void {
+    const header = parent.createDiv({ cls: 'mazi-char-header' })
+
+    const avatar = header.createDiv({ cls: 'mazi-char-avatar' })
+    this.avatarEl = avatar
+    this.updateAvatarPreview()
+
+    const right = header.createDiv({ cls: 'mazi-char-avatar-actions' })
+    const pick = right.createEl('button', { text: '选择头像' })
+    pick.addEventListener('click', () => {
+      new ImagePickerModal(
+        this.app,
+        (file) => {
+          this.draft.avatar = file.path
+          this.updateAvatarPreview()
+        },
+        this.plugin.data.settings.assetFolder
+      ).open()
+    })
+    if (this.draft.avatar) {
+      const clear = right.createEl('button', { text: '清除' })
+      clear.addEventListener('click', () => {
+        this.draft.avatar = ''
+        this.updateAvatarPreview()
+      })
+    }
+  }
+
+  private updateAvatarPreview(): void {
+    this.avatarEl.empty()
+    const src = this.avatarSrc(this.draft.avatar)
+    if (src) {
+      this.avatarEl.createEl('img', { attr: { src, alt: this.draft.name } })
+    } else {
+      this.avatarEl.setText((this.draft.name || '?').slice(0, 1))
+      this.avatarEl.style.setProperty('--mazi-avatar-color', this.draft.color || '#5B8FF9')
+    }
+  }
+
+  private avatarSrc(raw: string): string | null {
+    const clean = raw.replace(/^!?\[\[|\]\]$/g, '').split('|')[0].trim()
+    if (!clean) return null
+    const direct = this.app.vault.getAbstractFileByPath(normalizePath(clean))
+    const file =
+      direct instanceof TFile
+        ? direct
+        : this.app.metadataCache.getFirstLinkpathDest(clean, this.existing?.file.path ?? '')
+    return file instanceof TFile ? this.app.vault.getResourcePath(file) : null
+  }
+
+  private renderRelations(parent: HTMLElement): void {
+    const section = parent.createDiv({ cls: 'mazi-relations-section' })
+    section.createEl('div', { cls: 'mazi-section-title', text: '关系' })
+    section.createEl('div', {
+      cls: 'mazi-section-hint',
+      text: '这里维护的关系会直接画到关系图谱上'
+    })
+
+    this.relationsEl = section.createDiv({ cls: 'mazi-relations-list' })
+
+    const addButton = section.createEl('button', { cls: 'mazi-add-relation', text: '+ 添加关系' })
+    addButton.addEventListener('click', () => {
+      this.draft.relations.push({ target: '', type: '' })
+      this.renderRelationRows()
+    })
+
+    this.renderRelationRows()
+  }
+
+  private renderRelationRows(): void {
+    this.relationsEl.empty()
+
+    const others = this.plugin.store
+      .list()
+      .map((item) => item.name)
+      .filter((name) => name !== this.draft.name)
+
+    if (this.draft.relations.length === 0) {
+      this.relationsEl.createEl('div', { cls: 'mazi-empty-hint', text: '还没有关系' })
+      return
+    }
+
+    this.draft.relations.forEach((relation, index) => {
+      const row = this.relationsEl.createDiv({ cls: 'mazi-relation-row' })
+
+      const select = row.createEl('select', { cls: 'dropdown' })
+      select.createEl('option', { text: '选择角色…', attr: { value: '' } })
+      const names = new Set(others)
+      if (relation.target) names.add(relation.target)
+      names.forEach((name) => {
+        const option = select.createEl('option', { text: name, attr: { value: name } })
+        if (name === relation.target) option.selected = true
+      })
+      select.addEventListener('change', () => {
+        relation.target = select.value
+      })
+
+      const type = row.createEl('input', {
+        cls: 'mazi-relation-type',
+        attr: { type: 'text', placeholder: '关系，如 师徒 / 宿敌', value: relation.type }
+      })
+      type.addEventListener('input', () => {
+        relation.type = type.value
+      })
+
+      const remove = row.createEl('button', { cls: 'mazi-icon-button' })
+      setIcon(remove, 'x')
+      remove.setAttribute('aria-label', '删除该关系')
+      remove.addEventListener('click', () => {
+        this.draft.relations.splice(index, 1)
+        this.renderRelationRows()
+      })
+    })
+  }
+
+  private renderFooter(parent: HTMLElement): void {
+    const footer = parent.createDiv({ cls: 'mazi-modal-footer' })
+
+    if (this.existing) {
+      const open = footer.createEl('button', { text: '打开笔记' })
+      open.addEventListener('click', () => {
+        void this.app.workspace.getLeaf(false).openFile(this.existing!.file)
+        this.close()
+      })
+    }
+
+    const spacer = footer.createDiv({ cls: 'mazi-footer-spacer' })
+    spacer.setAttribute('aria-hidden', 'true')
+
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+
+    const save = footer.createEl('button', { cls: 'mod-cta', text: '保存' })
+    save.addEventListener('click', () => void this.save())
+  }
+
+  private async save(): Promise<void> {
+    if (!this.draft.name.trim()) {
+      new Notice('请先填写姓名')
+      return
+    }
+
+    try {
+      let savedFile: TFile | null = null
+      if (this.existing) {
+        savedFile = await this.plugin.store.update(this.existing, this.draft)
+      } else {
+        savedFile = await this.plugin.store.create(this.draft)
+      }
+      new Notice('已保存')
+      this.plugin.refreshViews()
+      void this.runGuidance(savedFile)
+      this.close()
+    } catch (error) {
+      new Notice(`保存失败：${(error as Error).message}`)
+    }
+  }
+
+  /** 保存后的无感引导：相似名提示 + 人物弧线术语揭示。全部非阻断、可忽略。 */
+  private async runGuidance(savedFile: TFile | null): Promise<void> {
+    if (!guidanceEnabled(this.plugin)) return
+
+    const name = this.draft.name.trim()
+
+    // ① 相似名称轻提示：一次只提示最相似的一对，避免刷屏
+    if (name.length >= 2) {
+      const candidates = this.plugin.store.list().filter((c) => c.file !== savedFile)
+      const hits = findSimilarNames(name, candidates)
+      for (const hit of hits) {
+        if (isNamePairDismissed(this.plugin, name, hit.name)) continue
+        showGuidanceNotice(
+          `「${name}」和已有角色「${hit.name}」只差一字，读者容易混淆。`,
+          {
+            actionText: '不再提示这对',
+            onAction: () => {
+              void dismissNamePair(this.plugin, name, hit.name)
+            }
+          }
+        )
+        break
+      }
+    }
+
+    // ② 术语揭示：填了 Want/Need 后，轻轻告诉用户专业名称
+    if (
+      (this.draft.want.trim() || this.draft.need.trim()) &&
+      !isTermDismissed(this.plugin, 'want-need')
+    ) {
+      showGuidanceNotice(
+        '你刚填了「想要 / 需要」——这在写作里叫人物弧线：主角从"想要"走向"需要"的转变，就是读者记住他的原因。',
+        {
+          actionText: '知道了',
+          onAction: () => {
+            void dismissTerm(this.plugin, 'want-need')
+          }
+        }
+      )
+    }
+  }
+}
+
+function toDraft(character: Character): CharacterDraft {
+  return {
+    name: character.name,
+    gender: character.gender,
+    age: character.age,
+    role: character.role,
+    tags: [...character.tags],
+    avatar: character.avatar,
+    color: character.color,
+    summary: character.summary,
+    relations: character.relations.map((relation: Relation) => ({ ...relation })),
+    aliases: [...character.aliases],
+    want: character.want,
+    need: character.need
+  }
+}

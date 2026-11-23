@@ -1,0 +1,947 @@
+import {
+  App,
+  FuzzySuggestModal,
+  ItemView,
+  Modal,
+  Notice,
+  setIcon,
+  TFile,
+  TFolder,
+  WorkspaceLeaf
+} from 'obsidian'
+import type MaziPlugin from '../main'
+import { TextPromptModal } from '../ui/textPromptModal'
+import { LinkScanModal } from '../ui/linkScanModal'
+
+export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
+
+interface Volume {
+  folder: TFolder
+  chapters: TFile[]
+  collapsed: boolean
+}
+
+/** 从字符串开头提取数字，用于自然排序 */
+function leadingNumber(name: string): number {
+  const m = name.match(/^(\d+)/)
+  return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER
+}
+
+function naturalCompare(a: string, b: string): number {
+  const na = leadingNumber(a)
+  const nb = leadingNumber(b)
+  if (na !== nb) return na - nb
+  return a.localeCompare(b, 'zh-CN')
+}
+
+function pad3(n: number): string {
+  return String(n).padStart(3, '0')
+}
+
+/** 新建卷弹窗 */
+class NewVolumeModal extends Modal {
+  constructor(
+    app: App,
+    private rootPath: string,
+    private volumes: TFolder[],
+    private onSubmit: (name: string) => void
+  ) {
+    super(app)
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    titleEl.setText('新建卷')
+
+    const hint = contentEl.createEl('p', {
+      cls: 'mazi-muted',
+      text: `目标：${this.rootPath}/`
+    })
+
+    const input = contentEl.createEl('input', {
+      type: 'text',
+      cls: 'mazi-volume-input',
+      placeholder: '例如：第一卷'
+    })
+    input.style.width = '100%'
+    input.focus()
+
+    // 建议下一个编号
+    const nextNum = this.volumes.length + 1
+    input.value = `${pad3(nextNum)}-第${nextNum}卷`
+    input.select()
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.submit()
+    })
+
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+    const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
+    save.addEventListener('click', () => this.submit())
+  }
+
+  private submit(): void {
+    const input = this.contentEl.querySelector('.mazi-volume-input') as HTMLInputElement
+    const name = input.value.trim()
+    if (!name) {
+      new Notice('请输入卷名')
+      return
+    }
+    this.onSubmit(name)
+    this.close()
+  }
+
+  onClose(): void {
+    this.contentEl.empty()
+  }
+}
+
+/** 新建章节弹窗 */
+/** 新建章节提交的数据 */
+export interface NewChapterDraft {
+  name: string
+  pov: string
+  characters: string[]
+  scenes: string[]
+  items: string[]
+  summary: string
+}
+
+class NewChapterModal extends Modal {
+  private draft: NewChapterDraft = {
+    name: '',
+    pov: '',
+    characters: [],
+    scenes: [],
+    items: [],
+    summary: ''
+  }
+
+  constructor(
+    app: App,
+    private plugin: MaziPlugin,
+    private volumePath: string,
+    private existingChapterNames: string[],
+    private onSubmit: (draft: NewChapterDraft) => void
+  ) {
+    super(app)
+  }
+
+  async onOpen(): Promise<void> {
+    const { contentEl, titleEl } = this
+    titleEl.setText('新建章节')
+    contentEl.style.minWidth = '480px'
+
+    contentEl.createEl('p', {
+      cls: 'mazi-muted',
+      text: `目标：${this.volumePath}/`
+    })
+
+    // 章节名
+    const nameLabel = contentEl.createEl('label', { text: '章节名 *' })
+    nameLabel.style.cssText = 'display:block;font-size:13px;margin-top:8px;margin-bottom:4px;'
+    const nameInput = contentEl.createEl('input', {
+      type: 'text',
+      cls: 'mazi-chapter-input',
+      placeholder: '例如：旧书阁'
+    })
+    nameInput.style.cssText = 'width:100%;padding:6px 10px;font-size:14px;'
+    const nextNum = this.existingChapterNames.length + 1
+    nameInput.value = `${pad3(nextNum)}-新章节`
+    nameInput.select()
+    nameInput.addEventListener('input', () => (this.draft.name = nameInput.value))
+    this.draft.name = nameInput.value
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) this.submit()
+    })
+
+    // 候选列表
+    const allCharacters = this.plugin.store?.list().map((c) => c.name) || []
+    const allScenes = (await this.plugin.sceneStore?.scan())?.map((s) => s.name) || []
+    const allItems = (await this.plugin.itemStore?.scan())?.map((i) => i.name) || []
+
+    // 通用字段渲染
+    const addField = (
+      label: string,
+      placeholder: string,
+      candidates: string[],
+      onInput: (v: string) => void,
+      initial = ''
+    ) => {
+      const lbl = contentEl.createEl('label', { text: label })
+      lbl.style.cssText = 'display:block;font-size:13px;margin-top:10px;margin-bottom:4px;'
+      const listId = 'mazi-nc-' + Math.random().toString(36).slice(2, 6)
+      const input = contentEl.createEl('input', { type: 'text', placeholder })
+      input.style.cssText = 'width:100%;padding:6px 10px;font-size:13px;'
+      input.setAttribute('list', listId)
+      input.value = initial
+      input.addEventListener('input', () => onInput(input.value))
+      const dl = contentEl.createEl('datalist')
+      dl.id = listId
+      for (const c of candidates) dl.createEl('option', { value: c })
+    }
+
+    addField('视角（POV）', '本章从哪个角色的视角叙述，如：李云飞', allCharacters, (v) => (this.draft.pov = v))
+    addField('出场角色', '逗号分隔，如：李云飞, 林夕', allCharacters, (v) => {
+      this.draft.characters = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
+    })
+    addField('涉及场景', '逗号分隔', allScenes, (v) => {
+      this.draft.scenes = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
+    })
+    addField('涉及物品', '逗号分隔', allItems, (v) => {
+      this.draft.items = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
+    })
+
+    // 本章概要（写到大纲）
+    const sumLabel = contentEl.createEl('label', { text: '本章概要（可选，会写入大纲）' })
+    sumLabel.style.cssText = 'display:block;font-size:13px;margin-top:10px;margin-bottom:4px;'
+    const summary = contentEl.createEl('textarea', { placeholder: '一句话概括这一章发生什么' })
+    summary.style.cssText = 'width:100%;padding:6px 10px;font-size:13px;min-height:60px;font-family:inherit;'
+    summary.addEventListener('input', () => (this.draft.summary = summary.value))
+
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;'
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+    const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
+    save.addEventListener('click', () => this.submit())
+  }
+
+  private submit(): void {
+    const name = this.draft.name.trim()
+    if (!name) {
+      new Notice('请输入章节名')
+      return
+    }
+    this.onSubmit({ ...this.draft, name })
+    this.close()
+  }
+
+  onClose(): void {
+    this.contentEl.empty()
+  }
+}
+
+/** 选择卷（当前没有卷时提示先建卷） */
+class PickVolumeModal extends FuzzySuggestModal<TFolder> {
+  constructor(app: App, volumes: TFolder[], private onPick: (v: TFolder) => void) {
+    super(app)
+    this.volumes = volumes
+  }
+  private volumes: TFolder[]
+
+  getItems(): TFolder[] {
+    return this.volumes
+  }
+  getItemText(item: TFolder): string {
+    return item.path
+  }
+  onChooseItem(item: TFolder): void {
+    this.onPick(item)
+  }
+}
+
+export class ChapterTreeView extends ItemView {
+  private volumes: Volume[] = []
+  private collapsed = new Set<string>()
+  private refreshDebounce: number | null = null
+  private unbindVault: (() => void) | null = null
+
+  // 拖拽状态
+  private draggedFile: TFile | null = null
+  private dragSourceVolume: Volume | null = null
+  private dropIndicator: HTMLDivElement | null = null
+
+  constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
+    super(leaf)
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_CHAPTER_TREE
+  }
+  getDisplayText(): string {
+    return '章节树'
+  }
+  getIcon(): string {
+    return 'book-open'
+  }
+
+  async onOpen(): Promise<void> {
+    try {
+      this.bindVault()
+      this.scanAndRender()
+    } catch (err) {
+      console.error('[chapter-tree] onOpen FAILED', err)
+      const errDiv = this.contentEl.createDiv({ cls: 'mazi-error-panel' })
+      errDiv.style.padding = '20px'
+      errDiv.style.color = 'var(--text-error)'
+      errDiv.textContent = `章节树加载失败：${(err as Error).message}`
+    }
+  }
+
+  async onClose(): Promise<void> {
+    if (this.unbindVault) {
+      this.unbindVault()
+      this.unbindVault = null
+    }
+    if (this.refreshDebounce !== null) window.clearTimeout(this.refreshDebounce)
+    this.contentEl.empty()
+  }
+
+  // ---------- Vault 事件监听 ----------
+
+  private bindVault(): void {
+    const vault = this.app.vault
+    const onRefresh = () => this.scheduleRefresh()
+    vault.on('create', onRefresh)
+    vault.on('delete', onRefresh)
+    vault.on('rename', onRefresh)
+    vault.on('modify', (file) => {
+      // 只有章节文件改动才需要刷新（因为可能要更新字数）
+      if (file instanceof TFile && file.extension === 'md' && this.isChapterFile(file.path)) {
+        this.scheduleRefresh()
+      }
+    })
+    this.unbindVault = () => {
+      vault.off('create', onRefresh)
+      vault.off('delete', onRefresh)
+      vault.off('rename', onRefresh)
+    }
+  }
+
+  private scheduleRefresh(): void {
+    if (this.refreshDebounce) window.clearTimeout(this.refreshDebounce)
+    this.refreshDebounce = window.setTimeout(() => this.scanAndRender(), 300)
+  }
+
+  private isChapterFile(path: string): boolean {
+    const root = this.plugin.chapterRootPath()
+    return path.startsWith(`${root}/`) && path.endsWith('.md')
+  }
+
+  // ---------- 扫描 + 渲染 ----------
+
+  private scanAndRender(): void {
+    try {
+      // 与文件树 / 首页共用统计服务；invalidate 后再 get，保证卷汇总是最新的
+      this.plugin.chapterStats.invalidate()
+      void this.plugin.chapterStats
+        .get()
+        .then(() => this._scanAndRender())
+        .catch((err) => {
+          console.warn('[chapter-tree] 章节统计失败，退回不含字数的渲染', err)
+          this._scanAndRender()
+        })
+    } catch (err) {
+      console.error('[chapter-tree] scanAndRender FAILED', err)
+    }
+  }
+
+  private _scanAndRender(): void {
+    const rootPath = this.plugin.chapterRootPath()
+    const root = this.app.vault.getAbstractFileByPath(rootPath)
+
+    this.volumes = []
+
+    if (root instanceof TFolder) {
+      // 扫描子文件夹 = 卷
+      const folders = root.children.filter((c) => c instanceof TFolder) as TFolder[]
+      folders.sort((a, b) => naturalCompare(a.name, b.name))
+
+      for (const folder of folders) {
+        const chapters = folder.children
+          .filter((c) => c instanceof TFile && c.extension === 'md') as TFile[]
+        chapters.sort((a, b) => naturalCompare(a.name, b.name))
+        this.volumes.push({
+          folder,
+          chapters,
+          collapsed: this.collapsed.has(folder.path)
+        })
+      }
+    }
+
+    this.render()
+  }
+
+  private render(): void {
+    const root = this.contentEl
+    root.empty()
+
+    // 顶部工具栏 —— 全 inline style
+    const top = root.createDiv()
+    top.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--background-modifier-border-hover);background:var(--background-secondary);'
+    const title = top.createEl('div')
+    title.textContent = '📖 章节树'
+    title.style.cssText = 'font-weight:700;font-size:16px;color:var(--text-normal);'
+    const snap = this.plugin.chapterStats.peek()
+    if (snap && snap.chapters > 0) {
+      const sum = top.createEl('div')
+      sum.textContent = `共 ${this.volumes.length} 卷 · ${snap.chapters} 章 · ${snap.words.toLocaleString()} 字`
+      sum.style.cssText = 'font-size:12px;color:var(--text-muted);margin-left:12px;white-space:nowrap;'
+    }
+    const actions = top.createDiv()
+    actions.style.cssText = 'display:flex;gap:8px;margin-left:auto;'
+
+    const mkBtn = (text: string): HTMLButtonElement => {
+      const b = actions.createEl('button', { text })
+      b.style.cssText = 'padding:6px 14px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:14px;'
+      b.addEventListener('mouseenter', () => { b.style.background = 'var(--interactive-hover)' })
+      b.addEventListener('mouseleave', () => { b.style.background = 'var(--interactive-normal)' })
+      return b
+    }
+
+    const addVolBtn = mkBtn('＋ 新建卷')
+    addVolBtn.addEventListener('click', () => this.createVolume())
+
+    const addChBtn = mkBtn('＋ 新建章节')
+    addChBtn.addEventListener('click', () => this.createChapterInActiveVolume())
+
+    const refreshBtn = mkBtn('⟳ 刷新')
+    refreshBtn.addEventListener('click', () => this.scanAndRender())
+
+    const linkBtn = mkBtn('🔍 扫描转链接')
+    linkBtn.title = '扫描正文，把已建立的角色/场景/物品名转成链接'
+    linkBtn.addEventListener('click', () => {
+      new LinkScanModal(this.app, this.plugin).open()
+    })
+
+    // 空态
+    if (this.volumes.length === 0) {
+      const empty = root.createDiv()
+      empty.style.cssText = 'padding:60px 20px;text-align:center;color:var(--text-faint);'
+      empty.createEl('div', { text: '📭 还没有卷' }).style.cssText = 'font-size:18px;margin-bottom:10px;color:var(--text-muted);'
+      empty.createEl('p', {
+        text: '点上方「＋ 新建卷」创建第一卷'
+      }).style.cssText = 'font-size:14px;'
+      return
+    }
+
+    // 卷列表容器
+    const list = root.createDiv()
+    list.style.cssText = 'padding:6px 0;'
+    for (const vol of this.volumes) {
+      this.renderVolume(list, vol)
+    }
+  }
+
+  private renderVolume(parent: HTMLElement, vol: Volume): void {
+    const row = parent.createDiv()
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 12px;'
+
+    const collapseBtn = row.createEl('button')
+    collapseBtn.textContent = vol.collapsed ? '▶' : '▼'
+    collapseBtn.style.cssText = 'width:22px;height:22px;font-size:11px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;flex-shrink:0;'
+    collapseBtn.addEventListener('mouseenter', () => { collapseBtn.style.color = 'var(--interactive-accent)' })
+    collapseBtn.addEventListener('mouseleave', () => { collapseBtn.style.color = 'var(--text-faint)' })
+    collapseBtn.addEventListener('click', () => {
+      if (vol.collapsed) this.collapsed.delete(vol.folder.path)
+      else this.collapsed.add(vol.folder.path)
+      this.render()
+    })
+
+    const volName = row.createDiv()
+    volName.textContent = vol.folder.name
+    volName.title = vol.folder.path
+    volName.style.cssText = 'font-weight:600;font-size:15px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+
+    const count = row.createDiv()
+    const volStat = this.plugin.chapterStats.peek()?.folders.get(vol.folder.path)
+    count.textContent =
+      volStat && volStat.chapters > 0
+        ? `${vol.chapters.length} 章 · ${volStat.words.toLocaleString()} 字`
+        : `${vol.chapters.length} 章`
+    count.title = '本卷章节数与总字数'
+    count.style.cssText = 'font-size:13px;color:var(--text-faint);white-space:nowrap;'
+
+    const mkIconBtn = (emoji: string, title: string, onClick: () => void): HTMLButtonElement => {
+      const b = row.createEl('button')
+      b.textContent = emoji
+      b.title = title
+      b.style.cssText = 'width:26px;height:26px;font-size:14px;background:none;border:none;color:var(--text-muted);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;'
+      b.addEventListener('mouseenter', () => { b.style.color = 'var(--text-normal)'; b.style.background = 'var(--background-modifier-hover)' })
+      b.addEventListener('mouseleave', () => { b.style.color = 'var(--text-muted)'; b.style.background = 'none' })
+      b.addEventListener('click', (e) => { e.stopPropagation(); onClick() })
+      return b
+    }
+
+    mkIconBtn('＋', '在此卷下新建章节', () => this.createChapterInVolume(vol.folder))
+    mkIconBtn('📦', '导出本卷为 txt', () => this.exportVolume(vol.folder))
+    mkIconBtn('✎', '重命名卷', () => this.renameVolume(vol.folder))
+    mkIconBtn('🗑', '删除卷（含所有章节）', () => this.deleteVolume(vol.folder))
+
+    if (!vol.collapsed) {
+      const chList = parent.createDiv()
+      chList.style.cssText = 'position:relative;'
+      chList.dataset.volumePath = vol.folder.path
+      for (const ch of vol.chapters) {
+        this.renderChapter(chList, ch, vol)
+      }
+    }
+  }
+
+  private renderChapter(parent: HTMLElement, file: TFile, vol: Volume): void {
+    const row = parent.createDiv()
+    row.draggable = true
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 12px 4px 44px;cursor:grab;border-radius:4px;transition:background 120ms;position:relative;'
+
+    // 拖拽事件
+    row.addEventListener('dragstart', (e) => {
+      this.draggedFile = file
+      this.dragSourceVolume = vol
+      row.style.opacity = '0.4'
+      e.dataTransfer?.setData('text/plain', file.path)
+    })
+    row.addEventListener('dragend', () => {
+      row.style.opacity = '1'
+      this.clearDropIndicator()
+      this.draggedFile = null
+      this.dragSourceVolume = null
+    })
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      if (!this.draggedFile || this.draggedFile === file) return
+      // 只允许同卷内排序
+      if (this.dragSourceVolume?.folder.path !== vol.folder.path) return
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      this.showDropIndicator(parent, row, before)
+    })
+    row.addEventListener('dragleave', (e) => {
+      // 只有真正离开整个 row 才隐藏
+      if (!row.contains(e.relatedTarget as Node)) {
+        this.clearDropIndicator()
+      }
+    })
+    row.addEventListener('drop', (e) => {
+      e.preventDefault()
+      if (!this.draggedFile || this.draggedFile === file) { this.clearDropIndicator(); return }
+      if (this.dragSourceVolume?.folder.path !== vol.folder.path) { this.clearDropIndicator(); return }
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      this.reorderChapters(vol, this.draggedFile, file, before)
+      this.clearDropIndicator()
+    })
+
+    const bullet = row.createEl('span')
+    bullet.textContent = '•'
+    bullet.style.cssText = 'color:var(--background-modifier-border);font-size:11px;width:12px;text-align:center;flex-shrink:0;'
+
+    const name = row.createDiv()
+    name.textContent = file.basename
+    name.title = file.path
+    name.style.cssText = 'font-size:14px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    name.addEventListener('click', () => {
+      void this.app.workspace.getLeaf(false).openFile(file)
+    })
+
+    // 字数
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+    const field = this.plugin.data.settings.wordCountField || '字数'
+    const storedWc = fm?.[field] as number | undefined
+
+    const wcEl = row.createDiv()
+    wcEl.style.cssText = 'font-size:12px;color:var(--text-muted);flex-shrink:0;'
+    if (storedWc != null && storedWc > 0) {
+      wcEl.textContent = `${storedWc.toLocaleString()} 字`
+    } else {
+      wcEl.textContent = '…'
+      void this.computeWordCount(file).then((wc) => {
+        wcEl.textContent = `${wc.toLocaleString()} 字`
+      })
+    }
+
+    const mkIconBtn = (emoji: string, title: string, onClick: () => void): HTMLButtonElement => {
+      const b = row.createEl('button')
+      b.textContent = emoji
+      b.title = title
+      b.style.cssText = 'width:24px;height:24px;font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;'
+      b.addEventListener('mouseenter', () => { b.style.color = 'var(--text-normal)'; b.style.background = 'var(--background-modifier-hover)' })
+      b.addEventListener('mouseleave', () => { b.style.color = 'var(--text-faint)'; b.style.background = 'none' })
+      b.addEventListener('click', (e) => { e.stopPropagation(); onClick() })
+      return b
+    }
+
+    const renameBtn = mkIconBtn('✎', '重命名', () => this.renameChapter(file))
+    const metaBtn = mkIconBtn('📋', '章节信息（出场角色/视角/场景/物品）', () => {
+      // 动态 import 避免循环依赖
+      import('../ui/chapterMetaModal').then(({ ChapterMetaModal }) => {
+        new ChapterMetaModal(this.app, this.plugin, file).open()
+      })
+    })
+    const delBtn = mkIconBtn('🗑', '删除', () => this.deleteChapter(file))
+
+    // hover 效果 + 显示操作按钮
+    row.addEventListener('mouseenter', () => {
+      row.style.background = '#333'
+      row.style.cursor = 'grab'
+      renameBtn.style.opacity = '1'
+      metaBtn.style.opacity = '1'
+      delBtn.style.opacity = '1'
+    })
+    row.addEventListener('mouseleave', () => {
+      row.style.background = 'none'
+      row.style.cursor = 'default'
+      renameBtn.style.opacity = '0'
+      metaBtn.style.opacity = '0'
+      delBtn.style.opacity = '0'
+    })
+  }
+
+  // ---------- 拖拽辅助 ----------
+
+  private showDropIndicator(parent: HTMLElement, targetRow: HTMLElement, before: boolean): void {
+    this.clearDropIndicator()
+    const indicator = parent.createDiv()
+    indicator.style.cssText = 'height:3px;background:var(--interactive-accent);border-radius:2px;margin:0 12px;'
+    if (before) {
+      targetRow.before(indicator)
+    } else {
+      targetRow.after(indicator)
+    }
+    this.dropIndicator = indicator
+  }
+
+  private clearDropIndicator(): void {
+    if (this.dropIndicator && this.dropIndicator.parentNode) {
+      this.dropIndicator.parentNode.removeChild(this.dropIndicator)
+    }
+    this.dropIndicator = null
+  }
+
+  /** 重排同卷内章节：把 dragged 插到 target 的 before/after 位置，然后批量重命名 */
+  private async reorderChapters(
+    vol: Volume,
+    dragged: TFile,
+    target: TFile,
+    before: boolean
+  ): Promise<void> {
+    const arr = [...vol.chapters]
+    const draggedIdx = arr.indexOf(dragged)
+    if (draggedIdx < 0) return
+    arr.splice(draggedIdx, 1)
+
+    const targetIdx = arr.indexOf(target)
+    if (targetIdx < 0) return
+    const insertIdx = before ? targetIdx : targetIdx + 1
+    arr.splice(insertIdx, 0, dragged)
+
+    const oldIdx = draggedIdx
+    const newIdx = insertIdx > draggedIdx ? insertIdx - 1 : insertIdx
+    if (oldIdx === newIdx) return
+
+    const stripPrefix = (name: string) => name.replace(/^\d+[-–]\s*/, '')
+    const pad3 = (n: number) => String(n).padStart(3, '0')
+
+    try {
+      // 两阶段重命名：先全部改成临时名（避免序号撞车），再改成目标名
+      // ---- 阶段 1：临时名 ----
+      for (let i = 0; i < arr.length; i++) {
+        const f = arr[i]
+        const tempPath = `${f.parent?.path ?? ''}/_tmp_${pad3(i + 1)}-${stripPrefix(f.basename)}.md`.replace(/^\/+/, '')
+        if (f.path !== tempPath) {
+          await this.app.vault.rename(f, tempPath)
+        }
+      }
+      // 阶段 1 完了，arr 里的 TFile 对象已经失效，重新从 vault 取
+      const freshArr: TFile[] = []
+      for (let i = 0; i < arr.length; i++) {
+        const tempBase = `_tmp_${pad3(i + 1)}-${stripPrefix(arr[i].basename)}.md`
+        const tempPath = `${arr[i].parent?.path ?? ''}/${tempBase}`.replace(/^\/+/, '')
+        const f = this.app.vault.getAbstractFileByPath(tempPath) as TFile | null
+        if (f) freshArr.push(f)
+      }
+      // ---- 阶段 2：目标名 ----
+      for (let i = 0; i < freshArr.length; i++) {
+        const f = freshArr[i]
+        const newPrefix = pad3(i + 1)
+        const newBase = `${newPrefix}-${stripPrefix(f.basename)}`
+        const newPath = `${f.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')
+        await this.app.vault.rename(f, newPath)
+
+        // 同步大纲 md + 更新 chapterPath
+        const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+        const parts = newPath.split('/')
+        const volumeName = parts[parts.length - 2] ?? ''
+        const oldOutlinePath = `${outlineRoot}/${volumeName}/${f.basename.replace(/^_tmp_\d+[-–]\s*/, '')}.md`
+        // 大纲文件名也是新序号
+        const newOutlinePath = `${outlineRoot}/${volumeName}/${newBase}.md`
+        const outlineFile = this.app.vault.getAbstractFileByPath(oldOutlinePath)
+        if (outlineFile instanceof TFile) {
+          await this.app.vault.rename(outlineFile, newOutlinePath)
+          try {
+            const text = await this.app.vault.read(this.app.vault.getAbstractFileByPath(newOutlinePath) as TFile)
+            const newText = text.replace(/^chapterPath:\s*"?[^"]*"?$/m, `chapterPath: "${newPath}"`)
+            if (newText !== text) {
+              await this.app.vault.modify(this.app.vault.getAbstractFileByPath(newOutlinePath) as TFile, newText)
+            }
+          } catch { /* 忽略 */ }
+        }
+      }
+      new Notice('章节顺序已更新')
+    } catch (err) {
+      new Notice(`排序失败：${(err as Error).message}`)
+    }
+  }
+
+  // ---------- 字数 ----------
+
+  private async computeWordCount(file: TFile): Promise<number> {
+    try {
+      const text = await this.app.vault.read(file)
+      // 去掉 frontmatter
+      const body = text.replace(/^---[\s\S]*?---\s*/, '')
+      // 去掉 markdown 标记后算字符数（中文按字算）
+      const plain = body
+        .replace(/```[\s\S]*?```/g, '') // 代码块
+        .replace(/`[^`]*`/g, '')        // 行内代码
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '') // 图片
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // 链接保留文字
+        .replace(/[#>*_`~\-|]/g, '')    // 标记符号
+        .replace(/\s+/g, '')            // 空白
+      return plain.length
+    } catch {
+      return 0
+    }
+  }
+
+  // ---------- 新建卷 ----------
+
+  async createVolume(): Promise<void> {
+    const rootPath = this.plugin.chapterRootPath()
+    const rootFolder = this.app.vault.getAbstractFileByPath(rootPath)
+    const volumes = rootFolder instanceof TFolder
+      ? (rootFolder.children.filter((c) => c instanceof TFolder) as TFolder[])
+      : []
+
+    if (!(rootFolder instanceof TFolder)) {
+      // 根目录不存在，先创建
+      await this.ensureDirectory(rootPath)
+    }
+
+    new NewVolumeModal(this.app, rootPath, volumes, async (name) => {
+      try {
+        const folderPath = `${rootPath}/${name}`
+        await this.app.vault.createFolder(folderPath)
+        new Notice(`已创建卷：${name}`)
+        this.scanAndRender()
+      } catch (err) {
+        new Notice(`创建失败：${(err as Error).message}`)
+      }
+    }).open()
+  }
+
+  // ---------- 新建章节 ----------
+
+  async createChapterInActiveVolume(): Promise<void> {
+    if (this.volumes.length === 0) {
+      new Notice('还没有卷，请先创建卷')
+      return
+    }
+    if (this.volumes.length === 1) {
+      this.createChapterInVolume(this.volumes[0].folder)
+      return
+    }
+    new PickVolumeModal(this.app, this.volumes.map((v) => v.folder), (v) => {
+      this.createChapterInVolume(v)
+    }).open()
+  }
+
+  async createChapterInVolume(volumeFolder: TFolder): Promise<void> {
+    const existingNames = volumeFolder.children
+      .filter((c) => c instanceof TFile && c.extension === 'md')
+      .map((c) => (c as TFile).basename)
+      .sort((a, b) => naturalCompare(a, b))
+
+    new NewChapterModal(this.app, this.plugin, volumeFolder.path, existingNames, async (draft) => {
+      try {
+        const name = draft.name
+        const filePath = `${volumeFolder.path}/${name}.md`
+        let finalPath = filePath
+        let idx = 2
+        while (this.app.vault.getAbstractFileByPath(finalPath)) {
+          finalPath = `${volumeFolder.path}/${name} ${idx}.md`
+          idx += 1
+        }
+        const strippedTitle = name.replace(/^\d+[-–]\s*/, '')
+        const content = `# ${strippedTitle}\n\n`
+        const file = await this.app.vault.create(finalPath, content)
+
+        // 写入中文章节元数据 frontmatter
+        try {
+          await this.app.fileManager.processFrontMatter(file, (fm) => {
+            fm['出场角色'] = draft.characters
+            fm['涉及场景'] = draft.scenes
+            fm['涉及物品'] = draft.items
+            fm['视角'] = draft.pov
+          })
+        } catch (fmErr) {
+          console.warn('[chapter-tree] 写入章节元数据失败（不影响创建）', fmErr)
+        }
+
+        // 同步创建大纲文件
+        try {
+          const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+          const parts = volumeFolder.path.split('/')
+          const volumeName = parts[parts.length - 1]
+          const outlineFolderPath = `${outlineRoot}/${volumeName}`
+          await this.ensureDirectory(outlineFolderPath)
+
+          const outlineFilePath = `${outlineFolderPath}/${name}.md`
+          if (!this.app.vault.getAbstractFileByPath(outlineFilePath)) {
+            const summaryText = draft.summary.trim() || '（一句话概括这一章）'
+            const outlineContent =
+`---
+mazi-type: outline
+chapterPath: "${file.path}"
+status: 未开始
+wordCount: 0
+---
+
+# ${strippedTitle} 大纲
+
+## 概要
+${summaryText}
+
+## 情节
+- 
+
+## 伏笔
+- 
+`
+            await this.app.vault.create(outlineFilePath, outlineContent)
+          }
+        } catch (outlineErr) {
+          console.warn('[chapter-tree] 创建大纲失败（不影响章节创建）', outlineErr)
+        }
+
+        new Notice(`已创建章节和大纲`)
+        this.scanAndRender()
+        await this.app.workspace.getLeaf(false).openFile(file)
+      } catch (err) {
+        new Notice(`创建失败：${(err as Error).message}`)
+      }
+    }).open()
+  }
+
+  // ---------- 重命名 ----------
+
+  async renameVolume(folder: TFolder): Promise<void> {
+    new TextPromptModal(this.app, {
+      title: '重命名卷',
+      label: '卷名',
+      defaultValue: folder.name,
+      submitText: '重命名',
+      onSubmit: (input) => {
+        const newName = input.trim()
+        if (!newName || newName === folder.name) return
+        void this.app.vault
+          .rename(folder, `${folder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, ''))
+          .then(() => this.scanAndRender())
+          .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
+      }
+    }).open()
+  }
+
+  async renameChapter(file: TFile): Promise<void> {
+    new TextPromptModal(this.app, {
+      title: '重命名章节',
+      label: '章节名',
+      defaultValue: file.basename,
+      submitText: '重命名',
+      onSubmit: (input) => {
+        const newName = input.trim().replace(/\.md$/i, '')
+        if (!newName || newName === file.basename) return
+        const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+        void this.app.vault
+          .rename(file, newPath)
+          .then(() => this.scanAndRender())
+          .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
+      }
+    }).open()
+  }
+
+  // ---------- 导出 ----------
+
+  async exportVolume(folder: TFolder): Promise<void> {
+    try {
+      const exportRoot = this.plugin.data.settings.exportRoot || '小说/导出'
+      const outputPath = `${exportRoot}/${folder.name}.txt`
+      const opts = this.plugin.buildExportOpts()
+      const r = await this.plugin.exporter.exportVolume(
+        folder.path,
+        outputPath,
+        opts
+      )
+      this.plugin.notifyExportDone(
+        outputPath,
+        `导出成功：${folder.name} · ${r.chapterCount} 章 · ${r.wordCount} 字`
+      )
+    } catch (err) {
+      new Notice(`导出失败：${(err as Error).message}`)
+    }
+  }
+
+  // ---------- 删除 ----------
+
+  async deleteVolume(folder: TFolder): Promise<void> {
+    const confirmed = confirm(
+      `确定删除卷「${folder.name}」吗？\n` +
+        '卷内 .md 章节会先移到插件回收站；图片等其它附件会随卷目录一起永久删除，请先自行备份。'
+    )
+    if (!confirmed) return
+    try {
+      // 先把卷里所有章节移到回收站
+      const recurseDelete = async (folderPath: string) => {
+        const f = this.app.vault.getAbstractFileByPath(folderPath)
+        if (!f || !('children' in f)) return
+        for (const child of (f as { children: unknown[] }).children) {
+          const item = child as { type?: string; path?: string }
+          if (item.type === 'file' && item.path!.endsWith('.md')) {
+            const tf = this.app.vault.getAbstractFileByPath(item.path!)
+            if (tf instanceof TFile) {
+              await this.plugin.recycleBinStore!.moveToBin(tf)
+            }
+          } else if (item.type === 'folder') {
+            await recurseDelete(item.path!)
+          }
+        }
+      }
+      await recurseDelete(folder.path)
+      // 删清空的卷目录
+      await this.app.vault.delete(folder, true)
+      this.collapsed.delete(folder.path)
+      this.scanAndRender()
+    } catch (err) {
+      new Notice(`删除失败：${(err as Error).message}`)
+    }
+  }
+
+  async deleteChapter(file: TFile): Promise<void> {
+    const confirmed = confirm(
+      `确定删除章节「${file.basename}」吗？\n它会先移到回收站。`
+    )
+    if (!confirmed) return
+    try {
+      await this.plugin.recycleBinStore!.moveToBin(file)
+      this.scanAndRender()
+    } catch (err) {
+      new Notice(`删除失败：${(err as Error).message}`)
+    }
+  }
+
+  // ---------- 工具 ----------
+
+  private async ensureDirectory(dirPath: string): Promise<void> {
+    const segments = dirPath.split('/').filter(Boolean)
+    let current = ''
+    for (const seg of segments) {
+      current = current ? `${current}/${seg}` : seg
+      if (!this.app.vault.getAbstractFileByPath(current)) {
+        await this.app.vault.createFolder(current)
+      }
+    }
+  }
+}

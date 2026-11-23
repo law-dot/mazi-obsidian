@@ -1,0 +1,420 @@
+import { ItemView, Modal, Notice, setIcon, Setting, WorkspaceLeaf, TFile } from 'obsidian'
+import type MaziPlugin from '../main'
+import {
+  Foreshadowing,
+  ForeshadowingStore,
+  ForeshadowingStatus,
+  formatDate,
+  genId
+} from '../foreshadowingStore'
+import { ChapterPickerModal } from '../ui/chapterPicker'
+import { renderEmptyGuide } from '../utils/emptyGuide'
+
+export const VIEW_TYPE_FORESHADOWING = 'mazi-foreshadowing'
+
+interface CardFilters {
+  status: 'all' | ForeshadowingStatus
+  query: string
+}
+
+/** 新建/编辑伏笔弹窗 */
+export class ForeshadowingModal extends Modal {
+  private content: string
+  private note: string
+  private chapterPath: string
+  private chapterName: string
+
+  constructor(
+    app: ForeshadowingModal['app'],
+    options: {
+      heading: string
+      sourceChapter: { name: string; path: string }
+      content: string
+      note?: string
+    }
+  ) {
+    super(app)
+    this.chapterName = options.sourceChapter.name
+    this.chapterPath = options.sourceChapter.path
+    this.content = options.content
+    this.note = options.note ?? ''
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    contentEl.addClass('mazi-foreshadowing-modal')
+    titleEl.setText('加入伏笔')
+
+    const contentBox = contentEl.createDiv({ cls: 'mazi-foreshadowing-content' })
+    contentBox.createDiv({
+      cls: 'mazi-foreshadowing-content-label',
+      text: '正文中选中的文字'
+    })
+    contentBox.createDiv({ cls: 'mazi-foreshadowing-content-quote', text: this.content })
+
+    new Setting(contentEl)
+      .setName('来源章节')
+      .setDesc('修改前请确认无误')
+      .addText((text) =>
+        text.setValue(this.chapterName).setDisabled(true)
+      )
+
+    new Setting(contentEl).setName('备注（可选）').addTextArea((area) =>
+      area
+        .setPlaceholder('写一写这处伏笔的意图或你希望它被如何回收')
+        .setValue(this.note)
+        .onChange((value) => (this.note = value))
+    )
+
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+    const save = footer.createEl('button', { cls: 'mod-cta', text: '加入' })
+    save.addEventListener('click', () => this.submit())
+  }
+
+  submitHandler?: (item: Foreshadowing) => void
+
+  protected submit(): void {
+    if (!this.content.trim()) {
+      new Notice('没有选中的文字')
+      return
+    }
+    const item: Foreshadowing = {
+      id: genId(),
+      content: this.content.trim(),
+      note: this.note.trim(),
+      chapter: this.chapterName,
+      chapterPath: this.chapterPath,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+      resolvedChapter: '',
+      resolvedChapterPath: '',
+      resolvedAt: ''
+    }
+    this.submitHandler?.(item)
+    this.close()
+  }
+
+  onClose(): void {
+    this.contentEl.empty()
+  }
+}
+
+/** 标记已完成时，同时选择完成章节 */
+class MarkResolvedModal extends Modal {
+  constructor(
+    app: MarkResolvedModal['app'],
+    private item: Foreshadowing,
+    private onSubmit: (chapter: { name: string; path: string }) => void
+  ) {
+    super(app)
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    contentEl.addClass('mazi-foreshadowing-modal')
+    titleEl.setText('标记为已回收')
+
+    const quote = contentEl.createDiv({ cls: 'mazi-foreshadowing-content-quote' })
+    quote.setText(this.item.content)
+
+    contentEl
+      .createEl('p', { cls: 'mazi-foreshadowing-pick-label', text: '选择回收它的章节：' })
+
+    const current = contentEl.createEl('div', {
+      cls: 'mazi-foreshadowing-resolved-current',
+      text: this.item.resolvedChapter || '未选择'
+    })
+
+    const pick = contentEl.createEl('button', { text: '选择章节' })
+    pick.addEventListener('click', () => {
+      new ChapterPickerModal(this.app, (file: TFile) => {
+        current.setText(file.basename)
+        current.dataset.path = file.path
+      }).open()
+    })
+
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+    const confirm = footer.createEl('button', { cls: 'mod-cta', text: '确认' })
+    confirm.addEventListener('click', () => {
+      const path = current.dataset.path || ''
+      const name = current.getText()
+      if (!path || name === '未选择') {
+        new Notice('请选择完成章节')
+        return
+      }
+      this.onSubmit({ name, path })
+      this.close()
+    })
+  }
+
+  onClose(): void {
+    this.contentEl.empty()
+  }
+}
+
+/** 伏笔侧栏面板 */
+export class ForeshadowingView extends ItemView {
+  private filters: CardFilters = { status: 'all', query: '' }
+  private items: Foreshadowing[] = []
+  private store: ForeshadowingStore
+  private saveTimer: number | null = null
+
+  constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
+    super(leaf)
+    this.store = new ForeshadowingStore(this.app, () => this.plugin.data.settings.foreshadowingFile)
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_FORESHADOWING
+  }
+
+  getDisplayText(): string {
+    return '伏笔'
+  }
+
+  getIcon(): string {
+    return 'message-circle'
+  }
+
+  async onOpen(): Promise<void> {
+    this.items = await this.store.load()
+    this.render()
+  }
+
+  async onClose(): Promise<void> {
+    // 面板关闭后不能再有待触发的写入
+    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer)
+    this.contentEl.empty()
+  }
+
+  render(): void {
+    const root = this.contentEl
+    root.empty()
+    root.addClass('mazi-foreshadowing-view')
+
+    this.renderToolbar(root)
+
+    const visible = this.applyFilters()
+
+    if (visible.length === 0) {
+      if (this.items.length === 0) {
+        renderEmptyGuide(root, {
+          icon: '🔖',
+          title: '还没有伏笔',
+          desc: '这一页集中管理你埋下的伏笔——那句没说透的话、那件不起眼的物件，以及它们在哪些章节被回收。',
+          firstStep: '在章节正文里选中那段文字，右键 →「加入伏笔」即可收进来。'
+        })
+      } else {
+        root.createEl('div', {
+          cls: 'mazi-empty-filter',
+          text: '没有符合条件的伏笔，试试换个筛选条件'
+        })
+      }
+      return
+    }
+
+    const list = root.createDiv({ cls: 'mazi-foreshadowing-list' })
+    visible.forEach((item) => this.renderCard(list, item))
+  }
+
+  private renderToolbar(parent: HTMLElement): void {
+    const bar = parent.createDiv({ cls: 'mazi-toolbar' })
+    bar.addClass('mazi-foreshadowing-toolbar')
+
+    const search = bar.createEl('input', {
+      cls: 'mazi-search',
+      attr: { type: 'search', placeholder: '搜索文字、备注、章节…' }
+    })
+    search.value = this.filters.query
+    search.addEventListener('input', () => {
+      this.filters.query = search.value
+      this.render()
+    })
+
+    const statusGroup = bar.createDiv({ cls: 'mazi-foreshadowing-status-group' })
+    const options: Array<{ key: CardFilters['status']; label: string }> = [
+      { key: 'all', label: `全部 ${this.items.length}` },
+      {
+        key: 'pending',
+        label: `待回收 ${this.items.filter((i) => i.status === 'pending').length}`
+      },
+      {
+        key: 'resolved',
+        label: `已回收 ${this.items.filter((i) => i.status === 'resolved').length}`
+      }
+    ]
+    for (const option of options) {
+      const button = statusGroup.createEl('button', {
+        cls: `mazi-chip${this.filters.status === option.key ? ' is-active' : ''}`,
+        text: option.label
+      })
+      button.addEventListener('click', () => {
+        this.filters.status = option.key
+        this.render()
+      })
+    }
+
+    const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
+    const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(refresh, 'refresh-cw')
+    refresh.setAttribute('aria-label', '从文件重新读取')
+    refresh.addEventListener('click', () => this.reload())
+  }
+
+  private renderCard(parent: HTMLElement, item: Foreshadowing): void {
+    const card = parent.createDiv({
+      cls: `mazi-foreshadowing-card${item.status === 'resolved' ? ' is-resolved' : ''}`
+    })
+
+    const statusDot = card.createDiv({
+      cls: `mazi-foreshadowing-status${item.status === 'resolved' ? ' is-resolved' : ''}`
+    })
+
+    const body = card.createDiv({ cls: 'mazi-foreshadowing-card-body' })
+    body.createEl('div', { cls: 'mazi-foreshadowing-quote', text: item.content })
+
+    if (item.note) {
+      body.createEl('div', { cls: 'mazi-foreshadowing-note', text: item.note })
+    }
+
+    const meta = body.createDiv({ cls: 'mazi-foreshadowing-meta' })
+    const source = meta.createEl('span', { cls: 'mazi-foreshadowing-meta-source' })
+    source.createEl('button', {
+      cls: 'mazi-link-button',
+      text: `来源：${item.chapter}`
+    }).addEventListener('click', () => this.openChapter(item.chapterPath))
+    meta.createEl('span', { text: formatDate(item.createdAt) })
+
+    if (item.status === 'resolved' && item.resolvedChapter) {
+      const resolved = body.createDiv({ cls: 'mazi-foreshadowing-resolved' })
+      const resolvedBtn = resolved.createEl('button', {
+        cls: 'mazi-link-button',
+        text: `回收于：${item.resolvedChapter}`
+      })
+      resolvedBtn.addEventListener('click', () =>
+        this.openChapter(item.resolvedChapterPath)
+      )
+      resolved.createEl('span', { text: formatDate(item.resolvedAt) })
+    }
+
+    const actions = card.createDiv({ cls: 'mazi-foreshadowing-card-actions' })
+    this.addActionButton(actions, item)
+    this.addDeleteButton(actions, item)
+  }
+
+  private addActionButton(parent: HTMLElement, item: Foreshadowing): void {
+    const isPending = item.status === 'pending'
+    const btn = parent.createEl('button', {
+      cls: 'mod-cta',
+      text: isPending ? '标记已回收' : '重新打开'
+    })
+    btn.addEventListener('click', () => {
+      if (isPending) {
+        new MarkResolvedModal(this.app, item, (chapter) => {
+          item.status = 'resolved'
+          item.resolvedChapter = chapter.name
+          item.resolvedChapterPath = chapter.path
+          item.resolvedAt = new Date().toISOString()
+          this.render()
+          void this.scheduleSave()
+        }).open()
+      } else {
+        item.status = 'pending'
+        item.resolvedChapter = ''
+        item.resolvedChapterPath = ''
+        item.resolvedAt = ''
+        this.render()
+        void this.scheduleSave()
+      }
+    })
+  }
+
+  private addDeleteButton(parent: HTMLElement, item: Foreshadowing): void {
+    const btn = parent.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(btn, 'trash-2')
+    btn.setAttribute('aria-label', '删除这条伏笔')
+    btn.addEventListener('click', async () => {
+      await this.store.remove(item.id)
+      await this.reload()
+    })
+  }
+
+  private openChapter(path: string): void {
+    const file = this.app.vault.getAbstractFileByPath(path)
+    if (file instanceof TFile) {
+      void this.app.workspace.getLeaf(false).openFile(file)
+    } else {
+      new Notice(`未找到章节：${path}`)
+    }
+  }
+
+  private applyFilters(): Foreshadowing[] {
+    const query = this.filters.query.trim().toLowerCase()
+    return this.items.filter((item) => {
+      if (this.filters.status !== 'all' && item.status !== this.filters.status) return false
+      if (!query) return true
+      const haystack = [
+        item.content,
+        item.note,
+        item.chapter,
+        item.resolvedChapter
+      ]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(query)
+    })
+  }
+
+  /** 供外部（右键菜单）插入后，刷新面板 */
+  async reload(): Promise<void> {
+    this.items = await this.store.load()
+    this.render()
+  }
+
+  async scheduleSave(): Promise<void> {
+    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer)
+    this.saveTimer = window.setTimeout(async () => {
+      await this.store.save(this.items)
+      this.items = await this.store.load()
+      this.render()
+    }, 200)
+  }
+
+  /** 注册到右键菜单的入口：从章节正文选文字加入 */
+  static registerEditorMenu(
+    plugin: MaziPlugin,
+    store: ForeshadowingStore
+  ): void {
+    plugin.registerEvent(
+      plugin.app.workspace.on('editor-menu', (menu, editor, view) => {
+        const selection = editor.getSelection()
+        const file = view.file
+        if (!selection.trim() || !file) return
+
+        menu.addItem((item) => {
+          item.setTitle('加入伏笔')
+          item.setIcon('message-circle')
+          item.onClick(() => {
+            const modal = new ForeshadowingModal(plugin.app, {
+              heading: '加入伏笔',
+              sourceChapter: { name: file.basename, path: file.path },
+              content: selection
+            })
+            modal.submitHandler = async (foreshadowing) => {
+              await store.upsert(foreshadowing)
+              new Notice('已加入伏笔')
+              plugin.refreshViews()
+            }
+            modal.open()
+          })
+        })
+      })
+    )
+  }
+}
