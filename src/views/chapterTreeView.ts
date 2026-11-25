@@ -12,6 +12,10 @@ import {
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
+import {
+  findOutlineForChapter,
+  syncOutlineAfterChapterRename
+} from '../utils/chapterOutlineSync'
 
 export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
 
@@ -855,9 +859,16 @@ ${summaryText}
         const newName = input.trim().replace(/\.md$/i, '')
         if (!newName || newName === file.basename) return
         const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+        // 改名【前】先记住关联大纲（改名后旧 chapterPath 会失效，回退同名也会失配）
+        const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+        const outline = findOutlineForChapter(this.app, file, outlineRoot)
         void this.app.vault
           .rename(file, newPath)
-          .then(() => this.scanAndRender())
+          .then(async () => {
+            // 联动：大纲改成同名 + 更新其 chapterPath
+            await syncOutlineAfterChapterRename(this.app, outline, outlineRoot, newPath)
+            this.scanAndRender()
+          })
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
       }
     }).open()

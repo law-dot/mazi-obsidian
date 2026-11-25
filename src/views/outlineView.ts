@@ -1,5 +1,6 @@
 import {
   App,
+  FuzzySuggestModal,
   ItemView,
   Notice,
   TFile,
@@ -7,6 +8,13 @@ import {
 } from 'obsidian'
 import type MaziPlugin from '../main'
 import { renderEmptyGuide } from '../utils/emptyGuide'
+import { TextPromptModal } from '../ui/textPromptModal'
+import {
+  createOutlineAndChapter,
+  findChapterForOutline,
+  listVolumes,
+  syncChapterAfterOutlineRename
+} from '../utils/chapterOutlineSync'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
@@ -204,6 +212,11 @@ export class OutlineView extends ItemView {
     title.textContent = '📋 大纲总览'
     title.style.cssText = 'font-weight:700;font-size:16px;color:var(--text-normal);margin-right:12px;'
 
+    const addBtn = top.createEl('button', { text: '＋ 新建大纲' })
+    addBtn.title = '新建大纲，并自动创建同名章节'
+    addBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--interactive-accent);border-radius:4px;background:var(--interactive-accent);color:var(--text-on-accent);cursor:pointer;font-size:13px;'
+    addBtn.addEventListener('click', () => this.createOutline())
+
     // 搜索
     const searchInput = top.createEl('input')
     searchInput.type = 'text'
@@ -388,6 +401,18 @@ export class OutlineView extends ItemView {
     statusBadge.textContent = entry.status
     statusBadge.style.cssText = `font-size:11px;padding:2px 8px;border-radius:10px;background:${statusColor[entry.status] || 'var(--text-faint)'};color:var(--text-normal);flex-shrink:0;`
 
+    // 重命名按钮（hover 显示）——联动章节改名
+    const renameBtn = titleRow.createEl('button')
+    renameBtn.textContent = '✎'
+    renameBtn.title = '重命名（同名章节会一起改）'
+    renameBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
+    renameBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      this.renameOutline(entry)
+    })
+    card.addEventListener('mouseenter', () => { renameBtn.style.opacity = '1' })
+    card.addEventListener('mouseleave', () => { renameBtn.style.opacity = '0' })
+
     // 删除按钮（hover 显示）
     const delBtn = titleRow.createEl('button')
     delBtn.textContent = '🗑'
@@ -436,6 +461,104 @@ export class OutlineView extends ItemView {
       e.preventDefault()
       this.showStatusMenu(card, entry)
     })
+  }
+
+  // ---------- 新建 / 重命名 ----------
+
+  /** 在大纲面板新建：若无卷则提示先去章节树；有多个卷时让用户选 */
+  private async createOutline(): Promise<void> {
+    const chapterRoot = this.plugin.chapterRootPath()
+    const volumes = listVolumes(this.app, chapterRoot)
+    if (volumes.length === 0) {
+      new Notice('还没有卷，请先到章节树新建一卷')
+      return
+    }
+    const doPrompt = (volumeName: string) => this.promptNewOutline(volumeName, chapterRoot)
+    if (volumes.length === 1) {
+      doPrompt(volumes[0].name)
+      return
+    }
+    // 多卷：用 Obsidian 原生选择弹窗
+    class PickVolume extends FuzzySuggestModal<string> {
+      constructor(app: App, private names: string[], private onPick: (n: string) => void) {
+        super(app)
+        this.setPlaceholder('选择要放入的卷…')
+      }
+      getItems(): string[] { return this.names }
+      getItemText(n: string): string { return n }
+      onChooseItem(n: string): void { this.onPick(n) }
+    }
+    new PickVolume(this.app, volumes.map((v) => v.name), doPrompt).open()
+  }
+
+  private promptNewOutline(volumeName: string, chapterRoot: string): void {
+    const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+    const existing = this.entries
+      .filter((e) => e.volumeName === volumeName)
+      .map((e) => e.file.basename)
+    const suggestNum = existing.length + 1
+    new TextPromptModal(this.app, {
+      title: '新建大纲',
+      label: '大纲名称',
+      placeholder: `例如：${String(suggestNum).padStart(3, '0')}-新章节`,
+      defaultValue: `${String(suggestNum).padStart(3, '0')}-新章节`,
+      submitText: '创建',
+      validate: (v) => {
+        if (!v) return '请输入大纲名称'
+        if (existing.includes(v)) return '该卷下已有同名大纲/章节'
+        return null
+      },
+      onSubmit: (name) => {
+        void (async () => {
+          try {
+            await createOutlineAndChapter(
+              this.app,
+              outlineRoot,
+              chapterRoot,
+              volumeName,
+              name
+            )
+            new Notice('已创建大纲和同名章节')
+            this.scanAndRender()
+          } catch (err) {
+            new Notice(`创建失败：${(err as Error).message}`)
+          }
+        })()
+      }
+    }).open()
+  }
+
+  /** 重命名大纲，并联动同名章节改名 + 更新 chapterPath */
+  private renameOutline(entry: OutlineEntry): void {
+    const chapterRoot = this.plugin.chapterRootPath()
+    const chapter = findChapterForOutline(this.app, entry.file, chapterRoot)
+    new TextPromptModal(this.app, {
+      title: '重命名大纲',
+      label: '大纲名称',
+      defaultValue: entry.file.basename,
+      submitText: '重命名',
+      validate: (v) => {
+        if (!v) return '请输入名称'
+        if (v === entry.file.basename) return '名称未改变'
+        if (this.entries.some((e) => e.file.basename === v && e.file.path !== entry.file.path)) {
+          return '已有同名大纲'
+        }
+        return null
+      },
+      onSubmit: (newName) => {
+        void (async () => {
+          try {
+            const newPath = `${entry.file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+            await this.app.vault.rename(entry.file, newPath)
+            await syncChapterAfterOutlineRename(this.app, chapter, newPath)
+            new Notice('已重命名大纲（同名章节已同步）')
+            this.scanAndRender()
+          } catch (err) {
+            new Notice(`重命名失败：${(err as Error).message}`)
+          }
+        })()
+      }
+    }).open()
   }
 
   // ---------- 删除 ----------

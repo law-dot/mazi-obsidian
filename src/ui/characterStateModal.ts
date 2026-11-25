@@ -1,5 +1,6 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
 import type MaziPlugin from '../main'
+import type { ChapterMeta } from '../chapterMetaStore'
 import {
   genStateId,
   STATE_TYPES,
@@ -32,10 +33,18 @@ export class CharacterStateModal extends Modal {
         createdAt: new Date().toISOString()
       }
 
-  onOpen(): void {
+  async onOpen(): Promise<void> {
     const { contentEl } = this
     contentEl.empty()
     contentEl.style.minWidth = '480px'
+
+    // 已建立的章节（章节与大纲同名联动，列章节即可覆盖两者）
+    let chapters: ChapterMeta[] = []
+    try {
+      chapters = await this.plugin.chapterMetaStore!.scan()
+    } catch {
+      chapters = []
+    }
 
     // 角色（datalist 自动补全）
     const characters = this.plugin.store?.list().map((c) => c.name) || []
@@ -55,21 +64,25 @@ export class CharacterStateModal extends Modal {
 
     new Setting(contentEl)
       .setName('章节')
-      .setDesc('如「第一卷 · 第30章」「第120章」')
-      .addText((text) =>
-        text
-          .setValue(this.draft.chapter)
-          .setPlaceholder('第一卷 · 第30章')
-          .onChange((v) => (this.draft.chapter = v))
-      )
-
-    new Setting(contentEl)
-      .setName('章节序号')
-      .setDesc('用于排序的数字，越大越靠后。建议直接用章节号。')
-      .addText((text) => {
-        text.inputEl.type = 'number'
-        text.setValue(String(this.draft.chapterOrder))
-        text.onChange((v) => (this.draft.chapterOrder = Number(v) || 0))
+      .setDesc('从已写章节中选择；选中后自动带出排序序号，无需手填')
+      .addDropdown((dd) => {
+        dd.addOption('', '（不指定章节）')
+        const names = new Set<string>()
+        for (const c of chapters) {
+          if (names.has(c.chapter)) continue
+          names.add(c.chapter)
+          dd.addOption(c.chapter, `${c.volume} / ${c.chapter}`)
+        }
+        // 兼容旧数据：手填过、且当前列表里没有的章节值仍保留为可选项
+        if (this.draft.chapter && !names.has(this.draft.chapter)) {
+          dd.addOption(this.draft.chapter, this.draft.chapter)
+        }
+        dd.setValue(this.draft.chapter)
+        dd.onChange((v) => {
+          this.draft.chapter = v
+          const meta = chapters.find((c) => c.chapter === v)
+          if (meta) this.draft.chapterOrder = meta.order
+        })
       })
 
     new Setting(contentEl).setName('类型').addDropdown((dd) => {
@@ -88,12 +101,16 @@ export class CharacterStateModal extends Modal {
           .onChange((v) => (this.draft.value = v))
       )
 
-    new Setting(contentEl).setName('备注').addTextArea((ta) => {
-      ta.setValue(this.draft.note)
-      ta.setPlaceholder('可选，补充细节')
-      ta.onChange((v) => (this.draft.note = v))
-      ta.inputEl.rows = 3
-    })
+    new Setting(contentEl)
+      .setName('备注')
+      .setClass('mazi-wide-setting')
+      .addTextArea((ta) => {
+        ta.inputEl.addClass('mazi-auto-grow')
+        this.attachAutoGrow(ta.inputEl)
+        ta.setValue(this.draft.note)
+        ta.setPlaceholder('可选，补充细节')
+        ta.onChange((v) => (this.draft.note = v))
+      })
 
     const btnRow = contentEl.createDiv({ cls: 'mazi-btn-row' })
     btnRow.style.cssText =
@@ -135,5 +152,15 @@ export class CharacterStateModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty()
+  }
+
+  /** 多行输入框：自动换行 + 高度随内容增长（setValue 不触发 input，首帧手动撑开） */
+  private attachAutoGrow(area: HTMLTextAreaElement): void {
+    const resize = () => {
+      area.style.height = 'auto'
+      area.style.height = `${area.scrollHeight}px`
+    }
+    area.addEventListener('input', resize)
+    requestAnimationFrame(resize)
   }
 }
