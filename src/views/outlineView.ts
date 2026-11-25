@@ -15,6 +15,11 @@ import {
   listVolumes,
   syncChapterAfterOutlineRename
 } from '../utils/chapterOutlineSync'
+import {
+  formatChapterName,
+  normalizeChapterName,
+  parseName
+} from '../utils/chapterNaming'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
@@ -499,16 +504,20 @@ export class OutlineView extends ItemView {
     const suggestNum = existing.length + 1
     new TextPromptModal(this.app, {
       title: '新建大纲',
-      label: '大纲名称',
-      placeholder: `例如：${String(suggestNum).padStart(3, '0')}-新章节`,
-      defaultValue: `${String(suggestNum).padStart(3, '0')}-新章节`,
+      label: '章节名',
+      placeholder: '例如：雨夜（序号与章号会自动生成）',
+      defaultValue: '新章节',
       submitText: '创建',
       validate: (v) => {
-        if (!v) return '请输入大纲名称'
-        if (existing.includes(v)) return '该卷下已有同名大纲/章节'
+        if (!v.trim()) return '请输入章节名'
         return null
       },
-      onSubmit: (name) => {
+      onSubmit: (titleInput) => {
+        const name = formatChapterName(suggestNum, titleInput.trim() || '新章节')
+        if (existing.includes(name)) {
+          new Notice('该卷下已有同名大纲/章节')
+          return
+        }
         void (async () => {
           try {
             await createOutlineAndChapter(
@@ -532,20 +541,23 @@ export class OutlineView extends ItemView {
   private renameOutline(entry: OutlineEntry): void {
     const chapterRoot = this.plugin.chapterRootPath()
     const chapter = findChapterForOutline(this.app, entry.file, chapterRoot)
+    const fallback = parseName(entry.file.basename).order || 1
     new TextPromptModal(this.app, {
       title: '重命名大纲',
       label: '大纲名称',
       defaultValue: entry.file.basename,
       submitText: '重命名',
       validate: (v) => {
-        if (!v) return '请输入名称'
-        if (v === entry.file.basename) return '名称未改变'
-        if (this.entries.some((e) => e.file.basename === v && e.file.path !== entry.file.path)) {
-          return '已有同名大纲'
-        }
+        if (!v.trim()) return '请输入名称'
         return null
       },
-      onSubmit: (newName) => {
+      onSubmit: (input) => {
+        const newName = normalizeChapterName(input.trim(), fallback)
+        if (!input.trim() || newName === entry.file.basename) return
+        if (this.entries.some((e) => e.file.basename === newName && e.file.path !== entry.file.path)) {
+          new Notice('已有同名大纲')
+          return
+        }
         void (async () => {
           try {
             const newPath = `${entry.file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
@@ -629,55 +641,55 @@ export class OutlineView extends ItemView {
     const newIdx = insertIdx > draggedIdx ? insertIdx - 1 : insertIdx
     if (oldIdx === newIdx) return
 
-    const pad3 = (n: number) => String(n).padStart(3, '0')
-    const stripPrefix = (name: string) => name.replace(/^\d+[-–]\s*/, '')
-
+    const chapterRoot = this.plugin.chapterRootPath()
     try {
-      // 阶段 1：全部大纲 md 先改成临时名
-      for (let i = 0; i < list.length; i++) {
-        const entry = list[i]
-        const tempBase = `_tmp_${pad3(i + 1)}-${stripPrefix(entry.file.basename)}.md`
-        const tempPath = entry.file.path.replace(/\/[^/]+$/, `/${tempBase}`)
-        await this.app.vault.rename(entry.file, tempPath)
-      }
-      // 阶段 2：全部改成目标名 + 同步章节 md + 更新 chapterPath
-      for (let i = 0; i < list.length; i++) {
-        const entry = list[i]
-        const newPrefix = pad3(i + 1)
-        const newBase = `${newPrefix}-${stripPrefix(entry.file.basename)}`
+      // 改名【前】解析每张卡的纯标题与关联章节（此时 chapterPath / 同卷同名都还有效）
+      const plans = list.map((entry) => ({
+        title: parseName(entry.file.basename).title,
+        outline: entry.file,
+        chapter: findChapterForOutline(this.app, entry.file, chapterRoot),
+        outlineParent: entry.file.parent?.path ?? ''
+      }))
+      const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
 
-        // 2a. 大纲 md：从临时名改成目标名
-        const outlineParent = entry.file.path.split('/').slice(0, -1).join('/')
-        const tempOutlinePath = `${outlineParent}/_tmp_${pad3(i + 1)}-${stripPrefix(entry.file.basename)}.md`
-        const newOutlinePath = `${outlineParent}/${newBase}.md`
-        const tempOutlineFile = this.app.vault.getAbstractFileByPath(tempOutlinePath) as TFile | null
-        if (tempOutlineFile) {
-          await this.app.vault.rename(tempOutlineFile, newOutlinePath)
+      // 阶段 1：大纲与章节都改成临时名，避免序号撞车
+      for (let i = 0; i < plans.length; i++) {
+        const p = plans[i]
+        const outlineTmp = `${p.outlineParent}/${tmpBase(i)}-${p.title}.md`
+        if (p.outline.path !== outlineTmp) await this.app.vault.rename(p.outline, outlineTmp)
+        if (p.chapter) {
+          const chapterTmp = `${p.chapter.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`
+          if (p.chapter.path !== chapterTmp) await this.app.vault.rename(p.chapter, chapterTmp)
+        }
+      }
+
+      // 阶段 2：按新顺序生成目标名（含中文章号）+ 更新 chapterPath
+      for (let i = 0; i < plans.length; i++) {
+        const p = plans[i]
+        const newBase = formatChapterName(i + 1, p.title)
+        const outlineTmp = `${p.outlineParent}/${tmpBase(i)}-${p.title}.md`
+        const newOutlinePath = `${p.outlineParent}/${newBase}.md`
+        const outlineFile = this.app.vault.getAbstractFileByPath(outlineTmp) as TFile | null
+        if (outlineFile && outlineFile.path !== newOutlinePath) {
+          await this.app.vault.rename(outlineFile, newOutlinePath)
         }
 
-        // 2b. 章节 md：同步改名
-        let newChapterPath = entry.chapterPath
-        if (entry.chapterPath) {
-          const chapterFile = this.app.vault.getAbstractFileByPath(entry.chapterPath)
-          if (chapterFile instanceof TFile) {
-            const cp = chapterFile.path.split('/')
-            cp[cp.length - 1] = `${newBase}.md`
-            newChapterPath = cp.join('/')
-            if (chapterFile.path !== newChapterPath) {
-              await this.app.vault.rename(chapterFile, newChapterPath)
-            }
+        let newChapterPath = ''
+        if (p.chapter) {
+          const chapterTmp = `${p.chapter.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`
+          const chapterFile = this.app.vault.getAbstractFileByPath(chapterTmp) as TFile | null
+          if (chapterFile) {
+            newChapterPath = `${chapterFile.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')
+            if (chapterFile.path !== newChapterPath) await this.app.vault.rename(chapterFile, newChapterPath)
           }
         }
 
-        // 2c. 更新大纲 frontmatter 里的 chapterPath
         try {
-          const finalOutlineFile = this.app.vault.getAbstractFileByPath(newOutlinePath) as TFile | null
-          if (finalOutlineFile) {
-            const text = await this.app.vault.read(finalOutlineFile)
+          const final = this.app.vault.getAbstractFileByPath(newOutlinePath) as TFile | null
+          if (final && newChapterPath) {
+            const text = await this.app.vault.read(final)
             const newText = text.replace(/^chapterPath:\s*"?[^"]*"?$/m, `chapterPath: "${newChapterPath}"`)
-            if (newText !== text) {
-              await this.app.vault.modify(finalOutlineFile, newText)
-            }
+            if (newText !== text) await this.app.vault.modify(final, newText)
           }
         } catch { /* 忽略 */ }
       }

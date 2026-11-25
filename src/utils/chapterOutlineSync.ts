@@ -1,4 +1,5 @@
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
+import { chapterTitle } from './chapterNaming'
 
 /**
  * 章节 ↔ 大纲 名称联动工具。
@@ -81,11 +82,6 @@ export async function ensureDir(app: App, dir: string): Promise<void> {
   }
 }
 
-/** 去掉章节名前缀序号，用于正文 H1 标题 */
-function stripPrefix(name: string): string {
-  return name.replace(/^\d+[-–]\s*/, '')
-}
-
 export interface CreateOutlineResult {
   outline: TFile
   chapter: TFile
@@ -112,8 +108,8 @@ export async function createOutlineAndChapter(
   const chapterPath = normalizePath(`${chapterFolder}/${name}.md`)
   const outlinePath = normalizePath(`${outlineFolder}/${name}.md`)
 
-  const chapter = await app.vault.create(chapterPath, `# ${stripPrefix(name)}\n\n`)
-  const title = stripPrefix(name)
+  const title = chapterTitle(name)
+  const chapter = await app.vault.create(chapterPath, `# ${title}\n\n`)
   const outline = await app.vault.create(
     outlinePath,
     `---\nmazi-type: outline\nchapterPath: "${chapterPath}"\nstatus: 未开始\nwordCount: 0\n---\n\n` +

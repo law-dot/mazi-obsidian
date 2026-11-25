@@ -1,4 +1,5 @@
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
+import { chapterTitle } from './utils/chapterNaming'
 
 export interface ExportOptions {
   /** 每段首行缩进空格数（0 表示不缩进） */
@@ -128,7 +129,7 @@ export class Exporter {
       const displayTitle =
         this.extractChapterTitle(raw) ||
         this.extractH1Title(raw) ||
-        file.basename.replace(/^\d+[-_.、\s]*/, '')
+        chapterTitle(file.basename)
       body += `${opts.titlePrefix}${chapterCount}${opts.titleSuffix} ${displayTitle}\n\n`
       body += processed
       body += opts.separator
