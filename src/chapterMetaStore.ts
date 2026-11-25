@@ -60,10 +60,36 @@ function readField(
  * 汇总出场角色 / 场景 / 物品 / POV 等元数据。
  */
 export class ChapterMetaStore {
+  /** 章节元数据字段（中文为主，英文兼容旧数据） */
+  private static readonly META_FIELDS = [
+    '出场角色', '涉及场景', '涉及物品', '视角',
+    'characters', 'scenes', 'items', 'pov'
+  ]
+
   constructor(private app: App, private getChapterRoot: () => string) {}
 
   private root(): string {
     return this.getChapterRoot() || '小说/正文'
+  }
+
+  /**
+   * 章节是否已有元数据（出场角色 / 场景 / 物品 / 视角任一字段存在）。
+   * 大纲联动创建的章节只有一个标题、没有任何 frontmatter 元数据 → false；
+   * 章节树创建的章节即使字段留空也写入了四个键 → true。
+   * 先查 metadataCache，未命中时读文件正文兜底（章节树创建后立即打开时缓存可能滞后）。
+   */
+  async hasAnyMeta(file: TFile): Promise<boolean> {
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+    if (fm && ChapterMetaStore.META_FIELDS.some((k) => k in fm)) return true
+    try {
+      const head = (await this.app.vault.read(file)).slice(0, 4000)
+      if (!/^---\s*\n[\s\S]*?\n---/m.test(head)) return false
+      return ChapterMetaStore.META_FIELDS.some((k) =>
+        new RegExp(`^${k}\\s*:`, 'm').test(head)
+      )
+    } catch {
+      return false
+    }
   }
 
   async scan(): Promise<ChapterMeta[]> {

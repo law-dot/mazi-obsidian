@@ -15,7 +15,9 @@ export class ChapterMetaModal extends Modal {
     app: App,
     private plugin: MaziPlugin,
     private file: TFile,
-    private onDone?: () => void
+    private onDone?: () => void,
+    /** 首次补填时显示的引导说明；普通编辑不传 */
+    private hint = ''
   ) {
     super(app)
     this.titleEl.setText(`章节信息 · ${file.basename}`)
@@ -25,6 +27,16 @@ export class ChapterMetaModal extends Modal {
     const { contentEl } = this
     contentEl.empty()
     contentEl.style.minWidth = '480px'
+
+    // 首次补填引导：告诉用户为什么弹这个窗、填了有什么用
+    if (this.hint) {
+      const tip = contentEl.createDiv()
+      tip.textContent = this.hint
+      tip.style.cssText =
+        'padding:10px 12px;margin-bottom:14px;border-radius:6px;' +
+        'background:var(--background-secondary);border:1px solid var(--background-modifier-border);' +
+        'color:var(--text-muted);font-size:13px;line-height:1.6;'
+    }
 
     // 读现有 frontmatter（同时兼容中文 / 英文字段）
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}

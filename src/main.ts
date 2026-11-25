@@ -169,6 +169,11 @@ export default class MaziPlugin extends Plugin {
   projectService!: ProjectService
   /** 本次会话已提示过的系统数据文件，避免反复弹 Notice */
   private readonly warnedSystemFiles = new Set<string>()
+  /**
+   * 本次会话已就「首次打开无元数据章节」弹过补填窗的章节路径。
+   * 用户取消后不再反复骚扰；保存成功后章节自带元数据，后续自然不会再命中。
+   */
+  private readonly metaPromptedChapters = new Set<string>()
 
   /** 视图导航历史：支撑「返回上一处」与面包屑 */
   readonly navHistory = new NavHistory()
@@ -358,6 +363,14 @@ export default class MaziPlugin extends Plugin {
           '这是码字助手的系统数据文件，内部含 JSON 数据块，请勿手动编辑。请通过插件面板修改。',
           8000
         )
+      })
+    )
+
+    // 首次打开「无元数据」章节（多见于从大纲联动创建）时，弹窗引导补填元数据。
+    // 大纲创建只写标题；章节树创建的章节四个字段齐全，不会命中。
+    this.registerEvent(
+      this.app.workspace.on('file-open', (file) => {
+        void this.maybePromptChapterMeta(file)
       })
     )
     const isCompletionSource = (path: string): boolean => {
@@ -1555,6 +1568,43 @@ export default class MaziPlugin extends Plugin {
       '这是码字助手的系统数据目录，里面的文件由插件自动维护（含 JSON 数据块），请勿手动改动。请通过对应插件面板管理数据。',
       8000
     )
+  }
+
+  /**
+   * 首次打开无元数据章节时弹补填窗。
+   * - 只处理正文目录下的真实章节；
+   * - 已有任一元数据字段（章节树创建 / 已补填过）直接跳过；
+   * - 会话内每章只提示一次，取消后不再骚扰（下次开 Obsidian 仍可再提示）；
+   * - 受「无感引导」总开关控制，用户可在设置里关闭。
+   */
+  private async maybePromptChapterMeta(file: TFile | null): Promise<void> {
+    if (this._unloaded || !file || !(file instanceof TFile)) return
+    if (this.data.settings.guidanceHints === false) return
+    if (!this.isChapterPath(file.path)) return
+    if (this.metaPromptedChapters.has(file.path)) return
+
+    // 等待 metadataCache 落定，避免刚创建的章节因缓存滞后被误判为「无元数据」
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 120))
+    if (this._unloaded) return
+    if (this.metaPromptedChapters.has(file.path)) return
+    // 期间用户可能已切到别的文件，只对当前仍打开的目标弹窗
+    if (this.app.workspace.getActiveFile()?.path !== file.path) return
+
+    try {
+      if (await this.chapterMetaStore.hasAnyMeta(file)) return
+    } catch {
+      return
+    }
+    if (this.metaPromptedChapters.has(file.path)) return
+    this.metaPromptedChapters.add(file.path)
+
+    new ChapterMetaModal(
+      this.app,
+      this,
+      file,
+      undefined,
+      '这一章还没有填写基本信息。写正文前先补一下出场角色、场景和视角，底部状态栏就能随时看到本章上下文，后续做一致性检查也更准。现在填，之后随时可在章节树的「📋」里修改。'
+    ).open()
   }
 
   /** 应用「在文件管理器隐藏系统数据目录」开关；DOM 标记由文件树模块负责 */
