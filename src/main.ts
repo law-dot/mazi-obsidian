@@ -32,7 +32,11 @@ import {
 } from './views/chapterMetaView'
 import { ChapterMetaModal } from './ui/chapterMetaModal'
 import { WritingStatsStore } from './writingStatsStore'
-import { writeChapterWordCount, countWords } from './utils/wordCount'
+import {
+  writeChapterWordCount,
+  writeOutlineWordCount,
+  countWords
+} from './utils/wordCount'
 import { InspirationStore } from './inspirationStore'
 import { TodoStore } from './todoStore'
 import {
@@ -205,6 +209,8 @@ export default class MaziPlugin extends Plugin {
   private _adapterTrashWrapper: ((path: string) => unknown) | null = null
   private _origAdapterRemove: ((path: string) => unknown) | null = null
   private _adapterRemoveWrapper: ((path: string) => unknown) | null = null
+  private _origFileManagerTrash: ((...args: unknown[]) => unknown) | null = null
+  private _fileManagerTrashWrapper: ((...args: unknown[]) => unknown) | null = null
 
   async onload(): Promise<void> {
     await this.loadPluginData()
@@ -254,7 +260,7 @@ export default class MaziPlugin extends Plugin {
       () => this.data.settings.chapterRoot,
       (fn) => this.withDeleteBypass(fn)
     )
-    this.exporter = new Exporter(this.app)
+    this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
       this.app,
       () => this.data.settings.mapRoot || '小说/地图',
@@ -488,6 +494,25 @@ export default class MaziPlugin extends Plugin {
       this._adapterRemoveWrapper = removeWrapper
       adapterAny.remove = removeWrapper
     }
+    // 4. 劫持 app.fileManager.trashFile（Obsidian 1.15+ 文件管理器右键删除的实际入口）
+    // 这是最常见的删除方式，前面三条都拦不到它，必须单独处理，否则章节删除绕过回收站。
+    const fileManagerAny = this.app.fileManager as unknown as {
+      trashFile?: (file: unknown, ...rest: unknown[]) => Promise<unknown>
+    }
+    if (fileManagerAny.trashFile) {
+      const originalTrashFile = fileManagerAny.trashFile.bind(this.app.fileManager)
+      this._origFileManagerTrash = originalTrashFile
+      const trashFileWrapper = async (file: unknown, ...rest: unknown[]) => {
+        const path = (file as { path?: string } | null)?.path
+        if (path && (await interceptOrReject(path))) return
+        return (originalTrashFile as (...args: unknown[]) => Promise<unknown>)(
+          file,
+          ...rest
+        )
+      }
+      this._fileManagerTrashWrapper = trashFileWrapper
+      fileManagerAny.trashFile = trashFileWrapper
+    }
 
     this.registerView(VIEW_TYPE_HOME, (leaf) => new HomeView(leaf, this))
     this.registerView(VIEW_TYPE_CARDS, (leaf) => new CardsView(leaf, this))
@@ -561,11 +586,20 @@ export default class MaziPlugin extends Plugin {
           f.path,
           this.later(() => {
             this.wordCountTimers.delete(f.path)
-            void writeChapterWordCount(
-              this.app,
-              f,
-              this.data.settings.wordCountField || '字数'
-            )
+            void (async () => {
+              const wc = await writeChapterWordCount(
+                this.app,
+                f,
+                this.data.settings.wordCountField || '字数'
+              )
+              // 同步回填到对应大纲的 wordCount（本版不改 status）
+              await writeOutlineWordCount(
+                this.app,
+                f,
+                this.data.settings.outlineRoot || '小说/大纲',
+                wc
+              )
+            })()
           }, 1500)
         )
 
@@ -1112,7 +1146,13 @@ export default class MaziPlugin extends Plugin {
         const fm = this.app.metadataCache.getFileCache(f)?.frontmatter
         const existing = Number(fm?.[field]) || 0
         if (existing > 0) continue
-        await writeChapterWordCount(this.app, f, field)
+        const wc = await writeChapterWordCount(this.app, f, field)
+        await writeOutlineWordCount(
+          this.app,
+          f,
+          this.data.settings.outlineRoot || '小说/大纲',
+          wc
+        )
         updated++
       }
       if (updated > 0) {
@@ -1246,6 +1286,16 @@ export default class MaziPlugin extends Plugin {
       this._origAdapterRemove
     ) {
       adapterAny.remove = this._origAdapterRemove
+    }
+    const fileManagerAny = this.app.fileManager as unknown as {
+      trashFile?: (...args: unknown[]) => unknown
+    }
+    if (
+      this._fileManagerTrashWrapper &&
+      fileManagerAny.trashFile === this._fileManagerTrashWrapper &&
+      this._origFileManagerTrash
+    ) {
+      fileManagerAny.trashFile = this._origFileManagerTrash
     }
   }
 

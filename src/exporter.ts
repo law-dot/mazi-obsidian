@@ -22,7 +22,10 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 }
 
 export class Exporter {
-  constructor(private app: App) {}
+  constructor(
+    private app: App,
+    private getProjectName?: () => string
+  ) {}
 
   /** 导出某卷为单个 txt 文件 */
   async exportVolume(
@@ -60,7 +63,8 @@ export class Exporter {
     }
     folders.sort()
 
-    const bookTitle = chapterRoot.replace(/\/.*$/, '').replace(/^.*\//, '') || '小说'
+    const projectName = this.getProjectName?.().trim() || ''
+    const bookTitle = projectName || chapterRoot.replace(/\/.*$/, '').replace(/^.*\//, '') || '小说'
     let fullText = `《${bookTitle}》\n\n`
     let totalChapters = 0
     let totalWords = 0
@@ -121,7 +125,10 @@ export class Exporter {
       const processed = this.processChapter(raw, opts)
       if (!processed.trim()) continue
       chapterCount++
-      const displayTitle = this.extractChapterTitle(raw) || file.basename
+      const displayTitle =
+        this.extractChapterTitle(raw) ||
+        this.extractH1Title(raw) ||
+        file.basename.replace(/^\d+[-_.、\s]*/, '')
       body += `${opts.titlePrefix}${chapterCount}${opts.titleSuffix} ${displayTitle}\n\n`
       body += processed
       body += opts.separator
@@ -215,6 +222,13 @@ export class Exporter {
       if (m) return m[1].trim()
     }
     return null
+  }
+
+  /** 从正文首个 H1 提取章节名（在 frontmatter 之后找） */
+  private extractH1Title(raw: string): string | null {
+    const text = raw.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '')
+    const m = text.match(/^#\s+(.+?)\s*$/m)
+    return m ? m[1].trim() : null
   }
 
   /** 统计中文字符数（粗略：把所有非空白字符算进去） */

@@ -35,7 +35,8 @@ export class LinkScanModal extends Modal {
     const { contentEl, titleEl } = this
     titleEl.setText('🔍 扫描并转链接')
     contentEl.empty()
-    contentEl.style.minWidth = '680px'
+    contentEl.style.width = 'min(680px, 92vw)'
+    contentEl.style.maxWidth = '100%'
 
     const hint = contentEl.createDiv({
       text: '只匹配已建立的角色、场景、物品、词条的主名和别称。转换后正文会写成链接，之后修改文档名会自动同步。'
@@ -208,7 +209,8 @@ export class LinkScanModal extends Modal {
       })
 
       const chapterName = header.createDiv({ text: scan.chapter })
-      chapterName.style.cssText = 'flex:1;font-size:13px;font-weight:600;'
+      chapterName.style.cssText =
+        'flex:1;min-width:0;font-size:13px;font-weight:600;overflow-wrap:anywhere;'
 
       const count = header.createDiv({
         text: `${scan.occurrences.length} 个名称`
@@ -266,7 +268,7 @@ export class LinkScanModal extends Modal {
     if (occurrence.samples.length > 0) {
       const sample = main.createDiv({ text: occurrence.samples[0] })
       sample.style.cssText =
-        'font-size:11px;color:var(--text-faint);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+        'font-size:11px;color:var(--text-faint);margin-top:2px;overflow-wrap:anywhere;'
     }
   }
 

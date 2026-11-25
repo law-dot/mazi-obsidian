@@ -440,7 +440,7 @@ export class HomeView extends ItemView {
       cls: 'mazi-home-tool-btn',
       text: '↻ 重算'
     })
-    recalcBtn.title = '立即重新统计全书字数'
+    recalcBtn.title = '重新统计全书字数并刷新今日快照（删稿后点此修正今日新增；只影响今日，不改写历史快照）'
     recalcBtn.addEventListener('click', () => {
       void (async () => {
         new Notice('正在重算...')
@@ -518,9 +518,9 @@ export class HomeView extends ItemView {
       '🔥'
     )
 
-    // 口径说明：今日/本周新增来自相邻每日总字数快照的净增长，首次使用以当日累计代替
+    // 口径说明：今日/本周新增来自每日快照的净增长，删稿不自动回冲，可点「重算」修正
     const deltaHint = card.createDiv({ cls: 'mazi-home-delta-hint' })
-    deltaHint.setText('新增字数按每日快照的净增长估算；首次启用时以当前全书累计字数作为首日基准。')
+    deltaHint.setText('新增字数按每日快照的净增长估算，首次启用以当前累计为首日基准；删稿不会回冲历史数字，点「↻ 重算」可刷新今日。')
 
     // 今日目标进度条（全页只保留这一条）
     const pct = goal > 0 ? Math.min(100, (todayDelta / goal) * 100) : 0

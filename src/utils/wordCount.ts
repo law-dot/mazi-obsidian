@@ -1,4 +1,4 @@
-import { App, TFile } from 'obsidian'
+import { App, normalizePath, TFile } from 'obsidian'
 
 /**
  * 计算章节正文字数：
@@ -59,4 +59,58 @@ export async function writeChapterWordCount(
     wordCountWrites.delete(key)
   }
   return wc
+}
+
+/**
+ * 把正文字数回填到对应大纲的 wordCount 字段（仅回填，不改 status）。
+ * 匹配优先级：frontmatter.chapterPath 精确命中 → 同卷同名大纲文件。
+ * 大纲文件与正文文件不同路径，写它不会触发正文的字数写回，故不会递归。
+ */
+export async function writeOutlineWordCount(
+  app: App,
+  chapterFile: TFile,
+  outlineRoot: string,
+  wc: number
+): Promise<void> {
+  const root = normalizePath(outlineRoot || '小说/大纲')
+  let target: TFile | null = null
+
+  // 1) 优先按 chapterPath 精确匹配
+  const candidates = app.vault.getMarkdownFiles().filter(
+    (f) => f.path.startsWith(root + '/') && f.path !== chapterFile.path
+  )
+  for (const f of candidates) {
+    const fm = app.metadataCache.getFileCache(f)?.frontmatter
+    if (!fm || fm['mazi-type'] !== 'outline') continue
+    const cp = typeof fm['chapterPath'] === 'string' ? fm['chapterPath'] : ''
+    if (cp && normalizePath(cp) === chapterFile.path) {
+      target = f
+      break
+    }
+  }
+
+  // 2) 回退：同卷目录下的同名大纲（新建章节会自动建同名大纲）
+  if (!target) {
+    const parts = chapterFile.path.split('/')
+    const volume = parts.length >= 3 ? parts[parts.length - 2] : ''
+    const guess = volume
+      ? normalizePath(`${root}/${volume}/${chapterFile.basename}.md`)
+      : normalizePath(`${root}/${chapterFile.basename}.md`)
+    const maybe = app.vault.getAbstractFileByPath(guess)
+    if (maybe instanceof TFile) target = maybe
+  }
+
+  if (!target) return
+  if (wordCountWrites.has(target.path)) return
+  wordCountWrites.add(target.path)
+  try {
+    await app.fileManager.processFrontMatter(target, (fm) => {
+      if (fm['wordCount'] === wc) return
+      fm['wordCount'] = wc
+    })
+  } catch (err) {
+    console.warn('[mazi] 回填大纲字数失败', target.path, err)
+  } finally {
+    wordCountWrites.delete(target.path)
+  }
 }

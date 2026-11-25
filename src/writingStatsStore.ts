@@ -100,42 +100,62 @@ export class WritingStatsStore {
     })
   }
 
-  /** 近 N 天的每日新增字数（按相邻快照差值估算，首日以当日累计值代替） */
+  /**
+   * 按「实际存在的快照」求每日新增（date -> delta）。
+   * 只用相邻的两条真实快照做差，首条以当日累计为基准；
+   * 无快照的日期不产生条目，因此空洞日期既不会冒充新增、也不会打断打卡。
+   */
+  private async snapshotDeltas(): Promise<Map<string, number>> {
+    const stats = await this.load()
+    const daily = stats.daily
+    const keys = Object.keys(daily)
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort()
+    const map = new Map<string, number>()
+    let prev: number | null = null
+    for (const k of keys) {
+      const cur = daily[k] ?? 0
+      map.set(k, prev == null ? cur : Math.max(0, cur - prev))
+      prev = cur
+    }
+    return map
+  }
+
+  /**
+   * 近 N 天的每日新增字数。
+   * 口径：没有快照的日期 delta=0，只用真实快照序列求差，
+   * 绝不用全书累计冒充当日新增（否则删档/缺日期后本周新增会虚高）。
+   */
   async recentDaily(days = 30): Promise<{ date: string; delta: number; total: number }[]> {
     const stats = await this.load()
+    const deltas = await this.snapshotDeltas()
     const result: { date: string; delta: number; total: number }[] = []
     const today = new Date()
-    // 找最近一次快照的总字数作为基准
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(today)
       d.setDate(d.getDate() - i)
       const key = todayKey(d)
       const total = stats.daily[key]
-      // 前一天的累计
-      const prev = new Date(d)
-      prev.setDate(prev.getDate() - 1)
-      const prevTotal = stats.daily[todayKey(prev)]
-      const delta =
-        total != null
-          ? prevTotal != null
-            ? Math.max(0, total - prevTotal)
-            : total // 找不到前一天就用当日总量（可能是首日）
-          : 0
-      result.push({ date: key, delta, total: total ?? 0 })
+      result.push({
+        date: key,
+        delta: total == null ? 0 : deltas.get(key) ?? 0,
+        total: total ?? 0
+      })
     }
     return result
   }
 
-  /** 连续打卡天数（今日新增 > 0 算一天；今日还没写不算断签，看昨日） */
+  /** 连续打卡天数：从最近一条快照往前数连续新增天数，空洞日期不打断 */
   async currentStreak(): Promise<number> {
-    const stats = await this.load()
-    const recent = await this.recentDaily(365)
-    // 从最后一天（今天）往前数；今天可能 delta=0 还没写，先跳过
+    const deltas = await this.snapshotDeltas()
+    const keys = Array.from(deltas.keys()).sort().reverse() // 最近的在前
+    if (keys.length === 0) return 0
+    const todayKeyStr = todayKey()
+    // 今天有快照但尚未新增（delta=0）→ 不算断签，从昨天那条继续数
+    let idx = keys[0] === todayKeyStr && (deltas.get(keys[0]) ?? 0) === 0 ? 1 : 0
     let streak = 0
-    let startIdx = recent.length - 1
-    if (recent[startIdx]?.delta === 0) startIdx-- // 今天还没写，从昨天看
-    for (let i = startIdx; i >= 0; i--) {
-      if (recent[i].delta > 0) streak++
+    for (; idx < keys.length; idx++) {
+      if ((deltas.get(keys[idx]) ?? 0) > 0) streak++
       else break
     }
     return streak
