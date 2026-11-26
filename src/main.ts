@@ -31,10 +31,14 @@ import {
   VIEW_TYPE_CHAPTER_META
 } from './views/chapterMetaView'
 import { ChapterMetaModal } from './ui/chapterMetaModal'
+import {
+  hasLegacyOutlines,
+  migrateLegacyOutlines,
+  notifyMigrationResult
+} from './utils/outlineMigration'
 import { WritingStatsStore } from './writingStatsStore'
 import {
   writeChapterWordCount,
-  writeOutlineWordCount,
   countWords
 } from './utils/wordCount'
 import { InspirationStore } from './inspirationStore'
@@ -80,7 +84,6 @@ import { normalizeVaultPath, systemFilePaths, systemReadmePath } from './project
 import { WritingContextBar } from './utils/writingContextBar'
 import { setEmptyGuideCompactProvider } from './utils/emptyGuide'
 import { chapterTitle, formatChapterName, parseName } from './utils/chapterNaming'
-import { renameChapterEverywhere } from './utils/chapterOutlineSync'
 
 /** 视图 type → 中文名，用于导航面包屑与返回按钮 */
 const VIEW_LABELS: Record<string, string> = {
@@ -133,6 +136,8 @@ export interface PluginData {
   projectStartAuto?: string
   /** 旧插件目录里的历史快照是否已迁入库内（成功后只做一次，避免清理后重启又复活） */
   legacySnapshotMigrated?: boolean
+  /** 旧大纲文件是否已并入章节正文（v0.0.52 架构升级，只做一次） */
+  outlineMigratedV2?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -142,7 +147,8 @@ export default class MaziPlugin extends Plugin {
     guidance: { dismissedNamePairs: [], dismissedTerms: [] },
     lastChapterPath: '',
     projectStartAuto: '',
-    legacySnapshotMigrated: false
+    legacySnapshotMigrated: false,
+    outlineMigratedV2: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -342,6 +348,8 @@ export default class MaziPlugin extends Plugin {
       this.explorerBadge.start()
       // 把旧插件目录里的历史快照迁入库内（只复制、不删除原件）
       this.later(() => void this.migrateLegacySnapshots(), 6000)
+      // v0.0.52：把旧大纲文件并入章节正文（一次性，用户已选「迁移后删除旧文件」）
+      this.later(() => void this.migrateOutlinesV2(), 8000)
       // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
       this.applySystemFolderVisibility()
     })
@@ -604,17 +612,11 @@ export default class MaziPlugin extends Plugin {
           this.later(() => {
             this.wordCountTimers.delete(f.path)
             void (async () => {
-              const wc = await writeChapterWordCount(
+              // 新架构：字数只写在正文本身，大纲即正文里的区块，无需回填到别的文件
+              await writeChapterWordCount(
                 this.app,
                 f,
                 this.data.settings.wordCountField || '字数'
-              )
-              // 同步回填到对应大纲的 wordCount（本版不改 status）
-              await writeOutlineWordCount(
-                this.app,
-                f,
-                this.data.settings.outlineRoot || '小说/大纲',
-                wc
               )
             })()
           }, 1500)
@@ -959,8 +961,29 @@ export default class MaziPlugin extends Plugin {
     })
     this.addCommand({
       id: 'open-outline',
-      name: '打开大纲总览',
+      name: '打开章节大纲',
       callback: () => void this.activateView(VIEW_TYPE_OUTLINE)
+    })
+    this.addCommand({
+      id: 'migrate-legacy-outlines',
+      name: '迁移旧大纲文件到章节正文（一次性）',
+      callback: () => {
+        void (async () => {
+          const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
+          const chapterRoot = this.chapterRootPath()
+          if (!hasLegacyOutlines(this.app, outlineRoot)) {
+            new Notice('没有需要迁移的旧大纲文件')
+            return
+          }
+          const ok = confirm(
+            '将把旧大纲文件里的概要/情节/伏笔/状态并入对应章节正文，然后删除旧大纲文件。\n\n' +
+            '找不到正文或正文已有内容的会跳过并保留。建议先备份。是否继续？'
+          )
+          if (!ok) return
+          const result = await migrateLegacyOutlines(this.app, outlineRoot, chapterRoot)
+          notifyMigrationResult(result)
+        })()
+      }
     })
     this.addCommand({
       id: 'open-dictionary',
@@ -1167,13 +1190,7 @@ export default class MaziPlugin extends Plugin {
         const fm = this.app.metadataCache.getFileCache(f)?.frontmatter
         const existing = Number(fm?.[field]) || 0
         if (existing > 0) continue
-        const wc = await writeChapterWordCount(this.app, f, field)
-        await writeOutlineWordCount(
-          this.app,
-          f,
-          this.data.settings.outlineRoot || '小说/大纲',
-          wc
-        )
+        await writeChapterWordCount(this.app, f, field)
         updated++
       }
       if (updated > 0) {
@@ -1365,7 +1382,8 @@ export default class MaziPlugin extends Plugin {
       },
       lastChapterPath: saved?.lastChapterPath ?? '',
       projectStartAuto: saved?.projectStartAuto ?? '',
-      legacySnapshotMigrated: saved?.legacySnapshotMigrated === true
+      legacySnapshotMigrated: saved?.legacySnapshotMigrated === true,
+      outlineMigratedV2: saved?.outlineMigratedV2 === true
     }
     this.cleanSettings()
   }
@@ -1572,9 +1590,11 @@ export default class MaziPlugin extends Plugin {
       const parsed = parseName(file.basename)
       const order = parsed.order || 1
       const newName = formatChapterName(order, h1)
-      const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
-      const ok = await renameChapterEverywhere(this.app, file, newName, outlineRoot)
-      if (ok) new Notice(`标题已同步到章节名与大纲：${newName}`)
+      if (newName === file.basename) return
+      const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+      if (this.app.vault.getAbstractFileByPath(newPath)) return // 重名则跳过，不打断写作
+      await this.app.vault.rename(file, newPath)
+      new Notice(`标题已同步到章节名：${newName}`)
     } catch (err) {
       // 联动失败不打断写作，仅提示
       new Notice(`标题联动失败：${(err as Error).message}`)
@@ -1742,6 +1762,41 @@ export default class MaziPlugin extends Plugin {
     } catch (err) {
       // 失败时不写标记，下次启动自动重试
       console.error('[mazi] 历史快照迁移失败', err)
+    }
+  }
+
+  /**
+   * v0.0.52 架构升级：旧大纲文件 → 章节正文的「章节设定」区块。
+   * 用户已确认「迁移后删除旧文件」。只做一次（data.json 标记）。
+   * 找不到正文 / 正文已有内容的会被工具跳过并保留，不会丢数据。
+   */
+  private async migrateOutlinesV2(): Promise<void> {
+    if (this._unloaded || this.data.outlineMigratedV2) return
+    const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
+    if (!hasLegacyOutlines(this.app, outlineRoot)) {
+      // 没有旧文件也打标记，避免每次启动都扫描
+      this.data.outlineMigratedV2 = true
+      await this.savePluginData()
+      return
+    }
+    try {
+      const result = await migrateLegacyOutlines(
+        this.app,
+        outlineRoot,
+        this.chapterRootPath()
+      )
+      this.data.outlineMigratedV2 = true
+      await this.savePluginData()
+      if (result.deleted > 0 || result.failed > 0 || result.skippedNoChapter > 0) {
+        const bits = [`码字助手：已把 ${result.deleted} 个旧大纲并入章节正文并删除旧文件`]
+        if (result.skippedNoChapter) bits.push(`${result.skippedNoChapter} 个因找不到正文已保留`)
+        if (result.skippedHasOutline) bits.push(`${result.skippedHasOutline} 个因正文已有内容已保留`)
+        if (result.failed) bits.push(`${result.failed} 个迁移失败已保留`)
+        new Notice(bits.join('；'), 12000)
+      }
+    } catch (err) {
+      // 失败不写标记，下次启动重试
+      console.error('[mazi] 旧大纲迁移失败', err)
     }
   }
 

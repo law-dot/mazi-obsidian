@@ -2887,3 +2887,12 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   color: var(--text-faint);
   font-size: 13px;
 }
+
+/* 章节大纲弹窗：字数只读展示 */
+.mazi-chapter-outline-modal .mazi-outline-wordcount-readonly {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--background-secondary);
+}

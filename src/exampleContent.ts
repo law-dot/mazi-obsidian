@@ -1,6 +1,7 @@
 import { App } from 'obsidian'
 import type { MaziSettings } from './settings'
 import { countWords } from './utils/wordCount'
+import { buildOutlineBlock, ChapterOutlineData } from './utils/chapterOutlineBlock'
 import { normalizeVaultPath } from './project'
 
 /**
@@ -315,7 +316,6 @@ const MANUSCRIPTS = [
 export function guideIntroContent(settings: MaziSettings): string {
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
   const chapterRoot = p('chapterRoot') || '小说/05-正文'
-  const outlineRoot = p('outlineRoot') || '小说/01-大纲'
   const characterFolder = p('characterFolder') || '小说/03-角色'
   const assetFolder = p('assetFolder') || '小说/04-素材'
   const dictionaryRoot = p('dictionaryRoot') || '小说/02-设定'
@@ -342,11 +342,10 @@ export function guideIntroContent(settings: MaziSettings): string {
     '',
     '| 位置 | 内容 | 在哪个面板看 |',
     '| --- | --- | --- |',
-    `| ${q(outlineRoot + '/')} | 8 篇章节大纲（概要 / 情节 / 伏笔），状态分「已完成 / 写中 / 未开始」 | 大纲总览 |`,
     `| ${q(dictionaryRoot + '/')} | 5 条设定词条，含父子层级 | 设定/词条 |`,
     `| ${q(characterFolder + '/')} | 5 张角色卡（含关系、想要与需要） | 角色卡片、关系图谱、组织架构看板 |`,
     `| ${q(assetFolder + '/')} | 素材目录（空）：把头像、插图等图片放这里，选角色头像时优先列出 | 角色卡片「选择头像」 |`,
-    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文，每章 frontmatter 带准确字数、出场角色、场景、物品、视角 | 章节树、写作首页、左侧文件管理器字数标记 |`,
+    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文，每章含「章节设定」区块（概要/情节/伏笔/状态），frontmatter 带字数、出场角色、场景、物品、视角 | 章节大纲、章节树、写作首页 |`,
     `| ${q(sceneRoot + '/')} | 4 个场景，含地图坐标 | 场景面板、地图面板 |`,
     `| ${q(itemRoot + '/')} | 3 件物品 | 物品面板 |`,
     `| ${q(eventRoot + '/')} | 4 个事件，含时间、地点、涉及人物、状态 | 事件面板 |`,
@@ -361,7 +360,7 @@ export function guideIntroContent(settings: MaziSettings): string {
     '',
     '1. `Ctrl+P` → **打开写作首页**：热力图、今日概览、今日待办、全书规划、章节字数分布都应有数据。',
     '2. `Ctrl+P` → **打开章节树**：卷头显示「N 章 · M 字」；左侧文件管理器里每章、每个卷、正文根目录都有字数标记。',
-    '3. 逐个打开**大纲总览 / 伏笔面板 / 时间线 / 故事节拍表 / 角色卡片 / 设定词条 / 事件 / 场景 / 物品 / 雪花画布**，确认示例都能读出。',
+    '3. 逐个打开**章节大纲 / 伏笔面板 / 时间线 / 故事节拍表 / 角色卡片 / 设定词条 / 事件 / 场景 / 物品 / 雪花画布**，确认示例都能读出。',
     '4. `Ctrl+P` → **打开章节回收站**、**查看当前章节历史版本**（先打开第 1 章正文）。',
     '5. 试一次**导出全书为单个 txt**，结果落在导出目录。',
     '',
@@ -382,7 +381,6 @@ export async function generateExampleContent(
   // settings 路径（跟随当前项目配置）
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
   const chapterRoot = p('chapterRoot') || '小说/05-正文'
-  const outlineRoot = p('outlineRoot') || '小说/01-大纲'
   const characterFolder = p('characterFolder') || '小说/03-角色'
   const dictionaryRoot = p('dictionaryRoot') || '小说/02-设定'
   const eventRoot = p('eventRoot') || '小说/08-事件'
@@ -410,30 +408,31 @@ export async function generateExampleContent(
     for (const ch of vol.chapters) {
       const rel = `${chapterRoot}/${vol.name}/${ch.file}.md`
       const rawBody = bodyText(ch.title, ch.paras)
+      // 字数按纯正文计算（不含章节设定区块）
       const wc = countWords(rawBody)
+      // 大纲即正文里的「章节设定」区块：概要/情节/伏笔/状态并入同一文件
+      const outlineData: ChapterOutlineData = {
+        summary: ch.summary,
+        plot: ch.plot.map((x) => '- ' + x).join('\n'),
+        foreshadow: ch.foreshadow.map((x) => '- ' + x).join('\n'),
+        status: ch.status
+      }
+      const block = buildOutlineBlock(outlineData)
+      // 区块插在 H1 之后、正文段落之前
+      const withOutline = rawBody.replace(
+        /^(# [^\n]+\n)/,
+        `$1\n${block}\n`
+      )
       await write(ctx, rel, fm([
         `章节: "${ch.title}"`,
         `字数: ${wc}`,
         `出场角色: ${yamlArr(ch.characters)}`,
         `涉及场景: ${yamlArr(ch.scenes)}`,
         `涉及物品: ${yamlArr(ch.items)}`,
-        `视角: "${ch.pov}"`,
-        `状态: "${ch.status}"`
-      ]) + rawBody)
+        `视角: "${ch.pov}"`
+      ]) + withOutline)
       totalWords += wc
       chapterIndex.push({ file: ch.file, rel, wc, vol: vol.name })
-
-      const outlineRel = `${outlineRoot}/${vol.name}/${ch.file}.md`
-      const outline = fm([
-        'mazi-type: outline',
-        `chapterPath: "${rel}"`,
-        `status: ${ch.status}`,
-        `wordCount: ${wc}`
-      ]) + `# ${ch.title} 大纲\n\n` +
-        `## 概要\n${ch.summary}\n\n` +
-        `## 情节\n${ch.plot.map((x) => '- ' + x).join('\n')}\n\n` +
-        `## 伏笔\n${ch.foreshadow.map((x) => '- ' + x).join('\n')}\n`
-      await write(ctx, outlineRel, outline)
     }
   }
 

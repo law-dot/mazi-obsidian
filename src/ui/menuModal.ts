@@ -48,7 +48,7 @@ export class MaziMenuModal extends Modal {
 
     // ===== ② 规划大纲：把构思落成结构 =====
     this.addSection(list, '② 规划大纲', '定结构 · 每一章写什么')
-    this.addItem(list, 'list', '大纲总览', '卡片网格，状态筛选，右键快速改状态', VIEW_TYPE_OUTLINE)
+    this.addItem(list, 'list', '章节大纲', '章节正文看板，写概要/情节/伏笔，状态筛选', VIEW_TYPE_OUTLINE)
     this.addItem(list, 'calendar', '时间线', '多条故事线并行，节点可拖动排序', VIEW_TYPE_TIMELINE)
 
     // ===== ③ 搭建设定：把世界和人填满 =====

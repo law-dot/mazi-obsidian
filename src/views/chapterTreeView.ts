@@ -13,10 +13,10 @@ import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
 import {
-  findOutlineForChapter,
-  renameChapterEverywhere,
-  renameVolumeEverywhere
-} from '../utils/chapterOutlineSync'
+  buildOutlineBlock,
+  ChapterOutlineData,
+  EMPTY_OUTLINE
+} from '../utils/chapterOutlineBlock'
 import {
   chapterTitle,
   formatChapterName,
@@ -220,8 +220,8 @@ class NewChapterModal extends Modal {
       this.draft.items = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
     })
 
-    // 本章概要（写到大纲）
-    const sumLabel = contentEl.createEl('label', { text: '本章概要（可选，会写入大纲）' })
+    // 本章概要（写进正文的章节设定区块）
+    const sumLabel = contentEl.createEl('label', { text: '本章概要（可选，写入章节设定）' })
     sumLabel.style.cssText = 'display:block;font-size:13px;margin-top:10px;margin-bottom:4px;'
     const summary = contentEl.createEl('textarea', { placeholder: '一句话概括这一章发生什么' })
     summary.style.cssText = 'width:100%;padding:6px 10px;font-size:13px;min-height:60px;font-family:inherit;'
@@ -658,54 +658,27 @@ export class ChapterTreeView extends ItemView {
     if (oldIdx === newIdx) return
 
     try {
-      const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
-      const volumeName = vol.folder.name
-
-      // 改名【前】解析标题并找到关联大纲（此时 chapterPath / 同卷同名都还有效）
+      // 新架构：只有正文文件，重排只改文件名。
+      // 改名【前】解析标题（阶段二必须用预先解析的标题，不能从临时名再解析）。
       const plans = arr.map((f) => ({
         file: f,
-        title: parseName(f.basename).title,
-        outline: findOutlineForChapter(this.app, f, outlineRoot)
+        title: parseName(f.basename).title
       }))
 
-      // 两阶段重命名：先把章节与大纲都改成临时名（避免序号撞车），
-      // 再按新顺序用 formatChapterName 生成目标名（含中文章号）。
-      // 阶段二必须用这里预先解析的标题，不能从临时名再解析。
+      // 两阶段重命名：先全部改成临时名（避免序号撞车），再按新顺序生成目标名。
       const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
-      // ---- 阶段 1：临时名 ----
       for (let i = 0; i < plans.length; i++) {
         const p = plans[i]
         const chapterTmp = `${p.file.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
         if (p.file.path !== chapterTmp) await this.app.vault.rename(p.file, chapterTmp)
-        if (p.outline) {
-          const outlineTmp = `${outlineRoot}/${volumeName}/${tmpBase(i)}-${p.title}.md`
-          if (p.outline.path !== outlineTmp) await this.app.vault.rename(p.outline, outlineTmp)
-        }
       }
-      // ---- 阶段 2：目标名（中文章号由新序号派生）----
       for (let i = 0; i < plans.length; i++) {
         const p = plans[i]
         const newBase = formatChapterName(i + 1, p.title)
         const chapterTmp = `${p.file.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
         const chapterFile = this.app.vault.getAbstractFileByPath(chapterTmp) as TFile | null
-        if (chapterFile && chapterFile.path !== `${p.file.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')) {
-          await this.app.vault.rename(chapterFile, `${p.file.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, ''))
-        }
-        const newChapterPath = `${p.file.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')
-        if (p.outline) {
-          const outlineTmp = `${outlineRoot}/${volumeName}/${tmpBase(i)}-${p.title}.md`
-          const outlineFile = this.app.vault.getAbstractFileByPath(outlineTmp) as TFile | null
-          if (outlineFile) {
-            const newOutlinePath = `${outlineRoot}/${volumeName}/${newBase}.md`
-            if (outlineFile.path !== newOutlinePath) await this.app.vault.rename(outlineFile, newOutlinePath)
-            try {
-              const final = this.app.vault.getAbstractFileByPath(newOutlinePath) as TFile
-              const text = await this.app.vault.read(final)
-              const newText = text.replace(/^chapterPath:\s*"?[^"]*"?$/m, `chapterPath: "${newChapterPath}"`)
-              if (newText !== text) await this.app.vault.modify(final, newText)
-            } catch { /* 忽略 */ }
-          }
-        }
+        const targetPath = `${p.file.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')
+        if (chapterFile && chapterFile.path !== targetPath) await this.app.vault.rename(chapterFile, targetPath)
       }
       new Notice('章节顺序已更新')
     } catch (err) {
@@ -794,7 +767,12 @@ export class ChapterTreeView extends ItemView {
           idx += 1
         }
         const strippedTitle = chapterTitle(name)
-        const content = `# ${strippedTitle}\n\n`
+        // 新架构：大纲就是正文里的「章节设定」区块，不再单独生成大纲文件
+        const outlineData: ChapterOutlineData = {
+          ...EMPTY_OUTLINE,
+          summary: draft.summary.trim()
+        }
+        const content = `# ${strippedTitle}\n\n${buildOutlineBlock(outlineData)}\n`
         const file = await this.app.vault.create(finalPath, content)
 
         // 写入中文章节元数据 frontmatter
@@ -809,43 +787,7 @@ export class ChapterTreeView extends ItemView {
           console.warn('[chapter-tree] 写入章节元数据失败（不影响创建）', fmErr)
         }
 
-        // 同步创建大纲文件
-        try {
-          const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
-          const parts = volumeFolder.path.split('/')
-          const volumeName = parts[parts.length - 1]
-          const outlineFolderPath = `${outlineRoot}/${volumeName}`
-          await this.ensureDirectory(outlineFolderPath)
-
-          const outlineFilePath = `${outlineFolderPath}/${name}.md`
-          if (!this.app.vault.getAbstractFileByPath(outlineFilePath)) {
-            const summaryText = draft.summary.trim() || '（一句话概括这一章）'
-            const outlineContent =
-`---
-mazi-type: outline
-chapterPath: "${file.path}"
-status: 未开始
-wordCount: 0
----
-
-# ${strippedTitle} 大纲
-
-## 概要
-${summaryText}
-
-## 情节
-- 
-
-## 伏笔
-- 
-`
-            await this.app.vault.create(outlineFilePath, outlineContent)
-          }
-        } catch (outlineErr) {
-          console.warn('[chapter-tree] 创建大纲失败（不影响章节创建）', outlineErr)
-        }
-
-        new Notice(`已创建章节和大纲`)
+        new Notice('已创建章节')
         this.scanAndRender()
         await this.app.workspace.getLeaf(false).openFile(file)
       } catch (err) {
@@ -872,12 +814,14 @@ ${summaryText}
         const order = parsed.order || idx || 1
         const newName = normalizeVolumeName(parseName(input.trim()).title, order)
         if (!input.trim() || newName === folder.name) return
-        const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
-        void renameVolumeEverywhere(this.app, folder, newName, outlineRoot)
-          .then((ok) => {
-            if (!ok) new Notice('重命名失败：目标卷已存在')
-            this.scanAndRender()
-          })
+        const newPath = `${folder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, '')
+        if (this.app.vault.getAbstractFileByPath(newPath)) {
+          new Notice('重命名失败：目标卷已存在')
+          return
+        }
+        void this.app.vault
+          .rename(folder, newPath)
+          .then(() => this.scanAndRender())
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
       }
     }).open()
@@ -895,12 +839,14 @@ ${summaryText}
         const order = parsed.order || 1
         const newName = normalizeChapterName(parseName(input.trim().replace(/\.md$/i, '')).title, order)
         if (!input.trim() || newName === file.basename) return
-        const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
-        void renameChapterEverywhere(this.app, file, newName, outlineRoot)
-          .then((ok) => {
-            if (!ok) new Notice('重命名失败：目标章节已存在')
-            this.scanAndRender()
-          })
+        const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+        if (this.app.vault.getAbstractFileByPath(newPath)) {
+          new Notice('重命名失败：目标章节已存在')
+          return
+        }
+        void this.app.vault
+          .rename(file, newPath)
+          .then(() => this.scanAndRender())
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
       }
     }).open()
