@@ -79,6 +79,8 @@ import { ResetProjectModal } from './ui/resetProjectModal'
 import { normalizeVaultPath, systemFilePaths, systemReadmePath } from './project'
 import { WritingContextBar } from './utils/writingContextBar'
 import { setEmptyGuideCompactProvider } from './utils/emptyGuide'
+import { chapterTitle, formatChapterName, parseName } from './utils/chapterNaming'
+import { renameChapterEverywhere } from './utils/chapterOutlineSync'
 
 /** 视图 type → 中文名，用于导航面包屑与返回按钮 */
 const VIEW_LABELS: Record<string, string> = {
@@ -192,6 +194,8 @@ export default class MaziPlugin extends Plugin {
   private readonly wordCountTimers = new Map<string, number>()
   /** 章节版本快照定时器：按章节 path 独立 30 秒防抖 */
   private readonly chapterSnapshotTimers = new Map<string, number>()
+  /** 正文 H1 标题联动定时器：按章节 path 独立防抖 */
+  private readonly titleSyncTimers = new Map<string, number>()
   /** 全库总字数快照：聚合值只需一个全局定时器 */
   private statsTimer: number | null = null
   private statsTask: (() => Promise<void>) | null = null
@@ -615,6 +619,10 @@ export default class MaziPlugin extends Plugin {
             })()
           }, 1500)
         )
+
+        // 正文 H1 标题联动：用户在正文改了 # 标题，就同步改章节名+大纲名+chapterPath。
+        // 独立更长防抖；改名后新文件名的标题与 H1 一致，自然不再触发，不会循环。
+        this.scheduleTitleSync(f)
 
         // 全库总字数快照：与 editor-change 共享防抖（后触发者覆盖前者）。
         // 外部修改只重读这一个文件做增量；编辑器来源由 recordSnapshotWithEditor 用实时内容算。
@@ -1257,6 +1265,7 @@ export default class MaziPlugin extends Plugin {
     this.timers.clear()
     this.wordCountTimers.clear()
     this.chapterSnapshotTimers.clear()
+    this.titleSyncTimers.clear()
     this.completionTimer = null
     this.editorTimer = null
     this.statsTimer = null
@@ -1529,6 +1538,47 @@ export default class MaziPlugin extends Plugin {
     if (id === null) return
     window.clearTimeout(id)
     this.timers.delete(id)
+  }
+
+  /**
+   * 正文 H1 标题联动（防抖）：读取正文第一个 # 标题，若与文件名标题不同，
+   * 则按原序号重新生成章节名，并通过统一联动函数同步大纲名 + chapterPath。
+   * 只在 GUIDANCE 允许的正文 md 上生效；改名后文件名标题 == H1，不会重复触发。
+   */
+  private scheduleTitleSync(file: TFile): void {
+    this.clearTimer(this.titleSyncTimers.get(file.path) ?? null)
+    this.titleSyncTimers.set(
+      file.path,
+      this.later(() => {
+        this.titleSyncTimers.delete(file.path)
+        void this.syncTitleFromContent(file)
+      }, 2000)
+    )
+  }
+
+  private async syncTitleFromContent(file: TFile): Promise<void> {
+    if (this._unloaded || !file || !this.isChapterPath(file.path)) return
+    try {
+      const content = await this.app.vault.read(file)
+      // 跳过 frontmatter，取正文第一个一级标题
+      const body = content.replace(/^---[\s\S]*?^---\s*\n/, '')
+      const m = body.match(/^#\s+([^\n]+)$/m)
+      if (!m) return
+      const h1 = m[1].trim()
+      if (!h1) return
+      const currentTitle = chapterTitle(file.basename)
+      if (h1 === currentTitle) return // 一致，无需改动
+
+      const parsed = parseName(file.basename)
+      const order = parsed.order || 1
+      const newName = formatChapterName(order, h1)
+      const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
+      const ok = await renameChapterEverywhere(this.app, file, newName, outlineRoot)
+      if (ok) new Notice(`标题已同步到章节名与大纲：${newName}`)
+    } catch (err) {
+      // 联动失败不打断写作，仅提示
+      new Notice(`标题联动失败：${(err as Error).message}`)
+    }
   }
 
   /** 规范化后的章节根目录：设置里多打一个尾斜杠也不会让所有匹配失效 */

@@ -13,11 +13,13 @@ import {
   createOutlineAndChapter,
   findChapterForOutline,
   listVolumes,
-  syncChapterAfterOutlineRename
+  renameOutlineEverywhere,
+  renameOutlineVolumeEverywhere
 } from '../utils/chapterOutlineSync'
 import {
   formatChapterName,
   normalizeChapterName,
+  normalizeVolumeName,
   parseName
 } from '../utils/chapterNaming'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
@@ -294,8 +296,13 @@ export class OutlineView extends ItemView {
 
     for (const [volName, list] of grouped) {
       const volHeader = container.createDiv()
-      volHeader.style.cssText = 'font-weight:700;font-size:15px;color:#bbb;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--background-modifier-hover);'
-      volHeader.textContent = `📚 ${volName} （${list.length} 章）`
+      volHeader.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:#bbb;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--background-modifier-hover);'
+      const volTitle = volHeader.createSpan()
+      volTitle.textContent = `📚 ${volName} （${list.length} 章）`
+      const volRename = volHeader.createEl('button', { text: '✎' })
+      volRename.title = '重命名卷（同名章节卷会一起改）'
+      volRename.style.cssText = 'font-size:12px;background:none;border:none;color:var(--text-faint);cursor:pointer;'
+      volRename.addEventListener('click', () => this.renameVolume(list[0].file))
 
       const cardGrid = container.createDiv()
       cardGrid.style.cssText = 'display:flex;flex-direction:column;gap:8px;position:relative;'
@@ -537,22 +544,22 @@ export class OutlineView extends ItemView {
     }).open()
   }
 
-  /** 重命名大纲，并联动同名章节改名 + 更新 chapterPath */
+  /** 重命名大纲，并通过统一联动函数同步同名章节改名 + 更新 chapterPath */
   private renameOutline(entry: OutlineEntry): void {
     const chapterRoot = this.plugin.chapterRootPath()
-    const chapter = findChapterForOutline(this.app, entry.file, chapterRoot)
-    const fallback = parseName(entry.file.basename).order || 1
+    const parsed = parseName(entry.file.basename)
     new TextPromptModal(this.app, {
       title: '重命名大纲',
-      label: '大纲名称',
-      defaultValue: entry.file.basename,
+      label: '大纲名称（只填标题，序号不变）',
+      defaultValue: parsed.title || entry.file.basename,
       submitText: '重命名',
       validate: (v) => {
         if (!v.trim()) return '请输入名称'
         return null
       },
       onSubmit: (input) => {
-        const newName = normalizeChapterName(input.trim(), fallback)
+        const order = parsed.order || 1
+        const newName = normalizeChapterName(parseName(input.trim()).title, order)
         if (!input.trim() || newName === entry.file.basename) return
         if (this.entries.some((e) => e.file.basename === newName && e.file.path !== entry.file.path)) {
           new Notice('已有同名大纲')
@@ -560,10 +567,9 @@ export class OutlineView extends ItemView {
         }
         void (async () => {
           try {
-            const newPath = `${entry.file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
-            await this.app.vault.rename(entry.file, newPath)
-            await syncChapterAfterOutlineRename(this.app, chapter, newPath)
-            new Notice('已重命名大纲（同名章节已同步）')
+            const ok = await renameOutlineEverywhere(this.app, entry.file, newName, chapterRoot)
+            if (ok) new Notice('已重命名（同名章节已同步）')
+            else new Notice('重命名失败：同名文件已存在')
             this.scanAndRender()
           } catch (err) {
             new Notice(`重命名失败：${(err as Error).message}`)
@@ -619,6 +625,35 @@ export class OutlineView extends ItemView {
       this.dropIndicator.parentNode.removeChild(this.dropIndicator)
     }
     this.dropIndicator = null
+  }
+
+  /** 重命名卷（从大纲总览发起）：只填标题，序号不变，联动章节卷目录 */
+  private renameVolume(sampleOutline: TFile): void {
+    const outlineFolder = sampleOutline.parent
+    if (!outlineFolder) return
+    const chapterRoot = this.plugin.chapterRootPath()
+    const parsed = parseName(outlineFolder.name)
+    new TextPromptModal(this.app, {
+      title: '重命名卷',
+      label: '卷名（只填标题，序号不变）',
+      defaultValue: parsed.title || outlineFolder.name,
+      submitText: '重命名',
+      onSubmit: (input) => {
+        const order = parsed.order || 1
+        const newName = normalizeVolumeName(parseName(input.trim()).title, order)
+        if (!input.trim() || newName === outlineFolder.name) return
+        void (async () => {
+          try {
+            const ok = await renameOutlineVolumeEverywhere(this.app, outlineFolder, newName, chapterRoot)
+            if (ok) new Notice('已重命名卷（同名章节卷已同步）')
+            else new Notice('重命名失败：目标卷已存在')
+            this.scanAndRender()
+          } catch (err) {
+            new Notice(`重命名失败：${(err as Error).message}`)
+          }
+        })()
+      }
+    }).open()
   }
 
   /** 重排同卷内的大纲条目：两阶段重命名避免序号撞车，同步大纲+章节+chapterPath */

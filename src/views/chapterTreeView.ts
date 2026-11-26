@@ -14,7 +14,8 @@ import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
 import {
   findOutlineForChapter,
-  syncOutlineAfterChapterRename
+  renameChapterEverywhere,
+  renameVolumeEverywhere
 } from '../utils/chapterOutlineSync'
 import {
   chapterTitle,
@@ -48,6 +49,8 @@ function naturalCompare(a: string, b: string): number {
 
 /** 新建卷弹窗 */
 class NewVolumeModal extends Modal {
+  private draftName = ''
+
   constructor(
     app: App,
     private rootPath: string,
@@ -69,15 +72,23 @@ class NewVolumeModal extends Modal {
     const input = contentEl.createEl('input', {
       type: 'text',
       cls: 'mazi-volume-input',
-      placeholder: '例如：第一卷'
+      placeholder: '例如：大赵风云起'
     })
     input.style.width = '100%'
     input.focus()
 
-    // 建议下一个编号（模式三：中文序号，由程序派生）
+    // 用户只填标题；序号与「第X卷」由程序按现有卷数派生，不可手填
     const nextNum = this.volumes.length + 1
-    input.value = formatVolumeName(nextNum)
+    const preview = contentEl.createDiv()
+    preview.style.cssText = 'font-size:12px;color:var(--text-faint);margin-top:4px;'
+    const updateName = () => {
+      const title = input.value.trim()
+      this.draftName = formatVolumeName(nextNum, title)
+      preview.textContent = `将保存为：${this.draftName}`
+    }
     input.select()
+    input.addEventListener('input', updateName)
+    updateName()
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.submit()
@@ -92,8 +103,7 @@ class NewVolumeModal extends Modal {
   }
 
   private submit(): void {
-    const input = this.contentEl.querySelector('.mazi-volume-input') as HTMLInputElement
-    const name = input.value.trim()
+    const name = this.draftName.trim()
     if (!name) {
       new Notice('请输入卷名')
       return
@@ -851,43 +861,44 @@ ${summaryText}
       ? folder.parent.children.filter((c): c is TFolder => c instanceof TFolder)
       : []
     const idx = siblings.findIndex((f) => f.path === folder.path) + 1
+    const parsed = parseName(folder.name)
     new TextPromptModal(this.app, {
       title: '重命名卷',
-      label: '卷名',
-      defaultValue: folder.name,
+      label: '卷名（只填标题，序号不变）',
+      defaultValue: parsed.title || folder.name,
       submitText: '重命名',
       onSubmit: (input) => {
-        // 只填标题即可；序号保留原有的，中文序号由程序派生
-        const fallback = parseName(folder.name).order || idx || 1
-        const newName = normalizeVolumeName(input.trim(), fallback)
+        // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
+        const order = parsed.order || idx || 1
+        const newName = normalizeVolumeName(parseName(input.trim()).title, order)
         if (!input.trim() || newName === folder.name) return
-        void this.app.vault
-          .rename(folder, `${folder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, ''))
-          .then(() => this.scanAndRender())
+        const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+        void renameVolumeEverywhere(this.app, folder, newName, outlineRoot)
+          .then((ok) => {
+            if (!ok) new Notice('重命名失败：目标卷已存在')
+            this.scanAndRender()
+          })
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
       }
     }).open()
   }
 
   async renameChapter(file: TFile): Promise<void> {
-    const fallback = parseName(file.basename).order || 1
+    const parsed = parseName(file.basename)
     new TextPromptModal(this.app, {
       title: '重命名章节',
-      label: '章节名',
-      defaultValue: file.basename,
+      label: '章节名（只填标题，序号不变）',
+      defaultValue: parsed.title || file.basename,
       submitText: '重命名',
       onSubmit: (input) => {
-        const newName = normalizeChapterName(input.trim().replace(/\.md$/i, ''), fallback)
+        // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
+        const order = parsed.order || 1
+        const newName = normalizeChapterName(parseName(input.trim().replace(/\.md$/i, '')).title, order)
         if (!input.trim() || newName === file.basename) return
-        const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
-        // 改名【前】先记住关联大纲（改名后旧 chapterPath 会失效，回退同名也会失配）
         const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
-        const outline = findOutlineForChapter(this.app, file, outlineRoot)
-        void this.app.vault
-          .rename(file, newPath)
-          .then(async () => {
-            // 联动：大纲改成同名 + 更新其 chapterPath
-            await syncOutlineAfterChapterRename(this.app, outline, outlineRoot, newPath)
+        void renameChapterEverywhere(this.app, file, newName, outlineRoot)
+          .then((ok) => {
+            if (!ok) new Notice('重命名失败：目标章节已存在')
             this.scanAndRender()
           })
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
