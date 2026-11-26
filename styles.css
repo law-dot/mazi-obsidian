@@ -288,20 +288,22 @@ body.theme-dark {
   min-width: 420px;
 }
 
-/* 角色长文本输入：更宽的 control 区 + 自动换行 + 高度自适应 */
-.mazi-character-modal .mazi-wide-setting .setting-item-info {
+/* 长文本输入：更宽的 control 区 + 自动换行 + 高度自适应。
+   通用规则（不绑定具体弹窗类）——角色/场景/物品/章节大纲/角色状态弹窗共用，
+   避免新增弹窗因漏加 mazi-character-modal 类而退回默认窄输入框。 */
+.mazi-wide-setting .setting-item-info {
   flex: 0 1 36%;
   min-width: 110px;
 }
-.mazi-character-modal .mazi-wide-setting .setting-item-control {
+.mazi-wide-setting .setting-item-control {
   flex: 1 1 64%;
   min-width: 0;
 }
-.mazi-character-modal textarea.mazi-auto-grow {
+textarea.mazi-auto-grow {
   box-sizing: border-box;
   display: block;
   width: 100%;
-  min-width: 220px;
+  min-width: 0;
   min-height: 3.4em;
   max-height: 55vh;
   padding: 6px 8px;
@@ -2886,6 +2888,25 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   text-align: center;
   color: var(--text-faint);
   font-size: 13px;
+}
+
+/* ===== 章节大纲弹窗：更大的固定面板 + 更宽/更高的长文本输入 ===== */
+/* 面板本身在 chapterOutlineModal.ts 里用 modalEl 设为固定宽度。
+   这里把 info 占比压小，尽量把宽度让给输入框；输入框宽度填满 control 区，
+   高度由脚本 attachAutoGrow 按内容自动撑开，内容越多框越长。 */
+.mazi-chapter-outline-modal .mazi-wide-setting .setting-item-info {
+  flex: 0 1 22%;
+  min-width: 96px;
+}
+.mazi-chapter-outline-modal .mazi-wide-setting .setting-item-control {
+  flex: 1 1 78%;
+}
+.mazi-chapter-outline-modal textarea.mazi-auto-grow {
+  min-height: 5.4em;
+  max-height: 60vh;
+  padding: 9px 11px;
+  line-height: 1.65;
+  font-size: 14px;
 }
 
 /* 章节大纲弹窗：字数只读展示 */

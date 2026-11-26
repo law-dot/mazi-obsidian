@@ -33,7 +33,9 @@ export class ChapterOutlineModal extends Modal {
     const { contentEl } = this
     contentEl.empty()
     contentEl.addClass('mazi-chapter-outline-modal')
-    contentEl.style.minWidth = '560px'
+    // 固定宽度（比角色弹窗更大），配 maxWidth 防止窄屏溢出；固定后输入框不会随窗口抖动
+    this.modalEl.style.width = '760px'
+    this.modalEl.style.maxWidth = '94vw'
 
     const data = await readChapterOutline(this.app, this.file)
     if (data) this.draft = data
@@ -90,6 +92,7 @@ export class ChapterOutlineModal extends Modal {
     })
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
     footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
     const save = footer.createEl('button', { text: '保存', cls: 'mod-cta' })
     save.addEventListener('click', () => void this.doSave())
@@ -116,8 +119,11 @@ export class ChapterOutlineModal extends Modal {
       area.style.height = 'auto'
       area.style.height = `${area.scrollHeight}px`
     }
+    // 输入时随内容自动增高；setValue 不触发 input，故首帧撑开已有内容，
+    // 再补一次短延时兜底，避免字体/样式尚未落定时把高度算小。
     area.addEventListener('input', resize)
     requestAnimationFrame(resize)
+    window.setTimeout(resize, 80)
   }
 
   onClose(): void {
