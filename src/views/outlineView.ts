@@ -4,6 +4,7 @@ import {
   ItemView,
   Notice,
   TFile,
+  TFolder,
   WorkspaceLeaf
 } from 'obsidian'
 import type MaziPlugin from '../main'
@@ -13,8 +14,10 @@ import {
   createOutlineAndChapter,
   findChapterForOutline,
   listVolumes,
+  renameChapterEverywhere,
   renameOutlineEverywhere,
-  renameOutlineVolumeEverywhere
+  renameOutlineVolumeEverywhere,
+  renameVolumeEverywhere
 } from '../utils/chapterOutlineSync'
 import {
   formatChapterName,
@@ -27,13 +30,14 @@ import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
 
 interface OutlineEntry {
-  file: TFile
+  file: TFile // 大纲文件（内容容器：概要/情节/伏笔/状态/字数）
+  chapter: TFile | null // 关联正文文件（标题与卷名的唯一来源）
   chapterPath: string
   status: string
   wordCount: number
   summary: string // 从正文里 ## 概要 段落提取
-  volumeName: string // 所属卷（从 outlineRoot 下的子文件夹名推断）
-  chapterOrder: string // 从文件名前缀提取排序号
+  volumeName: string // 所属卷（优先取正文所在卷目录名）
+  chapterOrder: string // 从正文文件名前缀提取排序号
 }
 
 function extractSummary(body: string): string {
@@ -145,6 +149,7 @@ export class OutlineView extends ItemView {
     try {
       this.entries = []
       const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+      const chapterRoot = this.plugin.chapterRootPath()
       const files = this.app.vault.getMarkdownFiles()
 
       for (const f of files) {
@@ -173,20 +178,28 @@ export class OutlineView extends ItemView {
           try { body = await this.app.vault.read(f) } catch { body = '' }
         }
 
-        const afterRoot = f.path.startsWith(`${outlineRoot}/`)
-          ? f.path.slice(outlineRoot.length + 1)
-          : f.path
+        // 关联正文 = 标题/卷名/序号的唯一来源；用带「同卷同序号」回退的查找，
+        // 即使 chapterPath 已失联、标题不同步，也能重新关联上。
+        const chapter = findChapterForOutline(this.app, f, chapterRoot)
+        const titleSource = chapter ?? f // 没有正文时退回大纲文件本身，避免面板空白
+
+        const afterRoot = titleSource.path.startsWith(`${chapterRoot}/`)
+          ? titleSource.path.slice(chapterRoot.length + 1)
+          : f.path.startsWith(`${outlineRoot}/`)
+            ? f.path.slice(outlineRoot.length + 1)
+            : f.path
         const parts = afterRoot.split('/')
         const volumeName = parts.length > 1 ? parts[0] : '未知'
 
         this.entries.push({
           file: f,
-          chapterPath: fm['chapterPath'] as string || '',
+          chapter,
+          chapterPath: (fm['chapterPath'] as string) || (chapter?.path ?? ''),
           status: fm['status'] as string || '未开始',
           wordCount: (fm['wordCount'] as number) || 0,
           summary: extractSummary(body),
           volumeName,
-          chapterOrder: f.basename
+          chapterOrder: titleSource.basename
         })
       }
 
@@ -300,9 +313,9 @@ export class OutlineView extends ItemView {
       const volTitle = volHeader.createSpan()
       volTitle.textContent = `📚 ${volName} （${list.length} 章）`
       const volRename = volHeader.createEl('button', { text: '✎' })
-      volRename.title = '重命名卷（同名章节卷会一起改）'
+      volRename.title = '重命名卷（大纲卷目录会一起改）'
       volRename.style.cssText = 'font-size:12px;background:none;border:none;color:var(--text-faint);cursor:pointer;'
-      volRename.addEventListener('click', () => this.renameVolume(list[0].file))
+      volRename.addEventListener('click', () => this.renameVolume(list[0]))
 
       const cardGrid = container.createDiv()
       cardGrid.style.cssText = 'display:flex;flex-direction:column;gap:8px;position:relative;'
@@ -393,16 +406,18 @@ export class OutlineView extends ItemView {
       // 如果点击到按钮也不触发
       const t = e.target as HTMLElement
       if (t.tagName === 'BUTTON') return
-      void this.app.workspace.getLeaf(false).openFile(entry.file)
+      // 看板卡片即正文链接：点卡片打开正文（标题的唯一来源）
+      void this.app.workspace.getLeaf(false).openFile(entry.chapter ?? entry.file)
     })
 
-    // 标题行：章节名 + 状态 + 删除按钮
+    // 标题行：章节名（读正文）+ 状态 + 删除按钮
     const titleRow = card.createDiv()
     titleRow.style.cssText = 'display:flex;align-items:center;gap:6px;'
 
     const name = titleRow.createDiv()
-    name.textContent = entry.file.basename
+    name.textContent = entry.chapter?.basename ?? entry.file.basename
     name.style.cssText = 'font-weight:600;font-size:14px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    name.title = '标题来自章节正文，正文改名后这里自动更新'
 
     const statusColor: Record<string, string> = {
       '未开始': 'var(--text-faint)',
@@ -413,14 +428,14 @@ export class OutlineView extends ItemView {
     statusBadge.textContent = entry.status
     statusBadge.style.cssText = `font-size:11px;padding:2px 8px;border-radius:10px;background:${statusColor[entry.status] || 'var(--text-faint)'};color:var(--text-normal);flex-shrink:0;`
 
-    // 重命名按钮（hover 显示）——联动章节改名
+    // 重命名按钮（hover 显示）——直接改正文名（唯一标题源），大纲随正文
     const renameBtn = titleRow.createEl('button')
     renameBtn.textContent = '✎'
-    renameBtn.title = '重命名（同名章节会一起改）'
+    renameBtn.title = '重命名章节（大纲标题会自动跟上）'
     renameBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
     renameBtn.addEventListener('click', (e) => {
       e.stopPropagation()
-      this.renameOutline(entry)
+      this.renameChapterFromOutline(entry)
     })
     card.addEventListener('mouseenter', () => { renameBtn.style.opacity = '1' })
     card.addEventListener('mouseleave', () => { renameBtn.style.opacity = '0' })
@@ -454,19 +469,15 @@ export class OutlineView extends ItemView {
       wc.style.cssText = 'font-size:12px;color:var(--text-muted);'
     }
 
-    if (entry.chapterPath) {
-      const chapterFile = this.app.vault.getAbstractFileByPath(entry.chapterPath)
-      if (chapterFile instanceof TFile) {
-        const link = foot.createEl('button')
-        link.textContent = '↗ 跳章节'
-        link.title = '打开对应章节正文'
-        link.style.cssText = 'margin-left:auto;font-size:12px;color:var(--interactive-accent);background:none;border:none;cursor:pointer;padding:0;'
-        link.addEventListener('click', (e) => {
-          e.stopPropagation()
-          void this.app.workspace.getLeaf(false).openFile(chapterFile)
-        })
-      }
-    }
+    // 点卡片打开正文；这个按钮打开大纲文件本身，用来写概要/情节/伏笔
+    const editOutline = foot.createEl('button')
+    editOutline.textContent = '📝 写大纲'
+    editOutline.title = '打开大纲文件，编辑概要/情节/伏笔'
+    editOutline.style.cssText = 'margin-left:auto;font-size:12px;color:var(--interactive-accent);background:none;border:none;cursor:pointer;padding:0;'
+    editOutline.addEventListener('click', (e) => {
+      e.stopPropagation()
+      void this.app.workspace.getLeaf(false).openFile(entry.file)
+    })
 
     // 右键快速改状态
     card.addEventListener('contextmenu', (e) => {
@@ -507,7 +518,7 @@ export class OutlineView extends ItemView {
     const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
     const existing = this.entries
       .filter((e) => e.volumeName === volumeName)
-      .map((e) => e.file.basename)
+      .map((e) => e.chapter?.basename ?? e.file.basename)
     const suggestNum = existing.length + 1
     new TextPromptModal(this.app, {
       title: '新建大纲',
@@ -544,14 +555,20 @@ export class OutlineView extends ItemView {
     }).open()
   }
 
-  /** 重命名大纲，并通过统一联动函数同步同名章节改名 + 更新 chapterPath */
-  private renameOutline(entry: OutlineEntry): void {
+  /**
+   * 从大纲面板改名：直接改正文名（唯一标题源），大纲随之更新。
+   * 没有关联正文时，退回只改大纲文件名，避免面板里卡死无法改名。
+   */
+  private renameChapterFromOutline(entry: OutlineEntry): void {
     const chapterRoot = this.plugin.chapterRootPath()
-    const parsed = parseName(entry.file.basename)
+    const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+    const source = entry.chapter ?? entry.file
+    const parsed = parseName(source.basename)
+    const isChapter = !!entry.chapter
     new TextPromptModal(this.app, {
-      title: '重命名大纲',
-      label: '大纲名称（只填标题，序号不变）',
-      defaultValue: parsed.title || entry.file.basename,
+      title: isChapter ? '重命名章节' : '重命名大纲',
+      label: '标题（只填标题，序号不变）',
+      defaultValue: parsed.title || source.basename,
       submitText: '重命名',
       validate: (v) => {
         if (!v.trim()) return '请输入名称'
@@ -560,15 +577,20 @@ export class OutlineView extends ItemView {
       onSubmit: (input) => {
         const order = parsed.order || 1
         const newName = normalizeChapterName(parseName(input.trim()).title, order)
-        if (!input.trim() || newName === entry.file.basename) return
-        if (this.entries.some((e) => e.file.basename === newName && e.file.path !== entry.file.path)) {
-          new Notice('已有同名大纲')
+        if (!input.trim() || newName === source.basename) return
+        const clash = this.entries.some(
+          (e) => (e.chapter?.basename ?? e.file.basename) === newName && e.file.path !== entry.file.path
+        )
+        if (clash) {
+          new Notice('已有同名章节')
           return
         }
         void (async () => {
           try {
-            const ok = await renameOutlineEverywhere(this.app, entry.file, newName, chapterRoot)
-            if (ok) new Notice('已重命名（同名章节已同步）')
+            const ok = isChapter
+              ? await renameChapterEverywhere(this.app, entry.chapter!, newName, outlineRoot)
+              : await renameOutlineEverywhere(this.app, entry.file, newName, chapterRoot)
+            if (ok) new Notice(isChapter ? '已重命名章节（大纲标题已同步）' : '已重命名大纲')
             else new Notice('重命名失败：同名文件已存在')
             this.scanAndRender()
           } catch (err) {
@@ -583,7 +605,7 @@ export class OutlineView extends ItemView {
 
   private async deleteOutline(entry: OutlineEntry): Promise<void> {
     const ok = confirm(
-      `确定删除大纲「${entry.file.basename}」吗？\n\n此操作只会删除大纲文件，不会删除对应的章节正文。`
+      `确定删除「${entry.chapter?.basename ?? entry.file.basename}」的大纲吗？\n\n此操作只会删除大纲文件，不会删除对应的章节正文。`
     )
     if (!ok) return
     try {
@@ -627,25 +649,29 @@ export class OutlineView extends ItemView {
     this.dropIndicator = null
   }
 
-  /** 重命名卷（从大纲总览发起）：只填标题，序号不变，联动章节卷目录 */
-  private renameVolume(sampleOutline: TFile): void {
-    const outlineFolder = sampleOutline.parent
-    if (!outlineFolder) return
-    const chapterRoot = this.plugin.chapterRootPath()
-    const parsed = parseName(outlineFolder.name)
+  /** 重命名卷（从大纲总览发起）：以正文卷目录为源，只填标题，序号不变，联动大纲卷目录 */
+  private renameVolume(sample: OutlineEntry): void {
+    // 正文卷目录为标题源；找不到正文时退回大纲卷目录
+    const outlineRoot = this.plugin.data.settings.outlineRoot || '小说/大纲'
+    const sourceFolder = (sample.chapter?.parent ?? sample.file.parent) as TFolder | null
+    if (!sourceFolder) return
+    const parsed = parseName(sourceFolder.name)
     new TextPromptModal(this.app, {
       title: '重命名卷',
       label: '卷名（只填标题，序号不变）',
-      defaultValue: parsed.title || outlineFolder.name,
+      defaultValue: parsed.title || sourceFolder.name,
       submitText: '重命名',
       onSubmit: (input) => {
         const order = parsed.order || 1
         const newName = normalizeVolumeName(parseName(input.trim()).title, order)
-        if (!input.trim() || newName === outlineFolder.name) return
+        if (!input.trim() || newName === sourceFolder.name) return
         void (async () => {
           try {
-            const ok = await renameOutlineVolumeEverywhere(this.app, outlineFolder, newName, chapterRoot)
-            if (ok) new Notice('已重命名卷（同名章节卷已同步）')
+            const isChapterFolder = !!sample.chapter
+            const ok = isChapterFolder
+              ? await renameVolumeEverywhere(this.app, sourceFolder, newName, outlineRoot)
+              : await renameOutlineVolumeEverywhere(this.app, sourceFolder, newName, this.plugin.chapterRootPath())
+            if (ok) new Notice('已重命名卷')
             else new Notice('重命名失败：目标卷已存在')
             this.scanAndRender()
           } catch (err) {
@@ -680,9 +706,9 @@ export class OutlineView extends ItemView {
     try {
       // 改名【前】解析每张卡的纯标题与关联章节（此时 chapterPath / 同卷同名都还有效）
       const plans = list.map((entry) => ({
-        title: parseName(entry.file.basename).title,
+        title: parseName(entry.chapter?.basename ?? entry.file.basename).title,
         outline: entry.file,
-        chapter: findChapterForOutline(this.app, entry.file, chapterRoot),
+        chapter: entry.chapter ?? findChapterForOutline(this.app, entry.file, chapterRoot),
         outlineParent: entry.file.parent?.path ?? ''
       }))
       const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
