@@ -1,0 +1,357 @@
+import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian'
+import type MaziPlugin from '../main'
+import { SnowflakeCard } from '../snowflakeBoardStore'
+import { CardEditModal, VIEW_TYPE_SNOWFLAKE_BOARD } from './snowflakeBoardView'
+import {
+  computeTreeLayout,
+  TREE_CARD_W,
+  TREE_CARD_H
+} from '../utils/snowflakeTreeLayout'
+
+export const VIEW_TYPE_SNOWFLAKE_TREE = 'mazi-snowflake-tree'
+
+/**
+ * 雪花四向树视图：上父 / 下子 / 左右同级。
+ * 布局完全由 parentId + siblingOrder 实时算出，折叠读 tree.collapsed；
+ * 不读也不写 board.x/y（那是软木板的坐标），两套视图共享同一份 md 块数据。
+ */
+export class SnowflakeTreeView extends ItemView {
+  private boardEl!: HTMLDivElement
+  private svg!: SVGSVGElement
+  private orphanBar!: HTMLDivElement
+  private hint!: HTMLSpanElement
+  private suppressModifyUntil = 0
+  private modifyTimer = 0
+
+  constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
+    super(leaf)
+  }
+
+  private get store() { return this.plugin.snowflakeBoardStore }
+
+  getViewType(): string { return VIEW_TYPE_SNOWFLAKE_TREE }
+  getDisplayText(): string { return '雪花四向树' }
+  getIcon(): string { return 'git-fork' }
+
+  async onOpen(): Promise<void> {
+    this.mount()
+    this.registerEvent(
+      this.app.vault.on('modify', (file) => {
+        if (!(file instanceof TFile) || file.path !== this.store.resolvePath()) return
+        if (Date.now() < this.suppressModifyUntil) return
+        window.clearTimeout(this.modifyTimer)
+        this.modifyTimer = window.setTimeout(() => void this.reload(), 250)
+      })
+    )
+    await this.reload()
+  }
+
+  async onClose(): Promise<void> {
+    window.clearTimeout(this.modifyTimer)
+    this.contentEl.empty()
+  }
+
+  private mount(): void {
+    const root = this.contentEl
+    root.empty()
+    root.addClass('mazi-tree-view')
+
+    const top = root.createDiv({ cls: 'mazi-tree-top' })
+    top.createEl('div', { cls: 'mazi-tree-title', text: '雪花四向树' })
+    const actions = top.createDiv({ cls: 'mazi-tree-actions' })
+
+    const addRoot = actions.createEl('button', { cls: 'mod-cta', text: '+ 根卡片' })
+    addRoot.addEventListener('click', () => this.addCard(null, null))
+
+    const expand = actions.createEl('button', { text: '全部展开' })
+    expand.addEventListener('click', () => void this.setAllCollapsed(false))
+    const collapse = actions.createEl('button', { text: '全部折叠' })
+    collapse.addEventListener('click', () => void this.setAllCollapsed(true))
+
+    const toBoard = actions.createEl('button', { text: '软木板视图' })
+    toBoard.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_SNOWFLAKE_BOARD))
+
+    const openFile = actions.createEl('button', { text: '打开雪花.md' })
+    openFile.addEventListener('click', () => void this.openSource())
+
+    const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(refresh, 'refresh-cw')
+    refresh.setAttribute('aria-label', '从文件刷新')
+    refresh.addEventListener('click', () => void this.reload())
+
+    this.hint = top.createEl('span', { cls: 'mazi-tree-hint' })
+    this.hint.textContent = '上=父 · 下=子 · 左右=同级 · 悬停卡片可加父/加子/加同级'
+
+    this.orphanBar = root.createDiv({ cls: 'mazi-tree-orphanbar' })
+    this.orphanBar.hide()
+    this.boardEl = root.createDiv({ cls: 'mazi-tree-board' })
+  }
+
+  private async reload(): Promise<void> {
+    const board = await this.store.load()
+    this.currentNodes = board.nodes
+    this.syncOrphanBar(board.orphans.length)
+    this.render(board)
+  }
+
+  private syncOrphanBar(n: number): void {
+    if (n === 0) { this.orphanBar.hide(); return }
+    this.orphanBar.show()
+    this.orphanBar.empty()
+    this.orphanBar.createSpan({ text: `检测到 ${n} 张卡片的块 ID 丢失。` })
+    const fix = this.orphanBar.createEl('button', { text: '按标题回填' })
+    fix.addEventListener('click', () => void this.repair())
+  }
+
+  private async repair(): Promise<void> {
+    try {
+      const r = await this.store.repairOrphans()
+      new Notice(`已回填 ${r.reattached} 张，清理 ${r.dropped} 条失联记录`)
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.reload()
+    } catch (err) { new Notice(`修复失败：${(err as Error).message}`) }
+  }
+
+  // ---------- 渲染 ----------
+
+  private render(board: import('../snowflakeBoardStore').SnowflakeBoard): void {
+    const present = board.cards.map((c) => c.id)
+    this.currentNodes = board.nodes
+    const cardsById = new Map(board.cards.map((c) => [c.id, c]))
+    const layout = computeTreeLayout(board.nodes, present)
+    this.currentLayout = layout
+
+    const host = this.boardEl
+    host.empty()
+    host.style.setProperty('--tree-w', `${layout.width}px`)
+    host.style.setProperty('--tree-h', `${layout.height}px`)
+
+    if (present.length === 0) {
+      const empty = host.createDiv({ cls: 'mazi-tree-empty' })
+      empty.createEl('div', { text: '还没有卡片 · 点「+ 根卡片」开始' })
+      empty.createEl('div', { cls: 'mazi-tree-empty-sub', text: '先建一个中心想法，再往上加父、往下加子、左右加同级' })
+      return
+    }
+
+    this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    this.svg.addClass('mazi-tree-links')
+    this.svg.setAttribute('width', '100%')
+    this.svg.setAttribute('height', '100%')
+    host.appendChild(this.svg)
+
+    const pos = new Map(layout.items.map((i) => [i.id, i]))
+    // 父子实线
+    for (const e of layout.edges) {
+      const a = pos.get(e.from)
+      const b = pos.get(e.to)
+      if (!a || !b) continue
+      const x1 = a.x + TREE_CARD_W / 2
+      const y1 = a.y + TREE_CARD_H
+      const x2 = b.x + TREE_CARD_W / 2
+      const y2 = b.y
+      const midY = (y1 + y2) / 2
+      this.addPath(`M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`, 'mazi-tree-edge')
+    }
+    // 关联虚线（links[]，双向只画一次），仅两端都可见时画
+    for (const id of present) {
+      const node = board.nodes[id]
+      if (!node) continue
+      for (const to of node.links) {
+        if (id >= to || !pos.has(to)) continue
+        const a = pos.get(id)!
+        const b = pos.get(to)!
+        this.addPath(
+          `M ${a.x + TREE_CARD_W / 2} ${a.y + TREE_CARD_H / 2} Q ${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - 40} ${b.x + TREE_CARD_W / 2} ${b.y + TREE_CARD_H / 2}`,
+          'mazi-tree-link'
+        )
+      }
+    }
+
+    for (const item of layout.items) {
+      const card = cardsById.get(item.id)
+      if (card) this.renderCard(host, card, item.depth, board.nodes[item.id].tree.collapsed)
+    }
+  }
+
+  private addPath(d: string, cls: string): void {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.addClass(cls)
+    path.setAttribute('d', d)
+    this.svg.appendChild(path)
+  }
+
+  private renderCard(parent: HTMLElement, card: SnowflakeCard, depth: number, collapsed: boolean): void {
+    const item = this.itemFor(card.id)
+    if (!item) return
+    const el = parent.createDiv({ cls: 'mazi-tree-card' })
+    el.style.left = `${item.x}px`
+    el.style.top = `${item.y}px`
+    el.dataset.depth = String(depth)
+    el.createEl('div', { cls: 'mazi-tree-card-depth', text: `第 ${depth + 1} 层` })
+
+    const head = el.createDiv({ cls: 'mazi-tree-card-head' })
+    head.createEl('div', { cls: 'mazi-tree-card-title', text: card.title })
+    const actions = head.createDiv({ cls: 'mazi-tree-card-actions' })
+
+    // 折叠/展开（有子节点才显示）
+    const hasChildren = !!this.currentChildren(card.id).length
+    if (hasChildren) {
+      const fold = actions.createEl('button', { cls: 'mazi-icon-button' })
+      setIcon(fold, collapsed ? 'chevron-down' : 'chevron-up')
+      fold.setAttribute('aria-label', collapsed ? '展开子树' : '折叠子树')
+      fold.addEventListener('click', (e) => { e.stopPropagation(); void this.toggleCollapse(card.id) })
+    }
+    const addParent = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(addParent, 'arrow-up')
+    addParent.setAttribute('aria-label', '加父节点')
+    addParent.addEventListener('click', (e) => { e.stopPropagation(); this.addParent(card.id) })
+    const addChild = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(addChild, 'arrow-down')
+    addChild.setAttribute('aria-label', '加子节点')
+    addChild.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, null) })
+    const addLeft = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(addLeft, 'arrow-left')
+    addLeft.setAttribute('aria-label', '左侧加同级')
+    addLeft.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, 'left') })
+    const addRight = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(addRight, 'arrow-right')
+    addRight.setAttribute('aria-label', '右侧加同级')
+    addRight.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, 'right') })
+    const edit = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(edit, 'pencil')
+    edit.setAttribute('aria-label', '编辑')
+    edit.addEventListener('click', (e) => { e.stopPropagation(); this.openEdit(card) })
+    const del = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(del, 'trash-2')
+    del.setAttribute('aria-label', '删除卡片')
+    del.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteCard(card.id) })
+
+    if (card.body.trim()) {
+      const body = el.createDiv({ cls: 'mazi-tree-card-body', text: card.body })
+      body.setAttribute('title', card.body)
+    }
+    el.addEventListener('dblclick', () => this.openEdit(card))
+  }
+
+  /** 渲染期缓存布局坐标：render() 内部用，避免重复计算 */
+  private currentLayout: ReturnType<typeof computeTreeLayout> | null = null
+  private itemFor(id: string) {
+    return this.currentLayout?.items.find((i) => i.id === id)
+  }
+  private currentNodes: Record<string, import('../snowflakeBoardStore').SnowflakeBoardNode> = {}
+  /** 取某父节点的直接子节点；传 null 表示根层。 */
+  private currentChildren(parentId: string | null): string[] {
+    return Object.entries(this.currentNodes)
+      .filter(([, n]) => (n.parentId ?? null) === (parentId ?? null))
+      .sort((a, b) => a[1].siblingOrder - b[1].siblingOrder)
+      .map(([cid]) => cid)
+  }
+
+  // ---------- 操作 ----------
+
+  /**
+   * 新增卡片。
+   * @param anchor 参照卡：非空 id=以其为父/同级；null=新建根
+   * @param side null=作为 anchor 的子；'left'/'right'=作为 anchor 的同级插到左/右
+   */
+  private addCard(anchor: string | null, side: 'left' | 'right' | null): void {
+    new CardEditModal(this.app, { title: '新卡片', body: '' }, true, async (title, body) => {
+      try {
+        this.suppressModifyUntil = Date.now() + 2500
+        let newId: string
+
+        if (!anchor) {
+          newId = await this.store.createCard(title, body, {
+            parentId: null,
+            siblingOrder: this.rootCount()
+          })
+        } else if (side === null) {
+          newId = await this.store.createCard(title, body, {
+            parentId: anchor,
+            siblingOrder: this.currentChildren(anchor).length
+          })
+        } else {
+          const node = this.currentNodes[anchor]
+          const siblings = this.currentChildren(node.parentId ?? null)
+          const idx = siblings.indexOf(anchor)
+          newId = await this.store.createCard(title, body, {
+            parentId: node.parentId,
+            siblingOrder: idx >= 0 ? idx : siblings.length
+          })
+          // createCard 追加到末尾，reorder 把它挪到同级目标位置
+          await this.store.reorder(newId, side === 'left' ? Math.max(0, idx) : idx + 1)
+        }
+        new Notice('卡片已创建')
+        await this.reload()
+      } catch (err) { new Notice(`创建失败：${(err as Error).message}`) }
+    }).open()
+  }
+
+  /** 为 anchor 插入一个父节点：新卡占用 anchor 原父的层级，anchor 挂到新卡下 */
+  private addParent(anchor: string): void {
+    new CardEditModal(this.app, { title: '新父节点', body: '' }, true, async (title, body) => {
+      try {
+        this.suppressModifyUntil = Date.now() + 2500
+        const node = this.currentNodes[anchor]
+        if (!node) return
+        const newId = await this.store.createCard(title, body, {
+          parentId: node.parentId,
+          siblingOrder: node.siblingOrder
+        })
+        const ok = await this.store.setParent(anchor, newId)
+        if (!ok) new Notice('无法设置父子关系（可能形成环）')
+        await this.reload()
+      } catch (err) { new Notice(`创建失败：${(err as Error).message}`) }
+    }).open()
+  }
+
+  private rootCount(): number {
+    return Object.values(this.currentNodes).filter((n) => n.parentId === null).length
+  }
+
+  private openEdit(card: SnowflakeCard): void {
+    new CardEditModal(this.app, { title: card.title, body: card.body }, false, async (title, body) => {
+      try {
+        this.suppressModifyUntil = Date.now() + 2000
+        await this.store.updateCardText(card.id, title, body)
+        await this.reload()
+      } catch (err) { new Notice(`保存失败：${(err as Error).message}`) }
+    }).open()
+  }
+
+  private async deleteCard(id: string): Promise<void> {
+    try {
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.store.deleteCard(id)
+      await this.reload()
+      new Notice('卡片已删除（子节点会自动提升为根）')
+    } catch (err) { new Notice(`删除失败：${(err as Error).message}`) }
+  }
+
+  private async toggleCollapse(id: string): Promise<void> {
+    const node = this.currentNodes[id]
+    if (!node) return
+    try {
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.store.setCollapsed(id, !node.tree.collapsed, 'tree')
+      await this.reload()
+    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+  }
+
+  private async setAllCollapsed(collapsed: boolean): Promise<void> {
+    try {
+      const board = await this.store.load()
+      for (const node of Object.values(board.nodes)) node.tree.collapsed = collapsed
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.store.saveBoard(board)
+      await this.reload()
+      new Notice(collapsed ? '已折叠所有子树' : '已展开所有子树')
+    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+  }
+
+  private async openSource(): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(this.store.resolvePath())
+    if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file)
+    else new Notice('雪花.md 还不存在，新建一张卡片后会自动生成')
+  }
+}

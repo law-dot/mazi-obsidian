@@ -9,8 +9,8 @@ const CARD_H = 104
 const MIN_CANVAS_W = 2400
 const MIN_CANVAS_H = 1600
 
-/** 卡片编辑弹窗：标题 + 正文（一个块的两行） */
-class CardEditModal extends Modal {
+/** 卡片编辑弹窗：标题 + 正文（一个块的两行）；软木板与四向树共用 */
+export class CardEditModal extends Modal {
   private title: string
   private body: string
 

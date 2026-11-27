@@ -3142,3 +3142,227 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   border-radius: 4px;
   background: var(--background-secondary);
 }
+
+/* ===== 雪花四向树（v2 树视图）===== */
+.mazi-tree-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+}
+
+.mazi-tree-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+
+.mazi-tree-title {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.mazi-tree-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mazi-tree-actions button {
+  padding: 4px 10px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.mazi-tree-actions button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-tree-actions button.mod-cta {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-tree-hint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.mazi-tree-orphanbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-warning);
+  background: var(--background-modifier-hover);
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.mazi-tree-board {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: auto;
+  background-color: var(--background-primary);
+  background-image:
+    linear-gradient(var(--background-modifier-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--background-modifier-border) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.mazi-tree-board::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tree-w, 1600px);
+  height: var(--tree-h, 900px);
+  pointer-events: none;
+}
+
+.mazi-tree-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tree-w, 1600px);
+  height: var(--tree-h, 900px);
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+
+.mazi-tree-edge {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.mazi-tree-link {
+  fill: none;
+  stroke: var(--interactive-accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.mazi-tree-card {
+  position: absolute;
+  width: 208px;
+  height: 104px;
+  box-sizing: border-box;
+  padding: 8px 10px 8px 13px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: var(--mazi-shadow-1);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.mazi-tree-card:hover {
+  box-shadow: var(--mazi-shadow-3);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-tree-card-depth {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  line-height: 1;
+}
+
+.mazi-tree-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mazi-tree-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mazi-tree-card-body {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mazi-tree-card-actions {
+  display: flex;
+  gap: 1px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.mazi-tree-card:hover .mazi-tree-card-actions {
+  opacity: 1;
+}
+
+.mazi-tree-card-actions .mazi-icon-button {
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  border-radius: 3px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.mazi-tree-card-actions .mazi-icon-button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-tree-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+}
+
+.mazi-tree-empty-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}

@@ -12,6 +12,7 @@ import {
 } from './views/foreshadowingView'
 import { SnowflakeView, VIEW_TYPE_SNOWFLAKE } from './views/snowflakeView'
 import { SnowflakeBoardView, VIEW_TYPE_SNOWFLAKE_BOARD } from './views/snowflakeBoardView'
+import { SnowflakeTreeView, VIEW_TYPE_SNOWFLAKE_TREE } from './views/snowflakeTreeView'
 import { SnowflakeStore } from './snowflakeStore'
 import { SnowflakeBoardStore } from './snowflakeBoardStore'
 import {
@@ -109,6 +110,7 @@ const VIEW_LABELS: Record<string, string> = {
   [VIEW_TYPE_FORESHADOWING]: '伏笔面板',
   [VIEW_TYPE_SNOWFLAKE]: '雪花画布',
   [VIEW_TYPE_SNOWFLAKE_BOARD]: '雪花软木板',
+  [VIEW_TYPE_SNOWFLAKE_TREE]: '雪花四向树',
   [VIEW_TYPE_DICTIONARY]: '设定词条',
   [VIEW_TYPE_ORG_CHART]: '组织架构',
   [VIEW_TYPE_EVENT]: '事件',
@@ -459,6 +461,7 @@ export default class MaziPlugin extends Plugin {
     this.registerView(VIEW_TYPE_FORESHADOWING, (leaf) => new ForeshadowingView(leaf, this))
     this.registerView(VIEW_TYPE_SNOWFLAKE, (leaf) => new SnowflakeView(leaf, this))
     this.registerView(VIEW_TYPE_SNOWFLAKE_BOARD, (leaf) => new SnowflakeBoardView(leaf, this))
+    this.registerView(VIEW_TYPE_SNOWFLAKE_TREE, (leaf) => new SnowflakeTreeView(leaf, this))
     this.registerView(VIEW_TYPE_CHAPTER_TREE, (leaf) => new ChapterTreeView(leaf, this))
     this.registerView(VIEW_TYPE_OUTLINE, (leaf) => new OutlineView(leaf, this))
     this.registerView(VIEW_TYPE_DICTIONARY, (leaf) => new DictionaryView(leaf, this))
@@ -854,6 +857,11 @@ export default class MaziPlugin extends Plugin {
       id: 'open-snowflake-board',
       name: '打开雪花软木板',
       callback: () => void this.activateView(VIEW_TYPE_SNOWFLAKE_BOARD)
+    })
+    this.addCommand({
+      id: 'open-snowflake-tree',
+      name: '打开雪花四向树',
+      callback: () => void this.activateView(VIEW_TYPE_SNOWFLAKE_TREE)
     })
     this.addCommand({
       id: 'open-chapter-tree',
