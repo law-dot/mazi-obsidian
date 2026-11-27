@@ -1,11 +1,17 @@
 import { App, TFile } from 'obsidian'
 
 /**
- * 章节正文里的「章节设定」区块读写工具。
+ * 【旧格式 / 仅用于迁移】章节正文里的「章节设定」区块读写工具。
  *
- * 新架构：大纲不再是独立文件，而是正文中的一个固定区块。
- * 用 HTML 注释做边界标记，避免与正文内容混淆，写回时只替换标记之间的内容，
- * 其余正文（含 frontmatter、H1、写作内容）原样保留。
+ * v0.0.52~0.0.53 曾把设定写在正文里；v0.0.54 起设定统一存到每卷的
+ * 「大纲.md」（见 volumeOutline.ts），正文不再含此区块。
+ * 本文件现在只保留两类用途：
+ *   - 常量 OUTLINE_BLOCK_START/END：给 wordCount / exporter 兜底剥离残留旧区块；
+ *   - 数据类型、normalizeStatus、parseOutlineBlock：给 outlineMigration 解析旧正文。
+ * buildOutlineBlock / writeChapterOutline / readChapterOutline 等写入函数已退役，
+ * 请勿在新代码里调用（会把设定重新写回正文，破坏新架构）。
+ *
+ * 区块形态（历史）：
  *
  * 区块形态：
  *   <!-- MAZI_OUTLINE:START -->

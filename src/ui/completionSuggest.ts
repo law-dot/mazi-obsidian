@@ -14,6 +14,7 @@ import {
   COMPLETION_META,
   type CompletionItem
 } from '../utils/completionIndex'
+import { isVolumeOutlinePath } from '../utils/volumeOutline'
 
 const MAX_QUERY_LENGTH = 8
 const MAX_SUGGESTIONS = 8
@@ -55,6 +56,8 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
 
     const root = this.plugin.chapterRootPath()
     if (!file.path.startsWith(`${root}/`)) return null
+    // 卷「大纲.md」是设定文件，编辑时不要弹角色/术语补全
+    if (isVolumeOutlinePath(file.path, root)) return null
 
     const fmEnd =
       this.app.metadataCache.getFileCache(file)?.frontmatterPosition?.end

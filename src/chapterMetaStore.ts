@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian'
+import { isVolumeOutlinePath } from './utils/volumeOutline'
 
 export interface ChapterMeta {
   file: TFile
@@ -96,7 +97,10 @@ export class ChapterMetaStore {
     const root = this.root()
     const files = this.app.vault
       .getMarkdownFiles()
-      .filter((f) => f.path.startsWith(`${root}/`))
+      .filter(
+        (f) =>
+          f.path.startsWith(`${root}/`) && !isVolumeOutlinePath(f.path, root)
+      )
 
     const metas: Omit<ChapterMeta, 'order'>[] = []
     for (const file of files) {

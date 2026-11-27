@@ -19,23 +19,33 @@ import {
   parseName
 } from '../utils/chapterNaming'
 import {
-  buildOutlineBlock,
   ChapterOutlineData,
   EMPTY_OUTLINE,
   normalizeStatus,
-  OUTLINE_STATUSES,
-  readChapterOutline,
-  writeChapterOutline
+  OUTLINE_STATUSES
 } from '../utils/chapterOutlineBlock'
+import {
+  ensureOutlineLink,
+  isVolumeOutlinePath,
+  openVolumeOutline,
+  readChapterOutlineFromVolume,
+  readVolumeOutlineMap,
+  removeChapterFromVolume,
+  renameChapterInVolume,
+  reorderVolumeOutline,
+  syncVolumeChapters,
+  writeChapterOutlineToVolume
+} from '../utils/volumeOutline'
 import { openChapterOutline } from '../ui/chapterOutlineModal'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
 
 /**
- * 大纲总览 = 章节正文的看板。
- * 新架构：没有独立的大纲文件，每个正文文件就是一张卡，概要/情节/伏笔/状态
- * 存在正文的「章节设定」区块里，标题/卷/序号直接取正文文件名与路径。
+ * 章节大纲看板 = 章节正文的看板。
+ * 每张卡对应一个正文文件；概要/情节/伏笔/状态集中存在该卷的「大纲.md」里，
+ * 插件按章节文件名去本卷大纲里找同名标题段定位数据。
+ * 卷大纲文件本身不是章节，扫描时必须排除。
  */
 interface OutlineEntry {
   file: TFile // 章节正文文件（唯一文件）
@@ -121,24 +131,44 @@ export class OutlineView extends ItemView {
 
   private isChapterFile(file: TFile): boolean {
     const chapterRoot = this.plugin.chapterRootPath().replace(/\/$/, '')
-    return file.extension === 'md' && file.path.startsWith(`${chapterRoot}/`)
+    return (
+      file.extension === 'md' &&
+      file.path.startsWith(`${chapterRoot}/`) &&
+      !isVolumeOutlinePath(file.path, chapterRoot)
+    )
   }
 
   private async scanAndRender(): Promise<void> {
     try {
       this.entries = []
       const chapterRoot = this.plugin.chapterRootPath().replace(/\/$/, '')
-      const files = this.app.vault.getMarkdownFiles()
+      const files = this.app.vault
+        .getMarkdownFiles()
+        .filter(
+          (f) =>
+            f.path.startsWith(`${chapterRoot}/`) &&
+            !isVolumeOutlinePath(f.path, chapterRoot)
+        )
+
+      // 按卷批量读一次「大纲.md」，避免每章都单独读文件
+      const volumeMaps = new Map<string, Map<string, ChapterOutlineData>>()
+      for (const f of files) {
+        const parts = f.path.slice(chapterRoot.length + 1).split('/')
+        const volumeName = parts.length > 1 ? parts[0] : '未知'
+        const volPath = `${chapterRoot}/${volumeName}`
+        if (!volumeMaps.has(volPath)) {
+          volumeMaps.set(volPath, await readVolumeOutlineMap(this.app, volPath))
+        }
+      }
 
       for (const f of files) {
         // 每个正文文件即一张卡
-        if (!f.path.startsWith(`${chapterRoot}/`)) continue
-
         const fm = this.app.metadataCache.getFileCache(f)?.frontmatter || {}
-        const outline = await readChapterOutline(this.app, f)
         const afterRoot = f.path.slice(chapterRoot.length + 1)
         const parts = afterRoot.split('/')
         const volumeName = parts.length > 1 ? parts[0] : '未知'
+        const volPath = `${chapterRoot}/${volumeName}`
+        const outline = volumeMaps.get(volPath)?.get(f.basename) || null
 
         this.entries.push({
           file: f,
@@ -226,7 +256,7 @@ export class OutlineView extends ItemView {
         icon: '📭',
         title: noChapter ? '还没有章节' : '没有符合条件的章节',
         desc: noChapter
-          ? '这一页是章节正文的看板。每章的大纲（概要、情节、伏笔、状态）就写在章节正文里，和正文是同一份文件。'
+          ? '这一页是章节正文的看板。每章的大纲（概要、情节、伏笔、状态）集中保存在本卷的「大纲.md」里，正文保持干净。'
           : '换个关键词或筛选条件试试。',
         firstStep: noChapter ? '先到章节树新建一卷、一章，再回到这里写大纲。' : '',
         action: noChapter
@@ -254,6 +284,21 @@ export class OutlineView extends ItemView {
       volHeader.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:#bbb;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--background-modifier-hover);'
       const volTitle = volHeader.createSpan()
       volTitle.textContent = `📚 ${volName} （${list.length} 章）`
+      const volOutline = volHeader.createEl('button', { text: '📄 本卷大纲' })
+      volOutline.title = '打开本卷的「大纲.md」，通看整卷设定'
+      volOutline.style.cssText = 'margin-left:auto;font-size:12px;background:none;border:1px solid var(--background-modifier-border);border-radius:4px;color:var(--text-muted);cursor:pointer;padding:2px 8px;'
+      volOutline.addEventListener('click', () => {
+        void (async () => {
+          try {
+            const sample = list[0]
+            if (!sample?.file.parent?.path) return
+            const outline = await openVolumeOutline(this.app, sample.file)
+            await this.app.workspace.getLeaf(false).openFile(outline)
+          } catch (err) {
+            new Notice(`打开失败：${(err as Error).message}`)
+          }
+        })()
+      })
       const volRename = volHeader.createEl('button', { text: '✎' })
       volRename.title = '重命名卷'
       volRename.style.cssText = 'font-size:12px;background:none;border:none;color:var(--text-faint);cursor:pointer;'
@@ -460,8 +505,11 @@ export class OutlineView extends ItemView {
             )
             if (!(folder instanceof TFolder)) throw new Error('找不到卷目录')
             const path = `${folder.path}/${name}.md`
-            const content = `# ${chapterTitle(name)}\n\n${buildOutlineBlock(EMPTY_OUTLINE)}\n`
+            // 正文只放标题与正文，设定一律进本卷「大纲.md」
+            const content = `# ${chapterTitle(name)}\n\n`
             const file = await this.app.vault.create(path, content)
+            await syncVolumeChapters(this.app, folder.path, [name])
+            await ensureOutlineLink(this.app, file)
             new Notice('已创建章节')
             await this.scanAndRender()
             await this.app.workspace.getLeaf(false).openFile(file)
@@ -494,8 +542,14 @@ export class OutlineView extends ItemView {
         }
         void (async () => {
           try {
-            const newPath = `${entry.file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
+            const oldBasename = entry.file.basename
+            const parentPath = entry.file.parent?.path ?? ''
+            const newPath = `${parentPath}/${newName}.md`.replace(/^\/+/, '')
             await this.app.vault.rename(entry.file, newPath)
+            // 兜底：Obsidian 通常会自动更新大纲里的 wiki 链接，没跟上时按旧名修正一次
+            if (parentPath) {
+              await renameChapterInVolume(this.app, parentPath, oldBasename, newName)
+            }
             new Notice('已重命名章节')
             await this.scanAndRender()
           } catch (err) {
@@ -514,8 +568,9 @@ export class OutlineView extends ItemView {
     )
     if (!ok) return
     try {
+      await removeChapterFromVolume(this.app, entry.file)
       await this.plugin.recycleBinStore!.moveToBin(entry.file)
-      new Notice('章节已移入回收站')
+      new Notice('章节已移入回收站，本卷大纲里的对应段落已移除')
       await this.scanAndRender()
     } catch (err) {
       new Notice(`删除失败：${(err as Error).message}`)
@@ -604,8 +659,16 @@ export class OutlineView extends ItemView {
     try {
       const plans = list.map((entry) => ({
         title: parseName(entry.file.basename).title,
+        oldBasename: entry.file.basename,
         file: entry.file,
         parent: entry.file.parent?.path ?? ''
+      }))
+      // 重排前预读本卷大纲数据：Obsidian 会自动改写 wiki 链接，重排后再读会对不上旧名
+      const volPath = plans[0]?.parent || ''
+      const preloaded = volPath ? await readVolumeOutlineMap(this.app, volPath) : undefined
+      const pairs = plans.map((p, i) => ({
+        oldBasename: p.oldBasename,
+        newBasename: formatChapterName(i + 1, p.title)
       }))
       const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
 
@@ -617,10 +680,12 @@ export class OutlineView extends ItemView {
       for (let i = 0; i < plans.length; i++) {
         const p = plans[i]
         const tmp = `${p.parent}/${tmpBase(i)}-${p.title}.md`
-        const newPath = `${p.parent}/${formatChapterName(i + 1, p.title)}.md`.replace(/^\/+/, '')
+        const newPath = `${p.parent}/${pairs[i].newBasename}.md`.replace(/^\/+/, '')
         const f = this.app.vault.getAbstractFileByPath(tmp) as TFile | null
         if (f && f.path !== newPath) await this.app.vault.rename(f, newPath)
       }
+      // 按映射整篇重建卷大纲段落，内容用重排前的数据，标题改成新名
+      if (volPath) await reorderVolumeOutline(this.app, volPath, pairs, preloaded)
       new Notice('顺序已更新')
       await this.scanAndRender()
     } catch (err) {
@@ -671,8 +736,12 @@ export class OutlineView extends ItemView {
 
   private async updateChapterStatus(entry: OutlineEntry, newStatus: string): Promise<void> {
     try {
-      const current: ChapterOutlineData = (await readChapterOutline(this.app, entry.file)) || { ...EMPTY_OUTLINE }
-      await writeChapterOutline(this.app, entry.file, { ...current, status: newStatus })
+      const current: ChapterOutlineData =
+        (await readChapterOutlineFromVolume(this.app, entry.file)) || { ...EMPTY_OUTLINE }
+      await writeChapterOutlineToVolume(this.app, entry.file, {
+        ...current,
+        status: newStatus
+      })
       new Notice(`已标记为「${newStatus}」`)
       await this.scanAndRender()
     } catch (err) {

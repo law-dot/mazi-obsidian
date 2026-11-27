@@ -1,5 +1,6 @@
 import type MaziPlugin from '../main'
 import { TFile } from 'obsidian'
+import { isVolumeOutlinePath } from './volumeOutline'
 
 export type BeatScopeLevel = 'book' | 'volume' | 'chapter'
 
@@ -27,6 +28,13 @@ export function detectScope(plugin: MaziPlugin, activeFile: TFile | null): BeatS
     return { level: 'book', beatFilePath: bookBeatFile }
   }
   const path = activeFile.path
+
+  // 卷大纲.md 是设定文件，按卷级处理，不当成某一章
+  if (isVolumeOutlinePath(path, chapterRoot)) {
+    const rel = path.slice(chapterRoot.length + 1)
+    const volume = rel.split('/')[0]
+    return { level: 'volume', volume, beatFilePath: `${outlineRoot}/${volume}/节拍.md` }
+  }
 
   // 正文目录
   if (path.startsWith(chapterRoot + '/')) {

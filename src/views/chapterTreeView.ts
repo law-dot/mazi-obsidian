@@ -13,10 +13,14 @@ import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
 import {
-  buildOutlineBlock,
-  ChapterOutlineData,
-  EMPTY_OUTLINE
-} from '../utils/chapterOutlineBlock'
+  ensureVolumeOutline,
+  isVolumeOutlinePath,
+  readVolumeOutlineMap,
+  removeChapterFromVolume,
+  renameChapterInVolume,
+  reorderVolumeOutline,
+  writeChapterOutlineToVolume
+} from '../utils/volumeOutline'
 import {
   chapterTitle,
   formatChapterName,
@@ -344,7 +348,11 @@ export class ChapterTreeView extends ItemView {
 
   private isChapterFile(path: string): boolean {
     const root = this.plugin.chapterRootPath()
-    return path.startsWith(`${root}/`) && path.endsWith('.md')
+    return (
+      path.startsWith(`${root}/`) &&
+      path.endsWith('.md') &&
+      !isVolumeOutlinePath(path, root)
+    )
   }
 
   // ---------- 扫描 + 渲染 ----------
@@ -377,8 +385,14 @@ export class ChapterTreeView extends ItemView {
       folders.sort((a, b) => naturalCompare(a.name, b.name))
 
       for (const folder of folders) {
+        // 卷大纲.md 是设定文件，不是章节，不能出现在章节列表里
         const chapters = folder.children
-          .filter((c) => c instanceof TFile && c.extension === 'md') as TFile[]
+          .filter(
+            (c): c is TFile =>
+              c instanceof TFile &&
+              c.extension === 'md' &&
+              !isVolumeOutlinePath(c.path, rootPath)
+          )
         chapters.sort((a, b) => naturalCompare(a.name, b.name))
         this.volumes.push({
           folder,
@@ -493,6 +507,16 @@ export class ChapterTreeView extends ItemView {
     }
 
     mkIconBtn('＋', '在此卷下新建章节', () => this.createChapterInVolume(vol.folder))
+    mkIconBtn('📄', '打开本卷大纲（通看整卷设定）', () => {
+      void (async () => {
+        try {
+          const outline = await ensureVolumeOutline(this.app, vol.folder.path)
+          await this.app.workspace.getLeaf(false).openFile(outline)
+        } catch (err) {
+          new Notice(`打开失败：${(err as Error).message}`)
+        }
+      })()
+    })
     mkIconBtn('📦', '导出本卷为 txt', () => this.exportVolume(vol.folder))
     mkIconBtn('✎', '重命名卷', () => this.renameVolume(vol.folder))
     mkIconBtn('🗑', '删除卷（含所有章节）', () => this.deleteVolume(vol.folder))
@@ -662,24 +686,34 @@ export class ChapterTreeView extends ItemView {
       // 改名【前】解析标题（阶段二必须用预先解析的标题，不能从临时名再解析）。
       const plans = arr.map((f) => ({
         file: f,
-        title: parseName(f.basename).title
+        title: parseName(f.basename).title,
+        oldBasename: f.basename,
+        parent: f.parent?.path ?? ''
+      }))
+      // 重排前预读本卷大纲数据，避免 Obsidian 自动改写链接后对不上旧名
+      const volPath = vol.folder.path
+      const preloaded = await readVolumeOutlineMap(this.app, volPath)
+      const pairs = plans.map((p, i) => ({
+        oldBasename: p.oldBasename,
+        newBasename: formatChapterName(i + 1, p.title)
       }))
 
       // 两阶段重命名：先全部改成临时名（避免序号撞车），再按新顺序生成目标名。
       const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
       for (let i = 0; i < plans.length; i++) {
         const p = plans[i]
-        const chapterTmp = `${p.file.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
+        const chapterTmp = `${p.parent}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
         if (p.file.path !== chapterTmp) await this.app.vault.rename(p.file, chapterTmp)
       }
       for (let i = 0; i < plans.length; i++) {
         const p = plans[i]
-        const newBase = formatChapterName(i + 1, p.title)
-        const chapterTmp = `${p.file.parent?.path ?? ''}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
+        const chapterTmp = `${p.parent}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
         const chapterFile = this.app.vault.getAbstractFileByPath(chapterTmp) as TFile | null
-        const targetPath = `${p.file.parent?.path ?? ''}/${newBase}.md`.replace(/^\/+/, '')
+        const targetPath = `${p.parent}/${pairs[i].newBasename}.md`.replace(/^\/+/, '')
         if (chapterFile && chapterFile.path !== targetPath) await this.app.vault.rename(chapterFile, targetPath)
       }
+      // 按映射整篇重建卷大纲：标题改新名、内容用重排前数据
+      await reorderVolumeOutline(this.app, volPath, pairs, preloaded)
       new Notice('章节顺序已更新')
     } catch (err) {
       new Notice(`排序失败：${(err as Error).message}`)
@@ -726,6 +760,12 @@ export class ChapterTreeView extends ItemView {
       try {
         const folderPath = `${rootPath}/${name}`
         await this.app.vault.createFolder(folderPath)
+        // 每卷一个「大纲.md」，集中放本卷章节设定
+        try {
+          await ensureVolumeOutline(this.app, folderPath)
+        } catch (outlineErr) {
+          console.warn('[chapter-tree] 创建卷大纲失败（不影响建卷）', outlineErr)
+        }
         new Notice(`已创建卷：${name}`)
         this.scanAndRender()
       } catch (err) {
@@ -751,9 +791,15 @@ export class ChapterTreeView extends ItemView {
   }
 
   async createChapterInVolume(volumeFolder: TFolder): Promise<void> {
+    const root = this.plugin.chapterRootPath()
     const existingNames = volumeFolder.children
-      .filter((c) => c instanceof TFile && c.extension === 'md')
-      .map((c) => (c as TFile).basename)
+      .filter(
+        (c): c is TFile =>
+          c instanceof TFile &&
+          c.extension === 'md' &&
+          !isVolumeOutlinePath(c.path, root)
+      )
+      .map((c) => c.basename)
       .sort((a, b) => naturalCompare(a, b))
 
     new NewChapterModal(this.app, this.plugin, volumeFolder.path, existingNames, async (draft) => {
@@ -767,12 +813,8 @@ export class ChapterTreeView extends ItemView {
           idx += 1
         }
         const strippedTitle = chapterTitle(name)
-        // 新架构：大纲就是正文里的「章节设定」区块，不再单独生成大纲文件
-        const outlineData: ChapterOutlineData = {
-          ...EMPTY_OUTLINE,
-          summary: draft.summary.trim()
-        }
-        const content = `# ${strippedTitle}\n\n${buildOutlineBlock(outlineData)}\n`
+        // 正文只有标题与正文：设定不进正文，导出成书不会带上大纲内容
+        const content = `# ${strippedTitle}\n\n`
         const file = await this.app.vault.create(finalPath, content)
 
         // 写入中文章节元数据 frontmatter
@@ -785,6 +827,18 @@ export class ChapterTreeView extends ItemView {
           })
         } catch (fmErr) {
           console.warn('[chapter-tree] 写入章节元数据失败（不影响创建）', fmErr)
+        }
+
+        // 概要等设定写进本卷「大纲.md」，并给正文加一条卷级路标链接
+        try {
+          await writeChapterOutlineToVolume(this.app, file, {
+            summary: draft.summary.trim(),
+            plot: '- ',
+            foreshadow: '- ',
+            status: '未开始'
+          })
+        } catch (outlineErr) {
+          console.warn('[chapter-tree] 写入卷大纲失败（不影响创建）', outlineErr)
         }
 
         new Notice('已创建章节')
@@ -844,10 +898,20 @@ export class ChapterTreeView extends ItemView {
           new Notice('重命名失败：目标章节已存在')
           return
         }
-        void this.app.vault
-          .rename(file, newPath)
-          .then(() => this.scanAndRender())
-          .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
+        const oldBasename = file.basename
+        const parentPath = file.parent?.path ?? ''
+        void (async () => {
+          try {
+            await this.app.vault.rename(file, newPath)
+            // 兜底：Obsidian 通常会自动更新大纲里的 wiki 链接，没跟上时按旧名修正一次
+            if (parentPath) {
+              await renameChapterInVolume(this.app, parentPath, oldBasename, newName)
+            }
+            this.scanAndRender()
+          } catch (err) {
+            new Notice(`重命名失败：${(err as Error).message}`)
+          }
+        })()
       }
     }).open()
   }
@@ -878,7 +942,7 @@ export class ChapterTreeView extends ItemView {
   async deleteVolume(folder: TFolder): Promise<void> {
     const confirmed = confirm(
       `确定删除卷「${folder.name}」吗？\n` +
-        '卷内 .md 章节会先移到插件回收站；图片等其它附件会随卷目录一起永久删除，请先自行备份。'
+        '卷内所有 .md（章节与本卷「大纲.md」）会先移到插件回收站，可恢复；图片等其它附件会随卷目录一起永久删除，请先自行备份。'
     )
     if (!confirmed) return
     try {
@@ -914,6 +978,12 @@ export class ChapterTreeView extends ItemView {
     )
     if (!confirmed) return
     try {
+      // 卷大纲里移除本章段落（设定不留在卷里变成孤儿）
+      try {
+        await removeChapterFromVolume(this.app, file)
+      } catch (outlineErr) {
+        console.warn('[chapter-tree] 移除卷大纲段落失败（不影响删除）', outlineErr)
+      }
       await this.plugin.recycleBinStore!.moveToBin(file)
       this.scanAndRender()
     } catch (err) {

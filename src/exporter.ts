@@ -1,5 +1,10 @@
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
 import { chapterTitle } from './utils/chapterNaming'
+import {
+  isVolumeOutlinePath,
+  stripOutlineBlock,
+  VOLUME_OUTLINE_FM_TYPE
+} from './utils/volumeOutline'
 
 export interface ExportOptions {
   /** 每段首行缩进空格数（0 表示不缩进） */
@@ -122,7 +127,11 @@ export class Exporter {
     let chapterCount = 0
     let wordCount = 0
     for (const file of mdFiles) {
+      // 卷大纲.md 是设定文件，不是章节，绝不能当成一章导出进成书
+      if (isVolumeOutlinePath(file.path)) continue
       const raw = await this.app.vault.read(file)
+      // 双保险：即便迁移尚未跑完，正文里残留的旧「章节设定」区块也不参与导出
+      if (raw.includes(`mazi-type: ${VOLUME_OUTLINE_FM_TYPE}`)) continue
       const processed = this.processChapter(raw, opts)
       if (!processed.trim()) continue
       chapterCount++
@@ -161,6 +170,9 @@ export class Exporter {
   private processChapter(raw: string, opts: ExportOptions): string {
     // Windows 编辑器保存的 CRLF 文件会让下面所有 ^---\n 正则失配，先统一换行
     let text = raw.replace(/\r\n?/g, '\n')
+
+    // 0. 剥离正文里可能残留的旧「章节设定」区块（设定永远不进成书）
+    text = stripOutlineBlock(text)
 
     // 1. 去 frontmatter
     if (!opts.keepFrontmatter) {

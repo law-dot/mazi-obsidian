@@ -1,5 +1,6 @@
 import { FuzzySuggestModal, TFile } from 'obsidian'
 import type { ChapterMeta } from '../chapterMetaStore'
+import { isVolumeOutlinePath } from '../utils/volumeOutline'
 
 /** 从库内 Markdown 文件中挑一个（标记伏笔完成章节时用） */
 export class ChapterPickerModal extends FuzzySuggestModal<TFile> {
@@ -12,7 +13,9 @@ export class ChapterPickerModal extends FuzzySuggestModal<TFile> {
   }
 
   getItems(): TFile[] {
-    return this.app.vault.getMarkdownFiles()
+    return this.app.vault
+      .getMarkdownFiles()
+      .filter((f) => !isVolumeOutlinePath(f.path))
   }
 
   getItemText(file: TFile): string {

@@ -1,7 +1,12 @@
 import { App } from 'obsidian'
 import type { MaziSettings } from './settings'
 import { countWords } from './utils/wordCount'
-import { buildOutlineBlock, ChapterOutlineData } from './utils/chapterOutlineBlock'
+import {
+  buildSectionBody,
+  buildVolumeHeader,
+  OUTLINE_LINK_FIELD,
+  VOLUME_OUTLINE_FILENAME
+} from './utils/volumeOutline'
 import { normalizeVaultPath } from './project'
 
 /**
@@ -345,7 +350,7 @@ export function guideIntroContent(settings: MaziSettings): string {
     `| ${q(dictionaryRoot + '/')} | 5 条设定词条，含父子层级 | 设定/词条 |`,
     `| ${q(characterFolder + '/')} | 5 张角色卡（含关系、想要与需要） | 角色卡片、关系图谱、组织架构看板 |`,
     `| ${q(assetFolder + '/')} | 素材目录（空）：把头像、插图等图片放这里，选角色头像时优先列出 | 角色卡片「选择头像」 |`,
-    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文，每章含「章节设定」区块（概要/情节/伏笔/状态），frontmatter 带字数、出场角色、场景、物品、视角 | 章节大纲、章节树、写作首页 |`,
+    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文；每卷一份「大纲.md」集中记录本卷章节的概要/情节/伏笔/状态；正文 frontmatter 带字数、出场角色、场景、物品、视角与卷大纲入口 | 章节大纲、章节树、写作首页 |`,
     `| ${q(sceneRoot + '/')} | 4 个场景，含地图坐标 | 场景面板、地图面板 |`,
     `| ${q(itemRoot + '/')} | 3 件物品 | 物品面板 |`,
     `| ${q(eventRoot + '/')} | 4 个事件，含时间、地点、涉及人物、状态 | 事件面板 |`,
@@ -405,32 +410,43 @@ export async function generateExampleContent(
   let totalWords = 0
 
   for (const vol of VOLUMES) {
+    const volPath = `${chapterRoot}/${vol.name}`
+    // 卷级路标链接：只给正文一个入口，不存任何设定内容
+    const volumeLink = `[[${chapterRoot}/${vol.name}/${VOLUME_OUTLINE_FILENAME.replace(/\.md$/i, '')}]]`
+    // 每卷唯一一份「大纲.md」，把本卷所有章节的设定连续记录在一起
+    const volumeOutline = [buildVolumeHeader(vol.name)]
     for (const ch of vol.chapters) {
-      const rel = `${chapterRoot}/${vol.name}/${ch.file}.md`
-      const rawBody = bodyText(ch.title, ch.paras)
-      // 字数按纯正文计算（不含章节设定区块）
-      const wc = countWords(rawBody)
-      // 大纲即正文里的「章节设定」区块：概要/情节/伏笔/状态并入同一文件
-      const outlineData: ChapterOutlineData = {
-        summary: ch.summary,
-        plot: ch.plot.map((x) => '- ' + x).join('\n'),
-        foreshadow: ch.foreshadow.map((x) => '- ' + x).join('\n'),
-        status: ch.status
-      }
-      const block = buildOutlineBlock(outlineData)
-      // 区块插在 H1 之后、正文段落之前
-      const withOutline = rawBody.replace(
-        /^(# [^\n]+\n)/,
-        `$1\n${block}\n`
+      volumeOutline.push(
+        `## [[${ch.file}]]`,
+        ...buildSectionBody({
+          summary: ch.summary,
+          plot: ch.plot.map((x) => '- ' + x).join('\n'),
+          foreshadow: ch.foreshadow.map((x) => '- ' + x).join('\n'),
+          status: ch.status
+        }),
+        ''
       )
+    }
+    await write(
+      ctx,
+      `${volPath}/${VOLUME_OUTLINE_FILENAME}`,
+      volumeOutline.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
+    )
+
+    for (const ch of vol.chapters) {
+      const rel = `${volPath}/${ch.file}.md`
+      const rawBody = bodyText(ch.title, ch.paras)
+      // 字数按纯正文计算（正文里已不含任何设定内容）
+      const wc = countWords(rawBody)
       await write(ctx, rel, fm([
         `章节: "${ch.title}"`,
         `字数: ${wc}`,
         `出场角色: ${yamlArr(ch.characters)}`,
         `涉及场景: ${yamlArr(ch.scenes)}`,
         `涉及物品: ${yamlArr(ch.items)}`,
-        `视角: "${ch.pov}"`
-      ]) + withOutline)
+        `视角: "${ch.pov}"`,
+        `${OUTLINE_LINK_FIELD}: "${volumeLink}"`
+      ]) + rawBody)
       totalWords += wc
       chapterIndex.push({ file: ch.file, rel, wc, vol: vol.name })
     }

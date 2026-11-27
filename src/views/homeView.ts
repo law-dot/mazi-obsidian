@@ -1,6 +1,7 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { countWords } from '../utils/wordCount'
+import { isVolumeOutlinePath } from '../utils/volumeOutline'
 import { todayKey } from '../writingStatsStore'
 import type { TodoItem } from '../todoStore'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
@@ -102,7 +103,10 @@ export class HomeView extends ItemView {
   private currentChapter(): TFile | null {
     const root = this.plugin.chapterRootPath()
     const isChapter = (f: TFile | null): f is TFile =>
-      !!f && f.path.startsWith(root + '/') && f.extension === 'md'
+      !!f &&
+      f.path.startsWith(root + '/') &&
+      f.extension === 'md' &&
+      !isVolumeOutlinePath(f.path, root)
 
     const active = this.app.workspace.getActiveFile()
     if (isChapter(active)) {

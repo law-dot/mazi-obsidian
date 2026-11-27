@@ -1,5 +1,6 @@
 import { Notice, TFile } from 'obsidian'
 import type MaziPlugin from '../main'
+import { isVolumeOutlinePath } from './volumeOutline'
 
 /**
  * 底部状态栏「本章上下文」常驻条。
@@ -67,7 +68,8 @@ export class WritingContextBar {
     if (
       active &&
       active.extension === 'md' &&
-      active.path.startsWith(`${root}/`)
+      active.path.startsWith(`${root}/`) &&
+      !isVolumeOutlinePath(active.path, root)
     ) {
       return active
     }

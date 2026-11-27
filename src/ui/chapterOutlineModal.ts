@@ -1,18 +1,19 @@
 import { App, Modal, Notice, Setting, TFile } from 'obsidian'
+import { OUTLINE_STATUSES } from '../utils/chapterOutlineBlock'
 import {
-  ChapterOutlineData,
-  OUTLINE_STATUSES,
-  readChapterOutline,
-  writeChapterOutline
-} from '../utils/chapterOutlineBlock'
+  openVolumeOutline,
+  readChapterOutlineFromVolume,
+  writeChapterOutlineToVolume
+} from '../utils/volumeOutline'
 
 /**
- * 大纲管理弹窗（独立于「章节信息」弹窗）：
- * 编辑单章的概要 / 情节 / 伏笔 / 状态，数据保存在章节正文的「章节设定」区块里。
+ * 章节大纲弹窗（独立于「章节信息」弹窗）：
+ * 编辑单章的概要 / 情节 / 伏笔 / 状态，数据保存在该卷的「大纲.md」里。
+ * 章节正文只放正文与一条卷级路标链接，正文不再被设定内容干扰、导出也不含设定。
  * 字数由正文 frontmatter 维护，这里只读展示、不可手填。
  */
 export class ChapterOutlineModal extends Modal {
-  private draft: ChapterOutlineData = {
+  private draft = {
     summary: '',
     plot: '- ',
     foreshadow: '- ',
@@ -37,18 +38,37 @@ export class ChapterOutlineModal extends Modal {
     this.modalEl.style.width = '760px'
     this.modalEl.style.maxWidth = '94vw'
 
-    const data = await readChapterOutline(this.app, this.file)
-    if (data) this.draft = data
+    const data = await readChapterOutlineFromVolume(this.app, this.file)
+    if (data) this.draft = { ...data }
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
     this.wordCount = Number(fm['字数'] ?? fm.wordCount ?? 0) || 0
 
-    // 顶部说明：让用户明白数据存在哪、与章节同一份文件
+    // 顶部说明：让用户明白数据存在哪
     const tip = contentEl.createDiv()
-    tip.textContent = '这里填写的内容保存在章节正文的「章节设定」区块中，与章节是同一份文件，不再单独生成大纲文件。'
     tip.style.cssText =
       'padding:9px 12px;margin-bottom:14px;border-radius:6px;' +
       'background:var(--background-secondary);border:1px solid var(--background-modifier-border);' +
       'color:var(--text-muted);font-size:12px;line-height:1.6;'
+    tip.textContent =
+      '这里填写的内容保存在本卷的「大纲.md」里，整卷章节的设定集中记录、方便通看；章节正文里只有正文，不会被设定干扰，导出成书也不会带上这些内容。'
+
+    const openVolume = new Setting(contentEl)
+      .setName('本卷大纲')
+      .setDesc('打开本卷的「大纲.md」，通看整卷所有章节的设定')
+      .setClass('mazi-wide-setting')
+      .addButton((btn) => {
+        btn.setButtonText('打开本卷大纲').onClick(() => {
+          void (async () => {
+            try {
+              const outline = await openVolumeOutline(this.app, this.file)
+              this.close()
+              await this.app.workspace.getLeaf(false).openFile(outline)
+            } catch (err) {
+              new Notice(`打开失败：${(err as Error).message}`)
+            }
+          })()
+        })
+      })
 
     const addArea = (
       name: string,
@@ -100,13 +120,13 @@ export class ChapterOutlineModal extends Modal {
 
   private async doSave(): Promise<void> {
     try {
-      await writeChapterOutline(this.app, this.file, {
+      await writeChapterOutlineToVolume(this.app, this.file, {
         summary: this.draft.summary.trim(),
         plot: this.draft.plot.trim() || '- ',
         foreshadow: this.draft.foreshadow.trim() || '- ',
         status: this.draft.status
       })
-      new Notice('已保存章节大纲')
+      new Notice('已保存到本卷大纲')
       this.onDone?.()
       this.close()
     } catch (err) {
@@ -131,7 +151,7 @@ export class ChapterOutlineModal extends Modal {
   }
 }
 
-/** 供命令/面板调用：打开某章节的大纲弹窗，若文件里已有区块会被带入 */
+/** 供命令/面板调用：打开某章节的大纲弹窗 */
 export function openChapterOutline(
   app: App,
   file: TFile,
