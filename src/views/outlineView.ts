@@ -411,9 +411,23 @@ export class OutlineView extends ItemView {
     card.addEventListener('mouseenter', () => { renameBtn.style.opacity = '1' })
     card.addEventListener('mouseleave', () => { renameBtn.style.opacity = '0' })
 
+    const historyBtn = titleRow.createEl('button')
+    historyBtn.textContent = '⏱'
+    historyBtn.title = '历史版本'
+    historyBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
+    historyBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      void (async () => {
+        const { SnapshotModal } = await import('../ui/snapshotModal')
+        new SnapshotModal(this.app, this.plugin, entry.file).open()
+      })()
+    })
+    card.addEventListener('mouseenter', () => { historyBtn.style.opacity = '1' })
+    card.addEventListener('mouseleave', () => { historyBtn.style.opacity = '0' })
+
     const delBtn = titleRow.createEl('button')
     delBtn.textContent = '🗑'
-    delBtn.title = '删除章节（移入回收站）'
+    delBtn.title = '移到回收站'
     delBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
     delBtn.addEventListener('mouseenter', () => { delBtn.style.color = '#f66'; delBtn.style.background = 'var(--background-modifier-hover)' })
     delBtn.addEventListener('mouseleave', () => { delBtn.style.color = 'var(--text-faint)'; delBtn.style.background = 'none' })
@@ -722,6 +736,35 @@ export class OutlineView extends ItemView {
         await this.updateChapterStatus(entry, s)
       })
     }
+
+    // 分隔线
+    const sep = menu.createDiv()
+    sep.style.cssText = 'height:1px;background:var(--background-modifier-border);margin:4px 0;'
+
+    // 历史版本
+    const historyItem = menu.createDiv()
+    historyItem.textContent = '⏱ 历史版本'
+    historyItem.style.cssText = 'padding:6px 16px;font-size:13px;color:var(--text-normal);cursor:pointer;'
+    historyItem.addEventListener('mouseenter', () => { historyItem.style.background = 'var(--interactive-hover)' })
+    historyItem.addEventListener('mouseleave', () => { historyItem.style.background = 'transparent' })
+    historyItem.addEventListener('click', () => {
+      if (menu.parentNode) document.body.removeChild(menu)
+      void (async () => {
+        const { SnapshotModal } = await import('../ui/snapshotModal')
+        new SnapshotModal(this.app, this.plugin, entry.file).open()
+      })()
+    })
+
+    // 移到回收站
+    const binItem = menu.createDiv()
+    binItem.textContent = '🗑 移到回收站'
+    binItem.style.cssText = 'padding:6px 16px;font-size:13px;color:var(--text-error);cursor:pointer;'
+    binItem.addEventListener('mouseenter', () => { binItem.style.background = 'var(--interactive-hover)' })
+    binItem.addEventListener('mouseleave', () => { binItem.style.background = 'transparent' })
+    binItem.addEventListener('click', () => {
+      if (menu.parentNode) document.body.removeChild(menu)
+      void this.deleteChapter(entry)
+    })
 
     document.body.appendChild(menu)
     const rect = anchor.getBoundingClientRect()

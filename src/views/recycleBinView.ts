@@ -40,9 +40,7 @@ export class RecycleBinView extends ItemView {
     title.textContent = '🗑 章节回收站'
     title.style.cssText = 'font-weight:600;font-size:15px;flex:1;'
 
-    const binDays = this.plugin.data.settings.recycleBinDays
-    const daysLabel = binDays === 0 ? '永不自动清理' : `${binDays} 天后自动清理`
-    const hint = toolbar.createEl('span', { text: daysLabel })
+    const hint = toolbar.createEl('span', { text: '永久保留 · 由你决定何时清理' })
     hint.style.cssText = 'font-size:11px;color:var(--text-faint);'
 
     const refreshBtn = toolbar.createEl('button', { text: '↻ 刷新' })
@@ -106,17 +104,12 @@ export class RecycleBinView extends ItemView {
 
     // 汇总卡
     let totalBytes = 0
-    let expired = 0
-    const days = this.plugin.data.settings.recycleBinDays
-    for (const it of items) {
-      totalBytes += it.size
-      if (days > 0 && Date.now() - it.deletedAt > days * 86400000) expired++
-    }
+    for (const it of items) totalBytes += it.size
     this.summaryEl.empty()
     const cards = [
       { label: '回收项目', value: `${items.length}` },
       { label: '占用空间', value: this.formatSize(totalBytes) },
-      { label: days === 0 ? '清理策略' : `已过期`, value: days === 0 ? '永不' : `${expired} 项` }
+      { label: '保留期限', value: '永久' }
     ]
     for (const c of cards) {
       const card = this.summaryEl.createDiv()
@@ -157,15 +150,9 @@ export class RecycleBinView extends ItemView {
   }
 
   private renderCard(item: RecycledItem): void {
-    const store = this.plugin.recycleBinStore!
-    const remaining = store.remainingDays(item)
-    const isExpired = remaining !== Infinity && remaining <= 0
-    const isPermanent = remaining === Infinity
-
     const card = this.bodyEl.createDiv()
-    card.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-primary);margin-bottom:6px;cursor:pointer;transition:box-shadow 0.15s;${
-      isExpired ? 'border-color:rgba(248,81,73,0.4);' : ''
-    }`
+    card.style.cssText =
+      'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-primary);margin-bottom:6px;cursor:pointer;transition:box-shadow 0.15s;'
     card.addEventListener('mouseenter', () => (card.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'))
     card.addEventListener('mouseleave', () => (card.style.boxShadow = ''))
     card.addEventListener('click', () => {
@@ -175,7 +162,7 @@ export class RecycleBinView extends ItemView {
 
     // 图标
     const icon = card.createDiv()
-    icon.textContent = isExpired ? '💀' : isPermanent ? '💾' : '📄'
+    icon.textContent = '📄'
     icon.style.fontSize = '20px'
 
     // 主信息
@@ -188,27 +175,9 @@ export class RecycleBinView extends ItemView {
     nameEl.style.cssText =
       'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
 
-    // 剩余天数徽章
-    if (isExpired) {
-      const badge = nameRow.createEl('span', { text: '已过期' })
-      badge.style.cssText =
-        'font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(248,81,73,0.2);color:var(--text-error);'
-    } else if (isPermanent) {
-      const badge = nameRow.createEl('span', { text: '永久保留' })
-      badge.style.cssText =
-        'font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(56,139,253,0.2);color:var(--text-faint);'
-    } else {
-      const badge = nameRow.createEl('span', {
-        text: remaining === 0 ? '今日过期' : `${remaining} 天后清理`
-      })
-      badge.style.cssText = `font-size:10px;padding:1px 6px;border-radius:8px;${
-        remaining <= 3
-          ? 'background:rgba(248,81,73,0.15);color:var(--text-error);'
-          : remaining <= 7
-            ? 'background:rgba(255,193,0,0.15);color:#d29922;'
-            : 'background:var(--background-secondary);color:var(--text-muted);'
-      }`
-    }
+    const badge = nameRow.createEl('span', { text: '永久保留' })
+    badge.style.cssText =
+      'font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(56,139,253,0.2);color:var(--text-faint);'
 
     const meta = main.createDiv()
     meta.style.cssText =
@@ -241,7 +210,7 @@ export class RecycleBinView extends ItemView {
       e.stopPropagation()
       const ok = confirm(`彻底删除「${item.name}」？此操作无法撤销。`)
       if (!ok) return
-      void store.remove(item).then(() => {
+      void this.plugin.recycleBinStore!.remove(item).then(() => {
         new Notice('已彻底删除')
         void this.renderBody()
       })
@@ -259,7 +228,7 @@ export class RecycleBinView extends ItemView {
         `目标路径已存在同名文件：\n${item.originalPath}\n\n是否覆盖现有文件？`
       )
       if (!overwrite) return
-      // 先删现有，再恢复。绕过删除拦截，避免覆盖操作又往回收站塞一条垃圾记录
+      // 先删现有，再恢复，避免同名文件冲突
       const existing = this.app.vault.getAbstractFileByPath(item.originalPath)
       if (existing) {
         await this.plugin.withDeleteBypass(() => this.app.vault.delete(existing))

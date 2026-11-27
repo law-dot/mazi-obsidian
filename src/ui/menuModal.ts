@@ -101,7 +101,7 @@ export class MaziMenuModal extends Modal {
       'tab',
       () => void this.plugin.exportWholeBook()
     )
-    this.addItem(list, 'trash', '章节回收站', '删除章节先进回收站 · 支持恢复/彻底删除/自动清理', VIEW_TYPE_RECYCLE_BIN, 'right')
+    this.addItem(list, 'trash', '章节回收站', '右键菜单移入 · 永久保留 · 支持恢复/彻底删除', VIEW_TYPE_RECYCLE_BIN, 'right')
 
     const footer = this.contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })

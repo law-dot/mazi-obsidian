@@ -21,10 +21,7 @@ export class RecycleBinStore {
   constructor(
     private app: App,
     private getBinRootFn: () => string,
-    private getDaysFn: () => number,
-    private getChapterRootFn: () => string,
-    /** 彻底删除时绕过插件自己的「删除拦截」，避免条目被再次移回回收站 */
-    private bypassDelete?: (fn: () => Promise<unknown>) => Promise<unknown>
+    private getChapterRootFn: () => string
   ) {}
 
   private get binRoot(): string {
@@ -123,30 +120,22 @@ export class RecycleBinStore {
     return 'ok'
   }
 
-  /** 彻底删除某项 */
+  /** 彻底删除某项（只在用户手动确认时调用，回收站不会自动删除） */
   async remove(item: RecycledItem): Promise<boolean> {
-    let ok = false
-    const doDelete = async (): Promise<void> => {
-      const file = this.app.vault.getAbstractFileByPath(item.path)
-      if (file) {
-        await this.app.vault.delete(file)
-        ok = true
-        return
-      }
-      try {
-        await this.app.vault.adapter.remove(item.path)
-        ok = true
-      } catch {
-        ok = false
-      }
+    const file = this.app.vault.getAbstractFileByPath(item.path)
+    if (file) {
+      await this.app.vault.delete(file)
+      return true
     }
-    // 绕过删除拦截：否则「清空/自动清理」会把条目重新移回回收站，永远删不掉
-    if (this.bypassDelete) await this.bypassDelete(doDelete)
-    else await doDelete()
-    return ok
+    try {
+      await this.app.vault.adapter.remove(item.path)
+      return true
+    } catch {
+      return false
+    }
   }
 
-  /** 清空回收站（全部彻底删除） */
+  /** 清空回收站（全部彻底删除，仅在用户手动确认时调用） */
   async empty(): Promise<number> {
     const items = await this.list()
     let count = 0
@@ -154,30 +143,5 @@ export class RecycleBinStore {
       if (await this.remove(it)) count++
     }
     return count
-  }
-
-  /** 自动清理过期项目。返回清理数量。days=0 表示不清理 */
-  async autoCleanup(): Promise<number> {
-    const days = this.getDaysFn()
-    if (days <= 0) return 0
-    const expireMs = days * 86400000
-    const now = Date.now()
-    const items = await this.list()
-    let count = 0
-    for (const it of items) {
-      if (now - it.deletedAt > expireMs) {
-        if (await this.remove(it)) count++
-      }
-    }
-    return count
-  }
-
-  /** 某项剩余多少天（负数表示已过期；days=0 返回 Infinity 表示永不清理） */
-  remainingDays(item: RecycledItem): number {
-    const days = this.getDaysFn()
-    if (days <= 0) return Infinity
-    const expireMs = days * 86400000
-    const remaining = expireMs - (Date.now() - item.deletedAt)
-    return Math.ceil(remaining / 86400000)
   }
 }

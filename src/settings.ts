@@ -57,7 +57,6 @@ export interface MaziSettings {
   todoFile: string
   beatSheetFile: string
   recycleBinRoot: string
-  recycleBinDays: number
   /** 章节历史快照存放目录（vault 内，可被同步；卸载插件不会丢失） */
   snapshotRoot: string
   exportRoot: string
@@ -74,8 +73,6 @@ export interface MaziSettings {
   guidanceHints: boolean
   /** 启动 Obsidian 时是否自动打开写作首页 */
   openHomeOnStartup: boolean
-  /** 是否接管正文章节的删除（含文件管理器右键删除），改为移入插件回收站 */
-  interceptChapterDelete: boolean
   /** 是否在 Obsidian 原生文件管理器里标注章节字数与文件夹汇总 */
   showExplorerWordCount: boolean
   /** 是否在底部状态栏常驻显示当前章节的角色/场景/物品上下文 */
@@ -123,7 +120,6 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   todoFile: '小说/今日待办.md',
   beatSheetFile: '小说/故事节拍.md',
   recycleBinRoot: '小说/回收站',
-  recycleBinDays: 30,
   snapshotRoot: '小说/快照',
   exportRoot: '小说/导出',
   exportIndentSpaces: 2,
@@ -134,7 +130,6 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   snippetFile: '小说/补全短语.md',
   guidanceHints: true,
   openHomeOnStartup: true,
-  interceptChapterDelete: true,
   showExplorerWordCount: true,
   writingContextBar: true,
   projectRoot: '小说',
@@ -473,21 +468,6 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     new Setting(containerEl)
-      .setName('删除章节时自动移入回收站')
-      .setDesc(
-        '开启后，正文章节目录下 .md 文件的删除（含文件管理器右键删除）会被接管并移入插件回收站；' +
-          '接管失败时会中止删除而不是永久删除。关闭后删除行为完全交还 Obsidian 与其他插件。'
-      )
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.data.settings.interceptChapterDelete !== false)
-          .onChange((value) => {
-            this.plugin.data.settings.interceptChapterDelete = value
-            this.save()
-          })
-      )
-
-    new Setting(containerEl)
       .setName('字数字段名')
       .setDesc('字数统计写入章节 frontmatter 的字段名。')
       .addText((text) =>
@@ -728,21 +708,6 @@ export class MaziSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.data.settings.snapshotRoot =
               value.trim() || '小说/快照'
-            this.save()
-          })
-      )
-
-    new Setting(containerEl)
-      .setName('自动清理天数')
-      .setDesc('设为 0 表示永不自动清理。超过天数的回收站文件在插件启动时自动彻底删除。')
-      .addText((text) =>
-        text
-          .setPlaceholder('30')
-          .setValue(String(this.plugin.data.settings.recycleBinDays))
-          .onChange(async (value) => {
-            const n = Number(value)
-            this.plugin.data.settings.recycleBinDays =
-              Number.isFinite(n) && n >= 0 ? Math.floor(n) : 30
             this.save()
           })
       )

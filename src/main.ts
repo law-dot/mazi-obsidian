@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
@@ -39,7 +39,8 @@ import {
 } from './utils/outlineMigration'
 import {
   configureVolumeOutlineRoot,
-  isVolumeOutlinePath
+  isVolumeOutlinePath,
+  removeChapterFromVolume
 } from './utils/volumeOutline'
 import { WritingStatsStore } from './writingStatsStore'
 import {
@@ -202,8 +203,6 @@ export default class MaziPlugin extends Plugin {
   private _unloaded = false
   /** 全新安装（首次加载时还没有 data.json）：只弹一次插件设置页 */
   private isFreshInstall = false
-  /** 删除拦截的临时绕过深度（回收站彻底删除时用），支持嵌套 */
-  private bypassDeleteDepth = 0
   /** 所有延迟任务句柄，onunload 统一清理 */
   private readonly timers = new Set<number>()
   private navHistoryUnsubscribe: (() => void) | null = null
@@ -226,17 +225,6 @@ export default class MaziPlugin extends Plugin {
   private wordBaselineBuilding: Promise<void> | null = null
   private completionTimer: number | null = null
   private editorTimer: number | null = null
-
-  // 记录被覆写的删除方法：原始引用 + 本次注入的包装器。
-  // onunload 时仅当“当前方法仍是我们的包装器”才还原，避免覆盖后来插件的补丁（LIFO）。
-  private _origVaultDelete: ((...args: unknown[]) => unknown) | null = null
-  private _vaultDeleteWrapper: ((...args: unknown[]) => unknown) | null = null
-  private _origAdapterTrash: ((path: string) => unknown) | null = null
-  private _adapterTrashWrapper: ((path: string) => unknown) | null = null
-  private _origAdapterRemove: ((path: string) => unknown) | null = null
-  private _adapterRemoveWrapper: ((path: string) => unknown) | null = null
-  private _origFileManagerTrash: ((...args: unknown[]) => unknown) | null = null
-  private _fileManagerTrashWrapper: ((...args: unknown[]) => unknown) | null = null
 
   async onload(): Promise<void> {
     await this.loadPluginData()
@@ -285,9 +273,7 @@ export default class MaziPlugin extends Plugin {
     this.recycleBinStore = new RecycleBinStore(
       this.app,
       () => this.data.settings.recycleBinRoot,
-      () => this.data.settings.recycleBinDays,
-      () => this.data.settings.chapterRoot,
-      (fn) => this.withDeleteBypass(fn)
+      () => this.data.settings.chapterRoot
     )
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
@@ -442,117 +428,10 @@ export default class MaziPlugin extends Plugin {
     this.registerEvent(this.app.vault.on('delete', invalidateOnStructure))
     this.registerEvent(this.app.vault.on('rename', invalidateOnStructure))
 
-    // 劫持所有可能的删除路径：vault.delete + vault.adapter.trash + vault.adapter.remove
-    // 可通过设置关闭；接管失败时「拒绝删除」而不是回退到原始删除，
-    // 避免用户以为已进回收站、实际被永久删除。
-    const chapterRoot = () => this.chapterRootPath()
-
-    const shouldIntercept = (path: string): boolean => {
-      if (this._unloaded || this.bypassDeleteDepth > 0) return false
-      if (this.data.settings.interceptChapterDelete === false) return false
-      if (!path) return false
-      // 回收站 / 快照 / 导出目录里的文件必须能被正常删除（即使被配置在正文目录下），
-      // 否则「彻底删除」会被再次移回回收站，形成无限复活
-      if (this.isInternalPath(path)) return false
-      return (
-        path.startsWith(chapterRoot() + '/') && path.toLowerCase().endsWith('.md')
-      )
-    }
-
-    const doMoveToBin = async (path: string): Promise<boolean> => {
-      if (!shouldIntercept(path)) return false
-      const fileObj = this.app.vault.getAbstractFileByPath(path)
-      if (!(fileObj instanceof TFile)) {
-        throw new Error(`找不到章节文件：${path}`)
-      }
-      await this.recycleBinStore.moveToBin(fileObj)
-      new Notice(`章节已移到插件回收站：${path.replace(/^.*\//, '')}`)
-      return true
-    }
-
-    /** fail-closed：任何失败都中止删除，绝不再透传给原始删除方法 */
-    const interceptOrReject = async (path: string): Promise<boolean> => {
-      if (!shouldIntercept(path)) return false
-      try {
-        await doMoveToBin(path)
-        return true
-      } catch (err) {
-        console.error('[mazi] 移入回收站失败，已中止删除', path, err)
-        new Notice(
-          `删除已中止：无法把章节移入回收站（${(err as Error).message}）`,
-          6000
-        )
-        return true // 请求已消费：不删除、不再透传
-      }
-    }
-
-    // 1. 劫持 vault.delete（章节树代码、命令面板删除走这条路）
-    const vaultAny = this.app.vault as unknown as {
-      delete: (file: unknown, ...rest: unknown[]) => Promise<unknown>
-    }
-    const originalVaultDelete = vaultAny.delete.bind(this.app.vault)
-    this._origVaultDelete = originalVaultDelete
-    const vaultDeleteWrapper = async (file: unknown, ...rest: unknown[]) => {
-      const f = file as { path?: string } | null
-      if (f?.path && (await interceptOrReject(f.path))) return
-      return originalVaultDelete(file, ...rest)
-    }
-    this._vaultDeleteWrapper = vaultDeleteWrapper
-    vaultAny.delete = vaultDeleteWrapper
-
-    // 2. 劫持 vault.adapter.trash（Obsidian 文件管理器右键 → 系统回收站 走这条路）
-    const adapterAny = this.app.vault.adapter as unknown as {
-      trash?: (path: string) => Promise<unknown>
-      remove?: (path: string) => Promise<unknown>
-    }
-    if (adapterAny.trash) {
-      const originalTrash = adapterAny.trash.bind(this.app.vault.adapter)
-      this._origAdapterTrash = originalTrash
-      // 透传全部参数：adapter.trash(path, system) 的第二个参数决定是系统回收站
-      // 还是库内 .trash，丢掉会让「一键清空」退化为库内回收站
-      const trashWrapper = async (path: string, ...rest: unknown[]) => {
-        if (await interceptOrReject(path)) return
-        return (originalTrash as (...args: unknown[]) => Promise<unknown>)(
-          path,
-          ...rest
-        )
-      }
-      this._adapterTrashWrapper = trashWrapper
-      adapterAny.trash = trashWrapper
-    }
-    // 3. 劫持 vault.adapter.remove（有些 Obsidian 版本直接删）
-    if (adapterAny.remove) {
-      const originalRemove = adapterAny.remove.bind(this.app.vault.adapter)
-      this._origAdapterRemove = originalRemove
-      const removeWrapper = async (path: string, ...rest: unknown[]) => {
-        if (await interceptOrReject(path)) return
-        return (originalRemove as (...args: unknown[]) => Promise<unknown>)(
-          path,
-          ...rest
-        )
-      }
-      this._adapterRemoveWrapper = removeWrapper
-      adapterAny.remove = removeWrapper
-    }
-    // 4. 劫持 app.fileManager.trashFile（Obsidian 1.15+ 文件管理器右键删除的实际入口）
-    // 这是最常见的删除方式，前面三条都拦不到它，必须单独处理，否则章节删除绕过回收站。
-    const fileManagerAny = this.app.fileManager as unknown as {
-      trashFile?: (file: unknown, ...rest: unknown[]) => Promise<unknown>
-    }
-    if (fileManagerAny.trashFile) {
-      const originalTrashFile = fileManagerAny.trashFile.bind(this.app.fileManager)
-      this._origFileManagerTrash = originalTrashFile
-      const trashFileWrapper = async (file: unknown, ...rest: unknown[]) => {
-        const path = (file as { path?: string } | null)?.path
-        if (path && (await interceptOrReject(path))) return
-        return (originalTrashFile as (...args: unknown[]) => Promise<unknown>)(
-          file,
-          ...rest
-        )
-      }
-      this._fileManagerTrashWrapper = trashFileWrapper
-      fileManagerAny.trashFile = trashFileWrapper
-    }
+    // 删除策略（0.0.56 起）：不再劫持 Obsidian 的底层删除 API。
+    // 系统删除键 / 原生右键删除完全交还 Obsidian；想进插件回收站时用右键菜单
+    // 「移到回收站（码字助手）」显式操作。回收站里的文件永久保留，由用户决定何时清理。
+    this.registerFileMenu()
 
     this.registerView(VIEW_TYPE_HOME, (leaf) => new HomeView(leaf, this))
     this.registerView(VIEW_TYPE_CARDS, (leaf) => new CardsView(leaf, this))
@@ -836,18 +715,6 @@ export default class MaziPlugin extends Plugin {
       }
     })
 
-    // 手动清理回收站
-    this.addCommand({
-      id: 'cleanup-recycle-bin',
-      name: '立即清理过期回收站项目',
-      callback: () => {
-        void (async () => {
-          const n = await this.recycleBinStore.autoCleanup()
-          new Notice(n > 0 ? `已清理 ${n} 项` : '没有过期项目')
-        })()
-      }
-    })
-
     // 导出当前卷（基于当前激活的章节文件所在卷）
     this.addCommand({
       id: 'export-current-volume',
@@ -902,13 +769,6 @@ export default class MaziPlugin extends Plugin {
 
     // 启动时补算所有章节字数（字数字段缺失或为 0 的）
     this.later(() => void this.refreshAllWordCounts(), 3000)
-
-    // 启动时自动清理回收站过期项目
-    this.later(() => {
-      void this.recycleBinStore.autoCleanup().then((n: number) => {
-        if (n > 0) console.info(`[mazi] 回收站自动清理了 ${n} 项`)
-      })
-    }, 5000)
 
     // 左侧羽毛图标：直接打开写作首页（首页里有「全部功能」进入菜单）
     this.addRibbonIcon('feather', '码字助手 · 写作首页', () => {
@@ -1332,45 +1192,6 @@ export default class MaziPlugin extends Plugin {
       this.app.workspace.detachLeavesOfType(type)
     }
 
-    // 还原被覆写的删除方法：仅当当前仍是我们的包装器时才还原，避免覆盖后来插件的补丁
-    const vaultAny = this.app.vault as unknown as {
-      delete: (...args: unknown[]) => unknown
-    }
-    if (
-      this._vaultDeleteWrapper &&
-      vaultAny.delete === this._vaultDeleteWrapper &&
-      this._origVaultDelete
-    ) {
-      vaultAny.delete = this._origVaultDelete
-    }
-    const adapterAny = this.app.vault.adapter as unknown as {
-      trash?: (...args: unknown[]) => unknown
-      remove?: (...args: unknown[]) => unknown
-    }
-    if (
-      this._adapterTrashWrapper &&
-      adapterAny.trash === this._adapterTrashWrapper &&
-      this._origAdapterTrash
-    ) {
-      adapterAny.trash = this._origAdapterTrash
-    }
-    if (
-      this._adapterRemoveWrapper &&
-      adapterAny.remove === this._adapterRemoveWrapper &&
-      this._origAdapterRemove
-    ) {
-      adapterAny.remove = this._origAdapterRemove
-    }
-    const fileManagerAny = this.app.fileManager as unknown as {
-      trashFile?: (...args: unknown[]) => unknown
-    }
-    if (
-      this._fileManagerTrashWrapper &&
-      fileManagerAny.trashFile === this._fileManagerTrashWrapper &&
-      this._origFileManagerTrash
-    ) {
-      fileManagerAny.trashFile = this._origFileManagerTrash
-    }
   }
 
   /**
@@ -1777,13 +1598,60 @@ export default class MaziPlugin extends Plugin {
     }, 1800)
   }
 
-  /** 让内部「彻底删除」绕过章节回收站拦截（支持嵌套） */
+  /**
+   * 兼容旧调用点（回收站彻底删除、项目清理）。
+   * 0.0.56 起不再劫持底层删除 API，无需绕过，这里直接执行即可。
+   */
   async withDeleteBypass(fn: () => Promise<unknown>): Promise<unknown> {
-    this.bypassDeleteDepth++
+    return await fn()
+  }
+
+  /**
+   * 文件管理器右键菜单：正文章节加「移到回收站（码字助手）」入口。
+   * 走官方 file-menu 事件，不劫持底层删除 API；系统删除键的删除行为完全交还 Obsidian。
+   */
+  private registerFileMenu(): void {
+    this.registerEvent(
+      this.app.workspace.on('file-menu', (menu: Menu, file) => {
+        if (!(file instanceof TFile)) return
+        if (file.extension !== 'md') return
+        const root = this.chapterRootPath()
+        if (!file.path.startsWith(root + '/')) return
+        // 卷大纲是设定文件，不是章节，不给它加入回收站入口
+        if (isVolumeOutlinePath(file.path, root)) return
+
+        menu.addItem((item) => {
+          item
+            .setTitle('移到回收站（码字助手）')
+            .setIcon('trash')
+            .setSection('danger')
+            .onClick(() => void this.moveChapterToBin(file))
+        })
+      })
+    )
+  }
+
+  /**
+   * 统一的「章节移入回收站」入口，供右键菜单与各面板调用。
+   * 先把本章设定从卷大纲移除（否则 moveToBin 的 rename 会把大纲 wiki 链接也带进回收站），
+   * 再把章节文件移入回收站。回收站文件永久保留，由用户自行决定何时清理。
+   */
+  async moveChapterToBin(file: TFile): Promise<void> {
+    const ok = confirm(
+      `确定把章节「${file.basename}」移到回收站吗？\n文件会永久保留在回收站，随时可以恢复。`
+    )
+    if (!ok) return
     try {
-      return await fn()
-    } finally {
-      this.bypassDeleteDepth--
+      try {
+        await removeChapterFromVolume(this.app, file)
+      } catch (outlineErr) {
+        console.warn('[mazi] 移除卷大纲段落失败（不影响移入回收站）', outlineErr)
+      }
+      await this.recycleBinStore!.moveToBin(file)
+      new Notice('已移入回收站（本卷大纲里的对应段落已移除）')
+      this.refreshViews()
+    } catch (err) {
+      new Notice(`移入回收站失败：${(err as Error).message}`)
     }
   }
 

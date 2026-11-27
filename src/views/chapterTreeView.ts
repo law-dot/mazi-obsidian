@@ -2,6 +2,7 @@ import {
   App,
   FuzzySuggestModal,
   ItemView,
+  Menu,
   Modal,
   Notice,
   setIcon,
@@ -622,7 +623,12 @@ export class ChapterTreeView extends ItemView {
         new ChapterMetaModal(this.app, this.plugin, file).open()
       })
     })
-    const delBtn = mkIconBtn('🗑', '删除', () => this.deleteChapter(file))
+    const historyBtn = mkIconBtn('⏱', '历史版本', () => {
+      import('../ui/snapshotModal').then(({ SnapshotModal }) => {
+        new SnapshotModal(this.app, this.plugin, file).open()
+      })
+    })
+    const delBtn = mkIconBtn('🗑', '移到回收站', () => this.deleteChapter(file))
 
     // hover 效果 + 显示操作按钮
     row.addEventListener('mouseenter', () => {
@@ -630,6 +636,7 @@ export class ChapterTreeView extends ItemView {
       row.style.cursor = 'grab'
       renameBtn.style.opacity = '1'
       metaBtn.style.opacity = '1'
+      historyBtn.style.opacity = '1'
       delBtn.style.opacity = '1'
     })
     row.addEventListener('mouseleave', () => {
@@ -637,7 +644,33 @@ export class ChapterTreeView extends ItemView {
       row.style.cursor = 'default'
       renameBtn.style.opacity = '0'
       metaBtn.style.opacity = '0'
+      historyBtn.style.opacity = '0'
       delBtn.style.opacity = '0'
+    })
+
+    // 右键菜单：历史版本 / 移到回收站（与 hover 按钮等价，显式入口）
+    row.addEventListener('contextmenu', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const menu = new Menu()
+      menu.addItem((item) => {
+        item
+          .setTitle('历史版本')
+          .setIcon('history')
+          .onClick(() => {
+            import('../ui/snapshotModal').then(({ SnapshotModal }) => {
+              new SnapshotModal(this.app, this.plugin, file).open()
+            })
+          })
+      })
+      menu.addItem((item) => {
+        item
+          .setTitle('移到回收站')
+          .setIcon('trash')
+          .setSection('danger')
+          .onClick(() => void this.deleteChapter(file))
+      })
+      menu.showAtMouseEvent(e)
     })
   }
 
