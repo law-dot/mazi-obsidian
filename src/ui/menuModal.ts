@@ -5,6 +5,7 @@ import { VIEW_TYPE_GRAPH } from '../views/graphView'
 import { VIEW_TYPE_TIMELINE } from '../views/timelineView'
 import { VIEW_TYPE_FORESHADOWING } from '../views/foreshadowingView'
 import { VIEW_TYPE_SNOWFLAKE } from '../views/snowflakeView'
+import { VIEW_TYPE_SNOWFLAKE_BOARD } from '../views/snowflakeBoardView'
 import { VIEW_TYPE_CHAPTER_TREE } from '../views/chapterTreeView'
 import { VIEW_TYPE_OUTLINE } from '../views/outlineView'
 import { VIEW_TYPE_DICTIONARY } from '../views/dictionaryView'
@@ -44,6 +45,7 @@ export class MaziMenuModal extends Modal {
     // ===== ① 构思立意：动笔前，先把故事想清楚 =====
     this.addSection(list, '① 构思立意', '动笔前 · 先把故事想清楚')
     this.addItem(list, 'sparkles', '雪花画布', '大画布 + 父子嵌套 + 每张卡片对应一篇手稿', VIEW_TYPE_SNOWFLAKE)
+    this.addItem(list, 'layout-dashboard', '雪花软木板', '卡片自由拖动 · 叠放置顶 · 网状关联（内容存于雪花.md 的块）', VIEW_TYPE_SNOWFLAKE_BOARD)
     this.addItem(list, 'git-branch', '故事节拍表', 'Blake Snyder 14 节拍 · 三幕结构可视化', VIEW_TYPE_BEAT_SHEET, 'right')
 
     // ===== ② 规划大纲：把构思落成结构 =====

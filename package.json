@@ -1,6 +1,6 @@
 {
   "name": "mazi-obsidian",
-  "version": "0.0.58",
+  "version": "0.0.59",
   "description": "小说角色卡片、属性筛选与白板式关系图谱",
   "main": "main.js",
   "scripts": {

@@ -1170,6 +1170,231 @@ textarea.mazi-auto-grow {
   pointer-events: none;
 }
 
+/* ===== 雪花软木板（v2）===== */
+.mazi-cork-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+}
+
+.mazi-cork-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+
+.mazi-cork-title {
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.mazi-cork-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mazi-cork-actions button {
+  padding: 4px 10px;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.mazi-cork-actions button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-cork-actions button.mod-cta {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-cork-linkhint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.mazi-cork-orphanbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-warning);
+  background: var(--background-modifier-hover);
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.mazi-cork-board {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: auto;
+  background-color: var(--background-primary);
+  /* 软木质感：细网格 + 柔和双色晕染 */
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--background-modifier-hover) 0, transparent 45%),
+    radial-gradient(circle at 80% 70%, var(--background-modifier-hover) 0, transparent 45%),
+    linear-gradient(var(--background-modifier-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--background-modifier-border) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+}
+
+.mazi-cork-board::before {
+  /* SVG 与卡片都挂在 board 上，用一个隐形层占位以撑开可滚动区域 */
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cork-w, 2400px);
+  height: var(--cork-h, 1600px);
+  pointer-events: none;
+}
+
+.mazi-cork-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cork-w, 2400px);
+  height: var(--cork-h, 1600px);
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+
+.mazi-cork-link {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.mazi-cork-card {
+  position: absolute;
+  width: 208px;
+  min-height: 72px;
+  box-sizing: border-box;
+  padding: 10px 12px 10px 15px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: var(--mazi-shadow-2);
+  cursor: grab;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.mazi-cork-card:hover {
+  box-shadow: var(--mazi-shadow-3);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-cork-card:active {
+  cursor: grabbing;
+}
+
+.mazi-cork-card.is-link-source {
+  border-color: var(--text-success);
+  border-left-color: var(--text-success);
+  box-shadow: 0 0 0 2px var(--text-success);
+}
+
+.mazi-cork-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mazi-cork-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.mazi-cork-card-body {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mazi-cork-card.is-collapsed .mazi-cork-card-body {
+  display: none;
+}
+
+.mazi-cork-card-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.mazi-cork-card:hover .mazi-cork-card-actions,
+.mazi-cork-card.is-link-source .mazi-cork-card-actions {
+  opacity: 1;
+}
+
+.mazi-cork-card-actions .mazi-icon-button {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.mazi-cork-card-actions .mazi-icon-button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mazi-cork-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+}
+
+.mazi-cork-empty-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
 /* 右键菜单 */
 .mazi-context-menu {
   position: fixed;
