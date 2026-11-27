@@ -32,6 +32,7 @@ import {
   readVolumeOutlineMap,
   removeChapterFromVolume,
   renameChapterInVolume,
+  renameVolumeOutlineDir,
   reorderVolumeOutline,
   syncVolumeChapters,
   writeChapterOutlineToVolume
@@ -605,10 +606,11 @@ export class OutlineView extends ItemView {
     this.dropIndicator = null
   }
 
-  /** 重命名卷：只改正文卷目录名（新架构下卷目录即唯一来源） */
+  /** 重命名卷：正文卷目录 + 大纲目录下的卷子目录一起改，避免设定失联 */
   private renameVolume(sample: OutlineEntry): void {
     const sourceFolder = sample.file.parent as TFolder | null
     if (!sourceFolder) return
+    const oldVolumeName = sourceFolder.name
     const parsed = parseName(sourceFolder.name)
     new TextPromptModal(this.app, {
       title: '重命名卷',
@@ -627,6 +629,12 @@ export class OutlineView extends ItemView {
               return
             }
             await this.app.vault.rename(sourceFolder, newPath)
+            // 同步大纲目录下的卷子目录
+            try {
+              await renameVolumeOutlineDir(this.app, oldVolumeName, newName)
+            } catch (err) {
+              console.warn('[outline] 同步大纲卷目录名失败', err)
+            }
             new Notice('已重命名卷')
             await this.scanAndRender()
           } catch (err) {

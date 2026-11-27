@@ -17,7 +17,9 @@ import {
   isVolumeOutlinePath,
   readVolumeOutlineMap,
   removeChapterFromVolume,
+  removeVolumeOutlineDir,
   renameChapterInVolume,
+  renameVolumeOutlineDir,
   reorderVolumeOutline,
   writeChapterOutlineToVolume
 } from '../utils/volumeOutline'
@@ -873,9 +875,18 @@ export class ChapterTreeView extends ItemView {
           new Notice('重命名失败：目标卷已存在')
           return
         }
+        const oldVolumeName = folder.name
         void this.app.vault
           .rename(folder, newPath)
-          .then(() => this.scanAndRender())
+          .then(async () => {
+            // 同步大纲目录下的卷子目录，避免设定失联
+            try {
+              await renameVolumeOutlineDir(this.app, oldVolumeName, newName)
+            } catch (err) {
+              console.warn('[chapter-tree] 同步大纲卷目录名失败', err)
+            }
+            this.scanAndRender()
+          })
           .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
       }
     }).open()
@@ -963,6 +974,14 @@ export class ChapterTreeView extends ItemView {
         }
       }
       await recurseDelete(folder.path)
+      // 同步把大纲目录里本卷的设定文件也移入回收站（正文目录里已不含大纲）
+      try {
+        await removeVolumeOutlineDir(this.app, folder.name, async (f) => {
+          await this.plugin.recycleBinStore!.moveToBin(f as TFile)
+        })
+      } catch (err) {
+        console.warn('[chapter-tree] 清理大纲目录卷文件失败', err)
+      }
       // 删清空的卷目录
       await this.app.vault.delete(folder, true)
       this.collapsed.delete(folder.path)

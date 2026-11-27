@@ -34,9 +34,13 @@ import { ChapterMetaModal } from './ui/chapterMetaModal'
 import {
   hasAnythingToMigrate,
   migrateToVolumeOutlines,
-  notifyMigrationResult
+  notifyMigrationResult,
+  relocateVolumeOutlines
 } from './utils/outlineMigration'
-import { isVolumeOutlinePath } from './utils/volumeOutline'
+import {
+  configureVolumeOutlineRoot,
+  isVolumeOutlinePath
+} from './utils/volumeOutline'
 import { WritingStatsStore } from './writingStatsStore'
 import {
   writeChapterWordCount,
@@ -141,6 +145,8 @@ export interface PluginData {
   outlineMigratedV2?: boolean
   /** 设定是否已从正文搬到各卷「大纲.md」（v0.0.54 架构升级，只做一次） */
   outlineMigratedV3?: boolean
+  /** 卷大纲是否已从正文目录搬到「大纲目录」（v0.0.55 位置修正，只做一次） */
+  outlineRelocatedV4?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -152,7 +158,8 @@ export default class MaziPlugin extends Plugin {
     projectStartAuto: '',
     legacySnapshotMigrated: false,
     outlineMigratedV2: false,
-    outlineMigratedV3: false
+    outlineMigratedV3: false,
+    outlineRelocatedV4: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -233,6 +240,9 @@ export default class MaziPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadPluginData()
+    // 卷大纲集中在「大纲目录」下：<outlineRoot>/<卷>/大纲.md。
+    // 所有卷大纲读写都靠这个注入值定位，改动设置后需重启插件才生效。
+    configureVolumeOutlineRoot(this.data.settings.outlineRoot || '小说/01-大纲')
     this.store = new CharacterStore(this.app, () => this.data.settings)
     this.foreshadowingStore = new ForeshadowingStore(
       this.app,
@@ -352,7 +362,8 @@ export default class MaziPlugin extends Plugin {
       this.explorerBadge.start()
       // 把旧插件目录里的历史快照迁入库内（只复制、不删除原件）
       this.later(() => void this.migrateLegacySnapshots(), 6000)
-      // v0.0.54：把正文里的设定搬到各卷「大纲.md」（一次性，失败下次重试）
+      // v0.0.55：先把 0.0.54 误放在正文目录的卷大纲搬到「大纲目录」，再做正文区块迁移
+      this.later(() => void this.relocateOutlinesV4(), 7000)
       this.later(() => void this.migrateOutlinesV3(), 8000)
       // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
       this.applySystemFolderVisibility()
@@ -974,14 +985,25 @@ export default class MaziPlugin extends Plugin {
       name: '把设定从正文搬到各卷「大纲.md」（一次性）',
       callback: () => {
         void (async () => {
-          const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
+          const outlineRoot = this.data.settings.outlineRoot || '小说/01-大纲'
           const chapterRoot = this.chapterRootPath()
+          configureVolumeOutlineRoot(outlineRoot)
+          // 先把 0.0.54 误放在正文目录的卷大纲搬到「大纲目录」
+          const moved = await relocateVolumeOutlines(this.app, chapterRoot, outlineRoot)
+          if (moved.failed === 0) {
+            this.data.outlineRelocatedV4 = true
+            await this.savePluginData()
+          }
           if (!(await hasAnythingToMigrate(this.app, chapterRoot, outlineRoot))) {
-            new Notice('没有需要迁移的大纲内容')
+            new Notice(
+              moved.moved > 0
+                ? `已把 ${moved.moved} 份卷大纲搬到「大纲目录」；没有需要迁移的正文设定`
+                : '没有需要迁移的大纲内容'
+            )
             return
           }
           const ok = confirm(
-            '将把每章正文里的「章节设定」搬到该卷的「大纲.md」，正文里只保留正文与一条卷大纲入口；' +
+            '将把每章正文里的「章节设定」搬到「大纲目录」下各卷的「大纲.md」，正文里只保留正文与一条卷大纲入口；' +
             '旧版独立大纲文件也会一并并入后删除。\n\n' +
             '卷大纲已有内容的章节会跳过并保留正文区块，找不到正文的旧文件也会保留。建议先备份，是否继续？'
           )
@@ -1397,7 +1419,8 @@ export default class MaziPlugin extends Plugin {
       projectStartAuto: saved?.projectStartAuto ?? '',
       legacySnapshotMigrated: saved?.legacySnapshotMigrated === true,
       outlineMigratedV2: saved?.outlineMigratedV2 === true,
-      outlineMigratedV3: saved?.outlineMigratedV3 === true
+      outlineMigratedV3: saved?.outlineMigratedV3 === true,
+      outlineRelocatedV4: saved?.outlineRelocatedV4 === true
     }
     this.cleanSettings()
   }
@@ -1785,14 +1808,41 @@ export default class MaziPlugin extends Plugin {
   }
 
   /**
+   * v0.0.55 位置修正：0.0.54 曾把卷大纲放在正文目录下（<正文>/<卷>/大纲.md），
+   * 现在统一搬到大纲目录（<大纲>/<卷>/大纲.md）。只搬插件生成的卷大纲文件，
+   * 用 vault.rename 让 wiki 链接自动跟随；成功无失败才写标记，失败下次重试。
+   */
+  private async relocateOutlinesV4(): Promise<void> {
+    if (this._unloaded || this.data.outlineRelocatedV4) return
+    const chapterRoot = this.chapterRootPath()
+    const outlineRoot = this.data.settings.outlineRoot || '小说/01-大纲'
+    try {
+      const r = await relocateVolumeOutlines(this.app, chapterRoot, outlineRoot)
+      if (r.failed === 0) {
+        this.data.outlineRelocatedV4 = true
+        await this.savePluginData()
+      }
+      if (r.moved > 0 || r.failed > 0) {
+        const bits = [`码字助手：已把 ${r.moved} 份卷大纲从正文目录搬到「大纲目录」`]
+        if (r.skipped) bits.push(`${r.skipped} 卷因目标已存在已保留`)
+        if (r.failed) bits.push(`${r.failed} 项失败，下次启动重试`)
+        new Notice(bits.join('；'), 10000)
+      }
+    } catch (err) {
+      console.error('[mazi] 卷大纲位置修正失败', err)
+    }
+  }
+
+  /**
    * v0.0.54 架构升级：每章正文里的「章节设定」区块 → 该卷的「大纲.md」。
    * 正文从此只有正文 + 一条卷级路标链接，导出成书不会再带上设定。
    * 只做一次（data.json 标记）；失败不写标记，下次启动重试。
    */
   private async migrateOutlinesV3(): Promise<void> {
     if (this._unloaded || this.data.outlineMigratedV3) return
-    const outlineRoot = this.data.settings.outlineRoot || '小说/大纲'
+    const outlineRoot = this.data.settings.outlineRoot || '小说/01-大纲'
     const chapterRoot = this.chapterRootPath()
+    configureVolumeOutlineRoot(outlineRoot)
     if (!(await hasAnythingToMigrate(this.app, chapterRoot, outlineRoot))) {
       // 没有需要迁移的内容也打标记，避免每次启动都扫描
       this.data.outlineMigratedV3 = true

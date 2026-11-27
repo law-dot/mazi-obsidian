@@ -13,7 +13,9 @@ import {
   readChapterOutlineFromVolume,
   stripOutlineBlock,
   syncVolumeChapters,
+  volumeOutlinePath,
   VOLUME_OUTLINE_FILENAME,
+  VOLUME_OUTLINE_FM_TYPE,
   writeChapterOutlineToVolume
 } from './volumeOutline'
 
@@ -106,7 +108,8 @@ export async function hasAnythingToMigrate(
     chapterFiles.map((f) => f.path.slice(root.length + 1).split('/')[0]).filter(Boolean)
   )
   for (const vol of volumeNames) {
-    if (!app.vault.getAbstractFileByPath(`${root}/${vol}/${VOLUME_OUTLINE_FILENAME}`)) return true
+    // 0.0.55 起卷大纲在大纲目录下（volumeOutlinePath 基于注入的 outlineRoot）
+    if (!app.vault.getAbstractFileByPath(volumeOutlinePath(vol))) return true
   }
   // 卷大纲已存在但正文仍残留旧设定区块（上次部分跳过）→ 也要迁移
   for (const f of chapterFiles) {
@@ -251,4 +254,61 @@ export function notifyMigrationResult(r: MigrationResult): void {
   if (r.skippedNoChapter) parts.push(`保留 ${r.skippedNoChapter} 个找不到正文的旧大纲文件`)
   if (r.failed) parts.push(`失败 ${r.failed} 项（下次启动会自动重试）`)
   new Notice(parts.join('；') || '迁移完成', 12000)
+}
+
+/**
+ * v0.0.55 位置修正迁移：0.0.54 曾把卷大纲误放在正文目录下
+ * （`<chapterRoot>/<卷>/大纲.md`），现在统一搬到大纲目录
+ * （`<outlineRoot>/<卷>/大纲.md`）。
+ *
+ * - 只搬 mazi-type: volume-outline 的文件，不碰章节正文。
+ * - 目标已存在同卷大纲：跳过并保留两边（不覆盖用户内容），记为 skipped。
+ * - 目标目录不存在：先建目录；用 vault.rename 搬移，wiki 链接自动跟随。
+ * - 返回搬移 / 跳过 / 失败数量，供 onload 决定是否写数据标记。
+ */
+export interface RelocateResult {
+  moved: number
+  skipped: number
+  failed: number
+}
+
+export async function relocateVolumeOutlines(
+  app: App,
+  chapterRoot: string,
+  outlineRoot: string
+): Promise<RelocateResult> {
+  const result: RelocateResult = { moved: 0, skipped: 0, failed: 0 }
+  const root = chapterRoot.replace(/\/+$/, '')
+  const destRoot = outlineRoot.replace(/\/+$/, '')
+
+  // 正文目录下 <卷>/大纲.md（正好两层），且确为卷大纲
+  const misplaced = app.vault.getMarkdownFiles().filter((f) => {
+    if (!f.path.startsWith(root + '/')) return false
+    if (f.name !== VOLUME_OUTLINE_FILENAME) return false
+    const rest = f.path.slice(root.length + 1)
+    if (rest.split('/').length !== 2) return false
+    return app.metadataCache.getFileCache(f)?.frontmatter?.['mazi-type'] === VOLUME_OUTLINE_FM_TYPE
+  })
+
+  for (const file of misplaced) {
+    try {
+      const rest = file.path.slice(root.length + 1)
+      const volume = rest.split('/')[0]
+      const targetPath = `${destRoot}/${volume}/${VOLUME_OUTLINE_FILENAME}`
+      if (app.vault.getAbstractFileByPath(targetPath)) {
+        result.skipped++
+        continue
+      }
+      const targetDir = targetPath.slice(0, targetPath.lastIndexOf('/'))
+      if (!app.vault.getAbstractFileByPath(targetDir)) {
+        await app.vault.createFolder(targetDir)
+      }
+      await app.vault.rename(file, targetPath)
+      result.moved++
+    } catch (err) {
+      console.warn('[mazi] 搬迁卷大纲失败', file.path, err)
+      result.failed++
+    }
+  }
+  return result
 }

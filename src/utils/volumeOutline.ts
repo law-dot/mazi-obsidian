@@ -1,4 +1,4 @@
-import { App, normalizePath, TFile } from 'obsidian'
+import { App, normalizePath, TAbstractFile, TFile } from 'obsidian'
 import {
   ChapterOutlineData,
   EMPTY_OUTLINE,
@@ -15,10 +15,12 @@ import {
  * 架构（v0.0.54 起）：
  * - 章节正文里不再放任何设定内容，只有一个 H1、正文、以及 frontmatter 里
  *   一条指向本卷大纲文件的卷级链接（只作路标，插件不靠它定位数据）。
- * - 设定内容全部存在「<卷>/大纲.md」里，用 `## [[章节文件名]]` 分章，
+ * - 设定内容全部存在「大纲目录/<卷>/大纲.md」里，用 `## [[章节文件名]]` 分章，
  *   章节标题是 wiki 链接，Obsidian 会在章节改名时自动跟随更新。
  * - 插件按「章节文件 basename」去本卷大纲里找同名标题段，这是唯一的定位方式。
  *   因此章节改名 / 重排 / 换卷时，正文 frontmatter 那条路标完全不用改。
+ *
+ * 存放位置：大纲目录下的卷子目录，例如 `小说/01-大纲/001-第一卷/大纲.md`。
  *
  * 文件形态：
  *   ---
@@ -46,30 +48,50 @@ export const VOLUME_OUTLINE_FM_TYPE = 'volume-outline'
 /** 章节正文 frontmatter 里的卷级大纲路标字段（只是给人点的入口） */
 export const OUTLINE_LINK_FIELD = '设定总览'
 
-/** 卷文件夹 → 大纲.md 的完整路径 */
+/**
+ * 卷大纲集中存放在「大纲目录」下，每个卷一个同名子目录：
+ *   <outlineRoot>/001-第一卷/大纲.md
+ * 正文目录里不再放任何大纲文件。outlineRoot 由插件 onload 时注入；
+ * 这里存模块级配置，避免改动几十处调用点的函数签名。
+ */
+let configuredOutlineRoot = ''
+export function configureVolumeOutlineRoot(root: string): void {
+  configuredOutlineRoot = (root || '').replace(/\/+$/, '')
+}
+export function configuredOutlineRootPath(): string {
+  return configuredOutlineRoot || '小说/01-大纲'
+}
+
+/** 从「正文卷目录路径」或卷名里取卷名（最后一段） */
+function volumeNameOf(volumeFolderPathOrName: string): string {
+  const parts = volumeFolderPathOrName.replace(/\/+$/, '').split('/')
+  return parts[parts.length - 1] || volumeFolderPathOrName
+}
+
+/** 卷标识（正文卷目录路径或卷名） → 大纲目录下该卷的大纲.md 路径 */
 export function volumeOutlinePath(volumeFolderPath: string): string {
   return normalizePath(
-    `${volumeFolderPath.replace(/\/+$/, '')}/${VOLUME_OUTLINE_FILENAME}`
+    `${configuredOutlineRootPath()}/${volumeNameOf(volumeFolderPath)}/${VOLUME_OUTLINE_FILENAME}`
   )
 }
 
-/** 章节文件 → 它所属卷的大纲.md 路径 */
+/** 章节文件 → 它所属卷的大纲.md 路径（在大纲目录下） */
 export function volumeOutlinePathForChapter(chapter: TFile): string | null {
-  const parent = chapter.parent?.path
-  return parent ? volumeOutlinePath(parent) : null
+  const name = chapter.parent?.name
+  return name ? volumeOutlinePath(name) : null
 }
 
 /**
  * 是否卷大纲文件（纯路径判断，不依赖 metadataCache，供所有扫描章节的地方排除）。
- * 传 chapterRoot 时要求正好是 `<root>/<卷>/大纲.md` 两层，避免误伤更深层的同名文件。
+ * 现在卷大纲固定在 `<outlineRoot>/<卷>/大纲.md` 两层；第二参数保留兼容旧调用，
+ * 但判定一律以注入的 outlineRoot 为准。
  */
-export function isVolumeOutlinePath(path: string, chapterRoot?: string): boolean {
+export function isVolumeOutlinePath(path: string, _legacyRoot?: string): boolean {
   const p = path.replace(/\\/g, '/')
   if (!p.endsWith('/' + VOLUME_OUTLINE_FILENAME) && p !== VOLUME_OUTLINE_FILENAME) {
     return false
   }
-  if (!chapterRoot) return true
-  const root = chapterRoot.replace(/\/+$/, '')
+  const root = configuredOutlineRootPath()
   if (!p.startsWith(root + '/')) return false
   return p.slice(root.length + 1).split('/').length === 2
 }
@@ -204,7 +226,7 @@ export async function readVolumeOutlineMap(
   return map
 }
 
-/** 确保卷大纲文件存在，返回该文件 */
+/** 确保卷大纲文件存在（含大纲目录下的卷子目录），返回该文件 */
 export async function ensureVolumeOutline(
   app: App,
   volumeFolderPath: string
@@ -213,9 +235,13 @@ export async function ensureVolumeOutline(
   const existing = app.vault.getAbstractFileByPath(path)
   if (existing instanceof TFile) return existing
   if (existing) throw new Error(`大纲路径被非文件占用：${path}`)
-  const folder = app.vault.getAbstractFileByPath(volumeFolderPath.replace(/\/+$/, ''))
-  if (!folder) throw new Error(`找不到卷目录：${volumeFolderPath}`)
-  return await app.vault.create(path, buildVolumeHeader(folder.name))
+  // 大纲目录下的卷子目录可能不存在（如正文章节已建、大纲目录还没对应目录），先补齐
+  const parentDir = path.slice(0, path.lastIndexOf('/'))
+  if (!app.vault.getAbstractFileByPath(parentDir)) {
+    await app.vault.createFolder(parentDir)
+  }
+  const volumeName = volumeNameOf(volumeFolderPath)
+  return await app.vault.create(path, buildVolumeHeader(volumeName))
 }
 
 /** 读单章设定：只看本卷大纲里 basename 相同的段落 */
@@ -423,4 +449,36 @@ export async function openVolumeOutline(app: App, chapter: TFile): Promise<TFile
   const parent = chapter.parent?.path
   if (!parent) throw new Error('章节不在卷目录下')
   return await ensureVolumeOutline(app, parent)
+}
+
+/** 卷改名后，把大纲目录里的卷子目录同步改名（<outlineRoot>/旧卷 → 新卷） */
+export async function renameVolumeOutlineDir(
+  app: App,
+  oldVolumeName: string,
+  newVolumeName: string
+): Promise<void> {
+  if (oldVolumeName === newVolumeName) return
+  const oldDir = `${configuredOutlineRootPath()}/${oldVolumeName}`
+  const newDir = `${configuredOutlineRootPath()}/${newVolumeName}`
+  const folder = app.vault.getAbstractFileByPath(oldDir)
+  if (!folder || !('children' in folder)) return
+  if (app.vault.getAbstractFileByPath(newDir)) return // 目标已存在，避免覆盖
+  await app.vault.rename(folder, newDir)
+}
+
+/** 删除卷后，把大纲目录里的卷子目录一并移入回收站（含大纲.md） */
+export async function removeVolumeOutlineDir(
+  app: App,
+  volumeName: string,
+  recycle: (file: TAbstractFile) => Promise<void>
+): Promise<void> {
+  const dir = `${configuredOutlineRootPath()}/${volumeName}`
+  const folder = app.vault.getAbstractFileByPath(dir)
+  if (!folder) return
+  const children = (folder as { children?: unknown[] }).children || []
+  for (const child of [...children]) {
+    if (child instanceof TFile) {
+      await recycle(child)
+    }
+  }
 }

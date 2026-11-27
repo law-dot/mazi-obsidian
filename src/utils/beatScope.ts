@@ -1,6 +1,5 @@
 import type MaziPlugin from '../main'
 import { TFile } from 'obsidian'
-import { isVolumeOutlinePath } from './volumeOutline'
 
 export type BeatScopeLevel = 'book' | 'volume' | 'chapter'
 
@@ -21,7 +20,7 @@ export interface BeatScope {
 /** 根据当前激活文件判断层级 */
 export function detectScope(plugin: MaziPlugin, activeFile: TFile | null): BeatScope {
   const chapterRoot = plugin.chapterRootPath()
-  const outlineRoot = plugin.data.settings.outlineRoot || '小说/大纲'
+  const outlineRoot = plugin.data.settings.outlineRoot || '小说/01-大纲'
   const bookBeatFile = plugin.data.settings.beatSheetFile || '小说/故事节拍.md'
 
   if (!activeFile) {
@@ -29,12 +28,8 @@ export function detectScope(plugin: MaziPlugin, activeFile: TFile | null): BeatS
   }
   const path = activeFile.path
 
-  // 卷大纲.md 是设定文件，按卷级处理，不当成某一章
-  if (isVolumeOutlinePath(path, chapterRoot)) {
-    const rel = path.slice(chapterRoot.length + 1)
-    const volume = rel.split('/')[0]
-    return { level: 'volume', volume, beatFilePath: `${outlineRoot}/${volume}/节拍.md` }
-  }
+  // 卷大纲.md 现在是「大纲目录/<卷>/大纲.md」，由下面的大纲目录分支按卷级处理，
+  // 不会落进正文目录的章级判断，因此不再需要这里的特判。
 
   // 正文目录
   if (path.startsWith(chapterRoot + '/')) {

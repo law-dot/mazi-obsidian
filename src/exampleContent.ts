@@ -321,6 +321,7 @@ const MANUSCRIPTS = [
 export function guideIntroContent(settings: MaziSettings): string {
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
   const chapterRoot = p('chapterRoot') || '小说/05-正文'
+  const outlineRoot = p('outlineRoot') || '小说/01-大纲'
   const characterFolder = p('characterFolder') || '小说/03-角色'
   const assetFolder = p('assetFolder') || '小说/04-素材'
   const dictionaryRoot = p('dictionaryRoot') || '小说/02-设定'
@@ -350,7 +351,8 @@ export function guideIntroContent(settings: MaziSettings): string {
     `| ${q(dictionaryRoot + '/')} | 5 条设定词条，含父子层级 | 设定/词条 |`,
     `| ${q(characterFolder + '/')} | 5 张角色卡（含关系、想要与需要） | 角色卡片、关系图谱、组织架构看板 |`,
     `| ${q(assetFolder + '/')} | 素材目录（空）：把头像、插图等图片放这里，选角色头像时优先列出 | 角色卡片「选择头像」 |`,
-    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文；每卷一份「大纲.md」集中记录本卷章节的概要/情节/伏笔/状态；正文 frontmatter 带字数、出场角色、场景、物品、视角与卷大纲入口 | 章节大纲、章节树、写作首页 |`,
+    `| ${q(chapterRoot + '/')} | 3 卷 8 章正文；正文 frontmatter 带字数、出场角色、场景、物品、视角与卷大纲入口 | 章节大纲、章节树、写作首页 |`,
+    `| ${q(outlineRoot + '/')} | 每卷一个同名子目录，内含一份「大纲.md」，集中记录本卷各章的概要/情节/伏笔/状态 | 章节大纲「写大纲」、卷头「📄 本卷大纲」 |`,
     `| ${q(sceneRoot + '/')} | 4 个场景，含地图坐标 | 场景面板、地图面板 |`,
     `| ${q(itemRoot + '/')} | 3 件物品 | 物品面板 |`,
     `| ${q(eventRoot + '/')} | 4 个事件，含时间、地点、涉及人物、状态 | 事件面板 |`,
@@ -386,6 +388,7 @@ export async function generateExampleContent(
   // settings 路径（跟随当前项目配置）
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
   const chapterRoot = p('chapterRoot') || '小说/05-正文'
+  const outlineRoot = p('outlineRoot') || '小说/01-大纲'
   const characterFolder = p('characterFolder') || '小说/03-角色'
   const dictionaryRoot = p('dictionaryRoot') || '小说/02-设定'
   const eventRoot = p('eventRoot') || '小说/08-事件'
@@ -411,8 +414,9 @@ export async function generateExampleContent(
 
   for (const vol of VOLUMES) {
     const volPath = `${chapterRoot}/${vol.name}`
-    // 卷级路标链接：只给正文一个入口，不存任何设定内容
-    const volumeLink = `[[${chapterRoot}/${vol.name}/${VOLUME_OUTLINE_FILENAME.replace(/\.md$/i, '')}]]`
+    const volOutlineDir = `${outlineRoot}/${vol.name}`
+    // 卷级路标链接：指向大纲目录下的本卷大纲，只给正文一个入口，不存任何设定内容
+    const volumeLink = `[[${volOutlineDir}/${VOLUME_OUTLINE_FILENAME.replace(/\.md$/i, '')}]]`
     // 每卷唯一一份「大纲.md」，把本卷所有章节的设定连续记录在一起
     const volumeOutline = [buildVolumeHeader(vol.name)]
     for (const ch of vol.chapters) {
@@ -429,7 +433,7 @@ export async function generateExampleContent(
     }
     await write(
       ctx,
-      `${volPath}/${VOLUME_OUTLINE_FILENAME}`,
+      `${volOutlineDir}/${VOLUME_OUTLINE_FILENAME}`,
       volumeOutline.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
     )
 
