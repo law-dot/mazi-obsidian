@@ -17,7 +17,7 @@ export const DEFAULT_SYSTEM_DIR = '11-系统数据'
 /** 使用说明文档名：与示例导览合并后，唯一的用户文档放在项目根目录 */
 export const SYSTEM_README_NAME = '示例导览.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 8
+export const SYSTEM_README_VERSION = 9
 
 /**
  * 使用说明里统一使用的假想示例项目。
@@ -371,7 +371,7 @@ export function systemReadmeContent(
     systemRoot: '⚙️ 插件数据，勿手动改动',
     exportRoot: '📤 导出的 .txt，可自由取用',
     snapshotRoot: '⚙️ 章节历史快照，插件维护',
-    recycleBinRoot: '⚙️ 删除章节时自动移入，勿手动改写'
+    recycleBinRoot: '⚙️ 右键菜单「移到回收站」的落点，勿手动改写'
   }
   for (const key of PROJECT_FOLDER_KEYS) {
     lines.push('| ' + q(pathOf(key)) + ' | ' + PROJECT_FOLDER_LABELS[key] + ' | ' + editable[key] + ' |')
@@ -431,7 +431,7 @@ export function systemReadmeContent(
     '### 4. 版本快照与回滚',
     '',
     '保存章节时会自动记录快照；也可 `Ctrl+P` → 「手动保存当前章节快照」。',
-    '要找回旧稿：`Ctrl+P` → 「查看当前章节历史版本」。每章最多保留 20 份，超出自动清理最旧的。',
+    '要找回旧稿，最快的是在章节树 / 章节大纲卡片上 hover 出 **⏱ 历史版本**按钮（卡片右键菜单里也有），或在正文编辑器里右键 →「查看历史版本」；`Ctrl+P` → 「查看当前章节历史版本」同样可打开。弹窗里可对比差异、恢复到任一旧稿（恢复前会自动再存一份当前版本兜底）。每章最多保留 20 份，超出自动清理最旧的。',
     '快照放在 ' + q(pathOf('snapshotRoot')) + '，是库内普通文件，可被同步。',
     '',
     '### 5. 删除章节与恢复',
