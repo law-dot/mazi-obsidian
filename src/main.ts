@@ -11,6 +11,12 @@ import {
   VIEW_TYPE_FORESHADOWING
 } from './views/foreshadowingView'
 import { SnowflakeView, VIEW_TYPE_SNOWFLAKE } from './views/snowflakeView'
+import { SnowflakeStore } from './snowflakeStore'
+import { SnowflakeBoardStore } from './snowflakeBoardStore'
+import {
+  hasSnowflakeToMigrate,
+  migrateSnowflakeBoard
+} from './utils/snowflakeMigration'
 import { ChapterTreeView, VIEW_TYPE_CHAPTER_TREE } from './views/chapterTreeView'
 import { OutlineView, VIEW_TYPE_OUTLINE } from './views/outlineView'
 import { DictionaryView, VIEW_TYPE_DICTIONARY } from './views/dictionaryView'
@@ -148,6 +154,8 @@ export interface PluginData {
   outlineMigratedV3?: boolean
   /** 卷大纲是否已从正文目录搬到「大纲目录」（v0.0.55 位置修正，只做一次） */
   outlineRelocatedV4?: boolean
+  /** 雪花数据是否已从 v1（每节点一个 md）搬到 v2（单 md 块结构），只做一次 */
+  snowflakeBoardMigrated?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -160,7 +168,8 @@ export default class MaziPlugin extends Plugin {
     legacySnapshotMigrated: false,
     outlineMigratedV2: false,
     outlineMigratedV3: false,
-    outlineRelocatedV4: false
+    outlineRelocatedV4: false,
+    snowflakeBoardMigrated: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -175,6 +184,8 @@ export default class MaziPlugin extends Plugin {
   todoStore!: TodoStore
   snapshotStore!: SnapshotStore
   recycleBinStore!: RecycleBinStore
+  /** 雪花 v2：单 md 块结构，块 ID 即卡片 ID（P1 数据层） */
+  snowflakeBoardStore!: SnowflakeBoardStore
   exporter!: Exporter
   mapStore!: MapStore
   snippetStore!: SnippetStore
@@ -275,6 +286,10 @@ export default class MaziPlugin extends Plugin {
       () => this.data.settings.recycleBinRoot,
       () => this.data.settings.chapterRoot
     )
+    this.snowflakeBoardStore = new SnowflakeBoardStore(
+      this.app,
+      () => this.data.settings.snowflakeFile
+    )
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
       this.app,
@@ -351,6 +366,8 @@ export default class MaziPlugin extends Plugin {
       // v0.0.55：先把 0.0.54 误放在正文目录的卷大纲搬到「大纲目录」，再做正文区块迁移
       this.later(() => void this.relocateOutlinesV4(), 7000)
       this.later(() => void this.migrateOutlinesV3(), 8000)
+      // v0.0.58：雪花 v1（每节点一个 md）→ v2（单 md 块结构），只复制不删除
+      this.later(() => void this.migrateSnowflakeBoardV2(), 9000)
       // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
       this.applySystemFolderVisibility()
     })
@@ -878,6 +895,34 @@ export default class MaziPlugin extends Plugin {
       }
     })
     this.addCommand({
+      id: 'migrate-snowflake-board',
+      name: '迁移雪花数据到单文件块结构（一次性）',
+      callback: () => {
+        void (async () => {
+          const ok = confirm(
+            '将把旧雪花节点（每个节点一个 md 手稿）复制到单文件块结构：' +
+            '每张卡成为「雪花.md」里的一个块，保留父子关系与画布坐标。\n\n' +
+            '旧手稿与 .canvas 都不会删除，确认后可自行清理。是否继续？'
+          )
+          if (ok) await this.migrateSnowflakeBoardV2(true)
+        })()
+      }
+    })
+    this.addCommand({
+      id: 'repair-snowflake-block-ids',
+      name: '修复雪花块 ID（手动删改块后）',
+      callback: () => {
+        void (async () => {
+          const result = await this.snowflakeBoardStore.repairOrphans()
+          new Notice(
+            result.reattached + result.dropped === 0
+              ? '没有需要修复的雪花块 ID'
+              : `雪花块 ID 修复完成：回填 ${result.reattached} 个，清理失联记录 ${result.dropped} 个`
+          )
+        })()
+      }
+    })
+    this.addCommand({
       id: 'open-dictionary',
       name: '打开设定/词条',
       callback: () => void this.activateView(VIEW_TYPE_DICTIONARY)
@@ -1241,7 +1286,8 @@ export default class MaziPlugin extends Plugin {
       legacySnapshotMigrated: saved?.legacySnapshotMigrated === true,
       outlineMigratedV2: saved?.outlineMigratedV2 === true,
       outlineMigratedV3: saved?.outlineMigratedV3 === true,
-      outlineRelocatedV4: saved?.outlineRelocatedV4 === true
+      outlineRelocatedV4: saved?.outlineRelocatedV4 === true,
+      snowflakeBoardMigrated: saved?.snowflakeBoardMigrated === true
     }
     this.cleanSettings()
   }
@@ -1656,6 +1702,46 @@ export default class MaziPlugin extends Plugin {
   }
 
   /** 旧版快照放在插件配置目录里，卸载插件即丢失；启动时复制一份到库内 */
+  /**
+   * 雪花 v1→v2 迁移：把「每节点一个 md + canvas」复制到单 md 块结构。
+   * 只复制不删除，旧手稿与旧块全保留；失败不写标记，下次启动重试。
+   */
+  private async migrateSnowflakeBoardV2(force = false): Promise<void> {
+    if (this._unloaded) return
+    if (!force && this.data.snowflakeBoardMigrated) return
+    try {
+      const structureFile = (this.data.settings.snowflakeFile || '').trim() || '小说/雪花.md'
+      const canvasFile = (this.data.settings.snowflakeCanvasFile || '').trim() || '小说/雪花.canvas'
+      if (!(await hasSnowflakeToMigrate(this.app, structureFile, this.snowflakeBoardStore))) {
+        if (!force) this.data.snowflakeBoardMigrated = true
+        await this.savePluginData()
+        if (force) new Notice('没有需要迁移的雪花旧数据（新结构已有卡片或旧块不存在）')
+        return
+      }
+      const oldStore = new SnowflakeStore(
+        this.app,
+        () => structureFile,
+        () => canvasFile
+      )
+      const result = await migrateSnowflakeBoard(this.app, oldStore, this.snowflakeBoardStore)
+      if (result.skipped) {
+        if (force) new Notice('旧雪花结构里没有节点，已跳过迁移')
+        return
+      }
+      this.data.snowflakeBoardMigrated = true
+      await this.savePluginData()
+      new Notice(
+        `码字助手：已把 ${result.cards} 张雪花卡片搬到单文件块结构` +
+          (result.fallbackTitle > 0 ? `（${result.fallbackTitle} 张用文件名兜底标题）` : '') +
+          '，旧手稿与画布均保留未删除',
+        8000
+      )
+    } catch (err) {
+      console.error('[mazi] 雪花 v2 迁移失败', err)
+      if (force) new Notice(`雪花迁移失败：${(err as Error).message}`)
+    }
+  }
+
   private async migrateLegacySnapshots(): Promise<void> {
     if (this._unloaded || this.data.legacySnapshotMigrated) return
     try {
