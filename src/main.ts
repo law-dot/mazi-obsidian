@@ -20,6 +20,7 @@ import {
   migrateSnowflakeBoard
 } from './utils/snowflakeMigration'
 import { exportSnowflakeCanvas } from './utils/snowflakeCanvasExport'
+import { generateSnowflakeSkeleton as appendSnowflakeSkeleton } from './utils/snowflakeSkeleton'
 import { ChapterTreeView, VIEW_TYPE_CHAPTER_TREE } from './views/chapterTreeView'
 import { OutlineView, VIEW_TYPE_OUTLINE } from './views/outlineView'
 import { DictionaryView, VIEW_TYPE_DICTIONARY } from './views/dictionaryView'
@@ -868,6 +869,11 @@ export default class MaziPlugin extends Plugin {
       id: 'export-snowflake-canvas',
       name: '导出雪花快照到 Canvas（单向）',
       callback: () => void this.exportSnowflakeCanvas()
+    })
+    this.addCommand({
+      id: 'generate-snowflake-skeleton',
+      name: '生成雪花十步骨架',
+      callback: () => void this.generateSnowflakeSkeleton()
     })
     this.addCommand({
       id: 'open-chapter-tree',
@@ -1786,6 +1792,32 @@ export default class MaziPlugin extends Plugin {
     } catch (err) {
       console.error('[mazi] 雪花 Canvas 导出失败', err)
       new Notice(`导出失败：${(err as Error).message}`)
+    }
+  }
+
+  /**
+   * 雪花十步法骨架（P6b）：只追加空卡模板，不覆盖已有内容。
+   * 命令与两个 v2 视图的「十步骨架」按钮共用此方法。
+   */
+  async generateSnowflakeSkeleton(): Promise<void> {
+    if (this._unloaded) return
+    try {
+      const board = await this.snowflakeBoardStore.load()
+      if (board.cards.length > 0) {
+        const ok = confirm(
+          `当前已有 ${board.cards.length} 张卡片。\n一键骨架会在其后追加 16 张十步法空卡（不覆盖已有内容）。是否继续？`
+        )
+        if (!ok) return
+      }
+      const result = await appendSnowflakeSkeleton(this.snowflakeBoardStore)
+      new Notice(
+        `已生成 ${result.added} 张十步骨架卡：一句话 → 一段式 → 人物 → 大纲 → 章节 → 场景 → 悬念。可在四向树里逐层展开填写。`,
+        6000
+      )
+      await this.activateView(VIEW_TYPE_SNOWFLAKE_TREE)
+    } catch (err) {
+      console.error('[mazi] 雪花骨架生成失败', err)
+      new Notice(`骨架生成失败：${(err as Error).message}`)
     }
   }
 

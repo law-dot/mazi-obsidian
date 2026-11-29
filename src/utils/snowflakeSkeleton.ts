@@ -1,0 +1,120 @@
+/**
+ * 雪花十步法骨架生成器（P6b）。
+ *
+ * 骨架只是一份「空卡模板树」：一键搭出从一句话梗概到章节、场景的层级，
+ * 每张卡带对应类型的正文模板，用户再逐张填写。它不是锁死流程的强制步骤——
+ * 骨架生成后依然可以自由加卡、加父、加子、改类型。
+ *
+ * buildSnowflakeSkeleton 是纯函数，便于独立验证结构。
+ */
+import {
+  genCardId,
+  SnowflakeBoardStore,
+  SnowflakeCardSpec
+} from '../snowflakeBoardStore'
+import {
+  SNOWFLAKE_TYPE_META,
+  SnowflakeCardType
+} from './snowflakeCardTypes'
+
+export interface SnowflakeSkeletonOptions {
+  chapterCount?: number
+  scenesPerChapter?: number
+}
+
+export interface SkeletonCard {
+  /** 批次内标识，供 parentKey 引用 */
+  key: string
+  parentKey: string | null
+  title: string
+  type: SnowflakeCardType
+  body: string
+}
+
+const CN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+const cn = (n: number): string => CN_NUM[n] ?? String(n)
+
+const template = (type: SnowflakeCardType): string => SNOWFLAKE_TYPE_META[type].template
+
+/** 按「一句话 → 一段式 → 人物 → 一页大纲 → 章节 → 场景 → 悬念」产出骨架 */
+export function buildSnowflakeSkeleton(
+  opts: SnowflakeSkeletonOptions = {}
+): SkeletonCard[] {
+  const chapterCount = Math.max(1, Math.min(10, Math.floor(opts.chapterCount ?? 3)))
+  const scenesPerChapter = Math.max(1, Math.min(5, Math.floor(opts.scenesPerChapter ?? 2)))
+
+  const cards: SkeletonCard[] = [
+    { key: 'logline', parentKey: null, title: '一句话梗概', type: 'logline', body: template('logline') },
+    { key: 'logline-para', parentKey: 'logline', title: '一段式梗概', type: 'logline-para', body: template('logline-para') },
+    { key: 'character-hero', parentKey: 'logline', title: '主角小传', type: 'character', body: template('character') },
+    { key: 'character-foe', parentKey: 'logline', title: '对手小传', type: 'character', body: template('character') },
+    { key: 'character-key', parentKey: 'logline', title: '关键人物小传', type: 'character', body: template('character') },
+    { key: 'outline', parentKey: 'logline', title: '一页大纲', type: 'outline', body: template('outline') }
+  ]
+
+  for (let c = 1; c <= chapterCount; c++) {
+    const chapterKey = `chapter-${c}`
+    cards.push({
+      key: chapterKey,
+      parentKey: 'outline',
+      title: `第${cn(c)}章`,
+      type: 'chapter',
+      body: template('chapter')
+    })
+    for (let s = 1; s <= scenesPerChapter; s++) {
+      cards.push({
+        key: `scene-${c}-${s}`,
+        parentKey: chapterKey,
+        title: `场景 ${c}-${s}`,
+        type: 'scene',
+        body: template('scene')
+      })
+    }
+  }
+
+  cards.push({
+    key: 'suspense',
+    parentKey: 'logline',
+    title: '待回收的悬念',
+    type: 'suspense',
+    body: template('suspense')
+  })
+
+  return cards
+}
+
+export interface SkeletonGenerateResult {
+  added: number
+  /** key → 实际卡片 ID（块 ID），供后续闭环引用 */
+  ids: Record<string, string>
+}
+
+/** 批量追加骨架到现有板，绝不覆盖已有卡片 */
+export async function generateSnowflakeSkeleton(
+  store: SnowflakeBoardStore,
+  opts: SnowflakeSkeletonOptions = {}
+): Promise<SkeletonGenerateResult> {
+  const cards = buildSnowflakeSkeleton(opts)
+  const idByKey = new Map<string, string>()
+  for (const c of cards) idByKey.set(c.key, genCardId())
+
+  const counters = new Map<string, number>()
+  const specs: SnowflakeCardSpec[] = cards.map((c) => {
+    const group = c.parentKey ?? '__root__'
+    const order = counters.get(group) ?? 0
+    counters.set(group, order + 1)
+    return {
+      id: idByKey.get(c.key),
+      title: c.title,
+      body: c.body,
+      node: {
+        type: c.type,
+        parentId: c.parentKey ? idByKey.get(c.parentKey) ?? null : null,
+        siblingOrder: order
+      }
+    }
+  })
+
+  const ids = await store.appendCards(specs)
+  return { added: ids.length, ids: Object.fromEntries(idByKey) }
+}

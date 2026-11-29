@@ -57,6 +57,14 @@ export interface SnowflakeCard {
   text: string
 }
 
+/** 批量建卡规格：id 可预生成，用于同批次内的 parentId 引用 */
+export interface SnowflakeCardSpec {
+  id?: string
+  title: string
+  body?: string
+  node?: Partial<SnowflakeBoardNode>
+}
+
 export interface Span {
   start: number
   end: number
@@ -402,13 +410,42 @@ export class SnowflakeBoardStore {
       const base = defaultNode(
         title,
         rootOrder,
-        board.cards.length - 1,
+        Math.max(0, board.cards.length - 1),
         normalizeCardType(init?.type)
       )
       board.cards.push({ id, title: title.trim() || '新卡片', body, text: '' })
       board.nodes[id] = { ...base, ...(init ?? {}), type: base.type }
     })
     return id
+  }
+
+  /**
+   * 批量追加卡片：单个事务一次写盘，不会覆盖已有卡片。
+   * id 可预生成（用于骨架的批内父子引用），未生成时自动分配；坐标按全局序号错开。
+   */
+  async appendCards(specs: SnowflakeCardSpec[]): Promise<string[]> {
+    const ids = specs.map((s) => s.id ?? genCardId())
+    await this.commit((board) => {
+      const baseIndex = board.cards.length
+      specs.forEach((spec, i) => {
+        const id = ids[i]
+        const base = defaultNode(
+          spec.title,
+          spec.node?.siblingOrder ?? 0,
+          baseIndex + i,
+          spec.node?.type
+        )
+        board.cards.push({
+          id,
+          title: spec.title.trim() || '新卡片',
+          body: spec.body ?? '',
+          text: ''
+        })
+        board.nodes[id] = { ...base, ...(spec.node ?? {}), type: base.type }
+      })
+      normalizeSiblingOrders(board.nodes)
+    })
+    return ids
   }
 
   async updateCardText(id: string, title: string, body: string): Promise<void> {

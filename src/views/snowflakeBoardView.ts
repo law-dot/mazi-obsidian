@@ -1,6 +1,7 @@
 import { ItemView, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { SnowflakeBoard, SnowflakeCard } from '../snowflakeBoardStore'
+import { typeColor, typeMeta } from '../utils/snowflakeCardTypes'
 
 export const VIEW_TYPE_SNOWFLAKE_BOARD = 'mazi-snowflake-board'
 
@@ -138,6 +139,9 @@ export class SnowflakeBoardView extends ItemView {
     const actions = top.createDiv({ cls: 'mazi-cork-actions' })
     const add = actions.createEl('button', { cls: 'mod-cta', text: '+ 新卡片' })
     add.addEventListener('click', () => this.createCardAtCenter())
+    const skeleton = actions.createEl('button', { text: '十步骨架' })
+    skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
+    skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
     this.linkBtn = actions.createEl('button', { text: '关联模式' })
     this.linkBtn.addEventListener('click', () => {
       this.linkMode = !this.linkMode
@@ -217,6 +221,8 @@ export class SnowflakeBoardView extends ItemView {
     if (this.state.cards.length === 0) {
       const empty = board.createDiv({ cls: 'mazi-cork-empty' })
       empty.createEl('div', { text: '软木板还是空的 · 点上方「+ 新卡片」开始' })
+      const gen = empty.createEl('button', { cls: 'mod-cta', text: '一键生成十步骨架' })
+      gen.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
       empty.createEl('div', { cls: 'mazi-cork-empty-sub', text: '卡片内容保存在雪花.md 的块里，可直接用 Obsidian 编辑' })
       return
     }
@@ -252,7 +258,10 @@ export class SnowflakeBoardView extends ItemView {
     el.style.zIndex = String(node.board.z + 10)
     el.toggleClass('is-collapsed', node.board.collapsed)
     el.toggleClass('is-link-source', this.linkSource === card.id)
+    el.style.setProperty('--mazi-type-color', typeColor(node.type))
     this.cardEls.set(card.id, el)
+
+    el.createEl('div', { cls: 'mazi-cork-card-type', text: typeMeta(node.type).label })
 
     const head = el.createDiv({ cls: 'mazi-cork-card-head' })
     head.createEl('div', { cls: 'mazi-cork-card-title', text: card.title })

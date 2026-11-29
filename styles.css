@@ -32,6 +32,16 @@
   --mazi-tone-warn: var(--text-warning, #e5a34a);
   --mazi-tone-teal: var(--text-accent);
   --mazi-tone-purple: var(--text-accent);
+
+  /* 雪花卡片类型色（P6b）：全部退回主题原生语义色，深浅主题都可读 */
+  --mazi-type-logline: var(--text-accent);
+  --mazi-type-logline-para: var(--text-accent);
+  --mazi-type-character: var(--text-success, #4ec9a0);
+  --mazi-type-outline: var(--text-warning, #e5a34a);
+  --mazi-type-scene: var(--text-accent);
+  --mazi-type-chapter: var(--interactive-accent);
+  --mazi-type-suspense: var(--text-error, #e06c75);
+  --mazi-type-note: var(--text-muted);
   /* 卡片顶部高光条用的半透明强调色 */
   --mazi-gloss: linear-gradient(180deg, var(--background-modifier-hover, rgba(255,255,255,0.06)), transparent 60%);
 
@@ -1292,7 +1302,7 @@ textarea.mazi-auto-grow {
   box-sizing: border-box;
   padding: 10px 12px 10px 15px;
   border: 1px solid var(--background-modifier-border);
-  border-left: 4px solid var(--interactive-accent);
+  border-left: 4px solid var(--mazi-type-color, var(--interactive-accent));
   border-radius: var(--radius-s);
   background: var(--background-secondary);
   box-shadow: var(--mazi-shadow-2);
@@ -1317,6 +1327,14 @@ textarea.mazi-auto-grow {
   border-color: var(--text-success);
   border-left-color: var(--text-success);
   box-shadow: 0 0 0 2px var(--text-success);
+}
+
+.mazi-cork-card-type {
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  color: var(--mazi-type-color, var(--interactive-accent));
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .mazi-cork-card-head {
@@ -3269,7 +3287,7 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   box-sizing: border-box;
   padding: 8px 10px 8px 13px;
   border: 1px solid var(--background-modifier-border);
-  border-left: 4px solid var(--interactive-accent);
+  border-left: 4px solid var(--mazi-type-color, var(--interactive-accent));
   border-radius: var(--radius-s);
   background: var(--background-secondary);
   box-shadow: var(--mazi-shadow-1);
@@ -3286,10 +3304,28 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   border-color: var(--interactive-accent);
 }
 
+.mazi-tree-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mazi-tree-card-type {
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  font-weight: 600;
+  color: var(--mazi-type-color, var(--interactive-accent));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mazi-tree-card-depth {
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .mazi-tree-card-head {

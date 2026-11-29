@@ -1,6 +1,7 @@
 import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { SnowflakeCard } from '../snowflakeBoardStore'
+import { typeColor, typeMeta } from '../utils/snowflakeCardTypes'
 import { CardEditModal, VIEW_TYPE_SNOWFLAKE_BOARD } from './snowflakeBoardView'
 import {
   computeTreeLayout,
@@ -62,6 +63,10 @@ export class SnowflakeTreeView extends ItemView {
 
     const addRoot = actions.createEl('button', { cls: 'mod-cta', text: '+ 根卡片' })
     addRoot.addEventListener('click', () => this.addCard(null, null))
+
+    const skeleton = actions.createEl('button', { text: '十步骨架' })
+    skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
+    skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
 
     const expand = actions.createEl('button', { text: '全部展开' })
     expand.addEventListener('click', () => void this.setAllCollapsed(false))
@@ -133,7 +138,9 @@ export class SnowflakeTreeView extends ItemView {
     if (present.length === 0) {
       const empty = host.createDiv({ cls: 'mazi-tree-empty' })
       empty.createEl('div', { text: '还没有卡片 · 点「+ 根卡片」开始' })
-      empty.createEl('div', { cls: 'mazi-tree-empty-sub', text: '先建一个中心想法，再往上加父、往下加子、左右加同级' })
+      const gen = empty.createEl('button', { cls: 'mod-cta', text: '一键生成十步骨架' })
+      gen.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
+      empty.createEl('div', { cls: 'mazi-tree-empty-sub', text: '先建一个中心想法，也可一键生成十步法骨架，再逐层展开填写' })
       return
     }
 
@@ -191,7 +198,14 @@ export class SnowflakeTreeView extends ItemView {
     el.style.left = `${item.x}px`
     el.style.top = `${item.y}px`
     el.dataset.depth = String(depth)
-    el.createEl('div', { cls: 'mazi-tree-card-depth', text: `第 ${depth + 1} 层` })
+    const node = this.currentNodes[card.id]
+    if (node) el.style.setProperty('--mazi-type-color', typeColor(node.type))
+    const meta = el.createDiv({ cls: 'mazi-tree-card-meta' })
+    meta.createEl('span', {
+      cls: 'mazi-tree-card-type',
+      text: node ? typeMeta(node.type).label : '自由笔记'
+    })
+    meta.createEl('span', { cls: 'mazi-tree-card-depth', text: `第 ${depth + 1} 层` })
 
     const head = el.createDiv({ cls: 'mazi-tree-card-head' })
     head.createEl('div', { cls: 'mazi-tree-card-title', text: card.title })
