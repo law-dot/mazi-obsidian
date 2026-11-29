@@ -436,8 +436,8 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     new Setting(containerEl)
-      .setName('雪花 Canvas 文件')
-      .setDesc('Obsidian 原生 Canvas 文件，插件会把节点同步成 Canvas 的 file 节点。')
+      .setName('雪花 Canvas 文件（单向导出目标）')
+      .setDesc('点「导出 Canvas」时把雪花卡片写成这个原生 Canvas 快照。只写不读：在画布里的改动不会同步回卡片。')
       .addText((text) =>
         text
           .setPlaceholder('小说/雪花.canvas')

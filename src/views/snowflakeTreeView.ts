@@ -71,6 +71,10 @@ export class SnowflakeTreeView extends ItemView {
     const toBoard = actions.createEl('button', { text: '软木板视图' })
     toBoard.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_SNOWFLAKE_BOARD))
 
+    const exportCanvas = actions.createEl('button', { text: '导出 Canvas' })
+    exportCanvas.setAttribute('aria-label', '单向导出快照到原生 Canvas（改动不会同步回卡片）')
+    exportCanvas.addEventListener('click', () => void this.plugin.exportSnowflakeCanvas())
+
     const openFile = actions.createEl('button', { text: '打开雪花.md' })
     openFile.addEventListener('click', () => void this.openSource())
 

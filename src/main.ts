@@ -19,6 +19,7 @@ import {
   hasSnowflakeToMigrate,
   migrateSnowflakeBoard
 } from './utils/snowflakeMigration'
+import { exportSnowflakeCanvas } from './utils/snowflakeCanvasExport'
 import { ChapterTreeView, VIEW_TYPE_CHAPTER_TREE } from './views/chapterTreeView'
 import { OutlineView, VIEW_TYPE_OUTLINE } from './views/outlineView'
 import { DictionaryView, VIEW_TYPE_DICTIONARY } from './views/dictionaryView'
@@ -862,6 +863,11 @@ export default class MaziPlugin extends Plugin {
       id: 'open-snowflake-tree',
       name: '打开雪花四向树',
       callback: () => void this.activateView(VIEW_TYPE_SNOWFLAKE_TREE)
+    })
+    this.addCommand({
+      id: 'export-snowflake-canvas',
+      name: '导出雪花快照到 Canvas（单向）',
+      callback: () => void this.exportSnowflakeCanvas()
     })
     this.addCommand({
       id: 'open-chapter-tree',
@@ -1755,6 +1761,31 @@ export default class MaziPlugin extends Plugin {
     } catch (err) {
       console.error('[mazi] 雪花 v2 迁移失败', err)
       if (force) new Notice(`雪花迁移失败：${(err as Error).message}`)
+    }
+  }
+
+  /**
+   * 雪花 v2 → Canvas 单向导出（P4）：把单 md 块结构导出成原生 .canvas 快照。
+   * 只写不读：canvas 是一次性快照，插件绝不从它反推数据。
+   * 命令与两个 v2 视图的「导出 Canvas」按钮共用此方法。
+   */
+  async exportSnowflakeCanvas(): Promise<void> {
+    if (this._unloaded) return
+    try {
+      const board = await this.snowflakeBoardStore.load()
+      if (board.cards.length === 0) {
+        new Notice('雪花还没有卡片，先建几张再导出')
+        return
+      }
+      const target = (this.data.settings.snowflakeCanvasFile || '').trim() || '小说/雪花.canvas'
+      const result = await exportSnowflakeCanvas(this.app, board, target)
+      new Notice(
+        `已导出雪花快照：${result.path}\n${result.nodeCount} 张卡 · ${result.edgeCount} 条线（单向快照，改动画布不会同步回卡片）`,
+        6000
+      )
+    } catch (err) {
+      console.error('[mazi] 雪花 Canvas 导出失败', err)
+      new Notice(`导出失败：${(err as Error).message}`)
     }
   }
 
