@@ -5,6 +5,11 @@ import {
   warnMaziCorrupt,
   warnMaziSaveBlocked
 } from './utils/maziBlock'
+import {
+  DEFAULT_CARD_TYPE,
+  SnowflakeCardType,
+  normalizeCardType
+} from './utils/snowflakeCardTypes'
 
 /**
  * 雪花 v2 数据层：所有卡片存进一个 md 文件，每张卡是一个带 `^c-xxxxxxxx`
@@ -34,6 +39,8 @@ export interface SnowflakeBoardNode {
   links: string[]
   /** 首行标题（仅用于孤儿回填比对，不是正文真源） */
   title: string
+  /** 卡片类型：决定视图颜色/图标/可用操作，缺省与非法值一律当作 note */
+  type: SnowflakeCardType
   board: { x: number; y: number; z: number; collapsed: boolean }
   tree: { collapsed: boolean }
 }
@@ -187,13 +194,15 @@ export function genCardId(): string {
 export function defaultNode(
   title: string,
   siblingOrder: number,
-  index = 0
+  index = 0,
+  type: SnowflakeCardType = DEFAULT_CARD_TYPE
 ): SnowflakeBoardNode {
   return {
     parentId: null,
     siblingOrder,
     links: [],
     title: title || '新卡片',
+    type: normalizeCardType(type),
     board: {
       x: 60 + (index % 4) * 260,
       y: 60 + Math.floor(index / 4) * 150,
@@ -211,6 +220,7 @@ function normalizeNode(raw: Partial<SnowflakeBoardNode>): SnowflakeBoardNode {
     siblingOrder: raw.siblingOrder ?? 0,
     links: Array.isArray(raw.links) ? raw.links : [],
     title: raw.title ?? d.title,
+    type: normalizeCardType(raw.type),
     board: {
       x: raw.board?.x ?? d.board.x,
       y: raw.board?.y ?? d.board.y,
@@ -389,8 +399,14 @@ export class SnowflakeBoardStore {
     const id = genCardId()
     await this.commit((board) => {
       const rootOrder = Object.values(board.nodes).filter((n) => n.parentId === null).length
+      const base = defaultNode(
+        title,
+        rootOrder,
+        board.cards.length - 1,
+        normalizeCardType(init?.type)
+      )
       board.cards.push({ id, title: title.trim() || '新卡片', body, text: '' })
-      board.nodes[id] = { ...defaultNode(title, rootOrder, board.cards.length - 1), ...(init ?? {}) }
+      board.nodes[id] = { ...base, ...(init ?? {}), type: base.type }
     })
     return id
   }
@@ -403,6 +419,19 @@ export class SnowflakeBoardStore {
       card.body = body
       if (board.nodes[id]) board.nodes[id].title = card.title
     })
+  }
+
+  /** 修改卡片类型；类型只存布局 JSON，不动 md 正文 */
+  async setCardType(id: string, type: unknown): Promise<boolean> {
+    let changed = false
+    const next = normalizeCardType(type)
+    await this.commit((board) => {
+      const node = board.nodes[id]
+      if (!node) return
+      node.type = next
+      changed = true
+    })
+    return changed
   }
 
   async deleteCard(id: string): Promise<void> {
