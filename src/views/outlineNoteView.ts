@@ -1,0 +1,635 @@
+import {
+  App,
+  ItemView,
+  Notice,
+  setIcon,
+  TFile,
+  WorkspaceLeaf
+} from 'obsidian'
+import type MaziPlugin from '../main'
+import { TextPromptModal } from '../ui/textPromptModal'
+import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
+import { listVolumes } from '../utils/chapterOutlineSync'
+import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
+import {
+  OutlineNoteLine,
+  makeOutlineBlockId,
+  outlineLinesToTree,
+  wikiTargetBasename
+} from '../utils/outlineNoteModel'
+import {
+  computeTreeLayout,
+  computeFitTransform,
+  zoomPanAt
+} from '../utils/snowflakeTreeLayout'
+
+export const VIEW_TYPE_OUTLINE_NOTE = 'mazi-outline-note'
+
+type Mode = 'list' | 'graph'
+
+/**
+ * P7 大纲笔记视图：一篇笔记 = 一个 md，列表树是唯一真源。
+ * 两种模式共享同一份行模型：
+ *   - 幕布模式：逐行 contenteditable，Tab/Shift+Tab 缩进、Enter 换行、Backspace 合并；
+ *   - 导图模式：只读，复用 computeTreeLayout 把缩进树画成思维导图（含缩放/平移）。
+ * 编辑走内存 → 防抖写盘；外部改动经自写抑制后重载，不打断正在编辑的行。
+ */
+export class OutlineNoteView extends ItemView {
+  private store() { return this.plugin.outlineNoteStore }
+
+  private currentFile: TFile | null = null
+  private lines: OutlineNoteLine[] = []
+  private mode: Mode = 'list'
+  private suppressModifyUntil = 0
+  private saveTimer = 0
+  private reloadTimer = 0
+  private unbindModify: (() => void) | null = null
+
+  // 导图模式状态
+  private scale = 1
+  private panX = 0
+  private panY = 0
+  private drag: { x: number; y: number; panX: number; panY: number } | null = null
+  private readonly onDragMove = (e: MouseEvent): void => {
+    if (!this.drag) return
+    this.panX = this.drag.panX + (e.clientX - this.drag.x)
+    this.panY = this.drag.panY + (e.clientY - this.drag.y)
+    this.applyTransform()
+  }
+  private readonly onDragEnd = (): void => {
+    if (!this.drag) return
+    this.drag = null
+    this.boardEl?.removeClass('is-panning')
+  }
+  private boardEl: HTMLDivElement | null = null
+  private canvasEl: HTMLDivElement | null = null
+  private zoomLabel: HTMLSpanElement | null = null
+  /** P7d：记住上次选的卷，连续转块时不用每次重选 */
+  private lastVolumePath: string | null = null
+
+  constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
+    super(leaf)
+  }
+
+  getViewType(): string { return VIEW_TYPE_OUTLINE_NOTE }
+  getDisplayText(): string { return '大纲笔记' }
+  getIcon(): string { return 'outline' }
+
+  async onOpen(): Promise<void> {
+    const handler = (file: TFile) => {
+      if (file.extension !== 'md') return
+      if (Date.now() < this.suppressModifyUntil) return
+      if (file.path !== this.currentFile?.path) return
+      window.clearTimeout(this.reloadTimer)
+      this.reloadTimer = window.setTimeout(() => void this.reload(), 300)
+    }
+    this.app.vault.on('modify', handler)
+    this.unbindModify = () => this.app.vault.off('modify', handler)
+    await this.reload(true)
+  }
+
+  async onClose(): Promise<void> {
+    window.clearTimeout(this.saveTimer)
+    window.clearTimeout(this.reloadTimer)
+    if (this.unbindModify) { this.unbindModify(); this.unbindModify = null }
+    window.removeEventListener('mousemove', this.onDragMove)
+    window.removeEventListener('mouseup', this.onDragEnd)
+    this.contentEl.empty()
+  }
+
+  /** 加载笔记列表与当前笔记；首次进入选第一个 */
+  private async reload(pickFirst = false): Promise<void> {
+    const notes = await this.store().listNotes()
+    this.notesCache = notes
+    if (pickFirst || !this.currentFile || !notes.some((f) => f.path === this.currentFile?.path)) {
+      this.currentFile = notes[0] ?? null
+    }
+    if (this.currentFile) this.lines = await this.store().readLines(this.currentFile)
+    else this.lines = []
+    this.render()
+  }
+
+  private scheduleSave(): void {
+    window.clearTimeout(this.saveTimer)
+    this.saveTimer = window.setTimeout(() => void this.flush(), 400)
+  }
+
+  /** 立即写盘（切笔记/切模式/关闭前调用），带自写抑制避免触发重载 */
+  private async flush(): Promise<void> {
+    window.clearTimeout(this.saveTimer)
+    if (!this.currentFile) return
+    try {
+      this.suppressModifyUntil = Date.now() + 1500
+      await this.store().saveLines(this.currentFile, this.lines)
+    } catch (err) {
+      new Notice(`大纲笔记保存失败：${(err as Error).message}`)
+    }
+  }
+
+  private render(): void {
+    const root = this.contentEl
+    root.empty()
+    root.addClass('mazi-onote-view')
+
+    // ---- 工具栏 ----
+    const top = root.createDiv({ cls: 'mazi-onote-top' })
+    top.createEl('span', { cls: 'mazi-onote-title', text: '大纲笔记' })
+
+    const actions = top.createDiv({ cls: 'mazi-onote-actions' })
+    const newBtn = actions.createEl('button', { cls: 'mod-cta', text: '+ 新建' })
+    newBtn.addEventListener('click', () => void this.createNote())
+    const renameBtn = actions.createEl('button', { text: '重命名' })
+    renameBtn.disabled = !this.currentFile
+    renameBtn.addEventListener('click', () => this.renameNote())
+    const delBtn = actions.createEl('button', { text: '删除' })
+    delBtn.disabled = !this.currentFile
+    delBtn.addEventListener('click', () => void this.deleteNote())
+
+    actions.createEl('span', { cls: 'mazi-onote-sep', text: '│' })
+
+    const listBtn = actions.createEl('button', { text: '幕布' })
+    listBtn.toggleClass('mod-cta', this.mode === 'list')
+    listBtn.addEventListener('click', () => void this.switchMode('list'))
+    const graphBtn = actions.createEl('button', { text: '导图' })
+    graphBtn.toggleClass('mod-cta', this.mode === 'graph')
+    graphBtn.addEventListener('click', () => void this.switchMode('graph'))
+
+    const openBtn = actions.createEl('button', { text: '打开 .md' })
+    openBtn.disabled = !this.currentFile
+    openBtn.title = '用 Obsidian 原生编辑器打开这篇笔记'
+    openBtn.addEventListener('click', () => {
+      if (this.currentFile) void this.app.workspace.getLeaf(false).openFile(this.currentFile)
+    })
+
+    // ---- 笔记选择行 ----
+    if (this.currentFile) {
+      const bar = root.createDiv({ cls: 'mazi-onote-notebar' })
+      const sel = bar.createEl('select', { cls: 'mazi-onote-select' }) as HTMLSelectElement
+      const options = this.notesCache ?? []
+      for (const f of options) {
+        const opt = sel.createEl('option', { value: f.path, text: f.basename })
+        if (f.path === this.currentFile?.path) opt.selected = true
+      }
+      sel.addEventListener('change', () => {
+        const target = (this.notesCache ?? []).find((f) => f.path === sel.value)
+        if (target) void this.openNote(target)
+      })
+      const hint = bar.createEl('span', { cls: 'mazi-onote-hint' })
+      hint.textContent = this.currentFile.path
+    }
+
+    if (!this.currentFile) {
+      const empty = root.createDiv({ cls: 'mazi-onote-empty' })
+      empty.createEl('div', { text: '还没有大纲笔记' })
+      empty.createEl('div', {
+        cls: 'mazi-onote-empty-sub',
+        text: '点「+ 新建」开始：像幕布一样用缩进组织想法，写成章节后一键转成正文卡片。'
+      })
+      return
+    }
+
+    if (this.mode === 'list') this.renderList(root)
+    else this.renderGraph(root)
+  }
+
+  /** 缓存的笔记列表，供下拉框渲染（reload 时更新） */
+  private notesCache: TFile[] = []
+
+  private async switchMode(next: Mode): Promise<void> {
+    if (next === this.mode) return
+    await this.flush()
+    this.mode = next
+    this.render()
+  }
+
+  private async openNote(file: TFile): Promise<void> {
+    await this.flush()
+    this.currentFile = file
+    this.lines = await this.store().readLines(file)
+    this.render()
+  }
+
+  // ==================== 幕布编辑模式 ====================
+
+  private renderList(root: HTMLElement): void {
+    const hint = root.createDiv({ cls: 'mazi-onote-tip' })
+    hint.textContent = 'Tab 缩进 · Shift+Tab 反缩进 · Enter 新建同级 · 空行 Backspace 删除 · 每行可直接改文字'
+
+    const board = root.createDiv({ cls: 'mazi-onote-list' })
+    if (this.lines.length === 0) {
+      const emptyLine: OutlineNoteLine = {
+        id: makeOutlineBlockId(), text: '', depth: 0, chapterLink: null
+      }
+      this.lines = [emptyLine]
+    }
+    for (const line of this.lines) this.renderLine(board, line)
+  }
+
+  private renderLine(parent: HTMLElement, line: OutlineNoteLine): void {
+    const row = parent.createDiv({ cls: 'mazi-onote-line' })
+    row.dataset.id = line.id
+    row.style.paddingLeft = `${line.depth * 22}px`
+
+    const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
+    bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
+
+    const text = row.createEl('div', {
+      cls: 'mazi-onote-text',
+      text: line.text
+    })
+    text.contentEditable = 'true'
+    text.spellcheck = false
+    text.setAttribute('role', 'textbox')
+
+    if (line.chapterLink) text.addClass('is-converted')
+
+    text.addEventListener('input', () => {
+      line.text = (text.textContent ?? '').replace(/\n/g, '')
+    })
+    text.addEventListener('keydown', (e) => this.onLineKey(e, line, text))
+    text.addEventListener('paste', (e) => {
+      // 纯文本粘贴：避免带进富文本/换行
+      e.preventDefault()
+      const plain = (e.clipboardData?.getData('text/plain') ?? '').replace(/\s*\n\s*/g, ' ')
+      document.execCommand('insertText', false, plain)
+    })
+
+    const actions = row.createDiv({ cls: 'mazi-onote-line-actions' })
+    const convertBtn = actions.createEl('button', {
+      cls: 'mazi-onote-icon',
+      text: line.chapterLink ? '↗' : '＋章'
+    })
+    if (line.chapterLink) {
+      convertBtn.title = `已转成章节 [[${line.chapterLink}]]，点击打开`
+      convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.openLinkedChapter(line) })
+    } else {
+      convertBtn.title = '把这一块转成正文里的章节卡片'
+      convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.convertLineToChapter(line) })
+    }
+    const delBtn = actions.createEl('button', { cls: 'mazi-onote-icon', text: '×' })
+    delBtn.title = '删除这一块（含其子块）'
+    delBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteLine(line) })
+  }
+
+  private onLineKey(e: KeyboardEvent, line: OutlineNoteLine, el: HTMLElement): void {
+    const idx = this.lines.findIndex((l) => l.id === line.id)
+    if (idx < 0) return
+
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const prev = idx > 0 ? this.lines[idx - 1].depth : -1
+      if (e.shiftKey) {
+        line.depth = Math.max(0, line.depth - 1)
+      } else {
+        line.depth = Math.min(line.depth + 1, prev + 1 < 0 ? 0 : prev + 1)
+      }
+      this.rerenderAndFocus(line.id, 'end')
+      return
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      line.text = (el.textContent ?? '').replace(/\n/g, '')
+      const fresh: OutlineNoteLine = {
+        id: makeOutlineBlockId(),
+        text: '',
+        depth: line.depth,
+        chapterLink: null
+      }
+      this.lines.splice(idx + 1, 0, fresh)
+      this.rerenderAndFocus(fresh.id, 'end')
+      return
+    }
+
+    if (e.key === 'Backspace' && (el.textContent ?? '') === '') {
+      e.preventDefault()
+      if (this.lines.length <= 1) return
+      this.lines.splice(idx, 1)
+      const focusId = idx > 0 ? this.lines[idx - 1].id : this.lines[0].id
+      this.rerenderAndFocus(focusId, 'end')
+      return
+    }
+
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      // 仅当光标在首/末行时移动焦点到相邻块，体验更接近大纲编辑器
+      const sel = window.getSelection()
+      const caretAtStart = sel?.anchorOffset === 0
+      const caretAtEnd = sel?.anchorOffset === (el.textContent ?? '').length
+      if ((e.key === 'ArrowUp' && caretAtStart) || (e.key === 'ArrowDown' && caretAtEnd)) {
+        const target = this.lines[idx + (e.key === 'ArrowUp' ? -1 : 1)]
+        if (target) {
+          e.preventDefault()
+          this.focusLine(target.id, e.key === 'ArrowUp' ? 'end' : 'start')
+        }
+      }
+    }
+  }
+
+  /** 删除某块：连同所有比它深的连续子块一起删（幕布式子树） */
+  private async deleteLine(line: OutlineNoteLine): Promise<void> {
+    const idx = this.lines.findIndex((l) => l.id === line.id)
+    if (idx < 0) return
+    let end = idx + 1
+    while (end < this.lines.length && this.lines[end].depth > line.depth) end++
+    const removed = this.lines.splice(idx, end - idx)
+    if (removed.length > 1) {
+      new Notice(`已删除 ${removed.length} 块（含子块）`)
+    }
+    this.rerenderAndFocus(this.lines[Math.min(idx, this.lines.length - 1)]?.id ?? '', 'end')
+  }
+
+  /** 重渲染列表并把光标放到指定块 */
+  private rerenderAndFocus(id: string, pos: 'start' | 'end'): void {
+    this.render()
+    if (id) this.focusLine(id, pos)
+    this.scheduleSave()
+  }
+
+  private focusLine(id: string, pos: 'start' | 'end'): void {
+    requestAnimationFrame(() => {
+      const el = this.contentEl.querySelector(
+        `.mazi-onote-line[data-id="${CSS.escape(id)}"] .mazi-onote-text`
+      ) as HTMLElement | null
+      if (!el) return
+      el.focus()
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      range.collapse(pos === 'start')
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+    })
+  }
+
+  // ==================== 导图模式 ====================
+
+  private renderGraph(root: HTMLElement): void {
+    const tip = root.createDiv({ cls: 'mazi-onote-tip' })
+    tip.textContent = '导图只读 · 滚轮缩放 · 拖拽平移 · 双击节点回幕布编辑该块'
+
+    const toolbar = root.createDiv({ cls: 'mazi-onote-zoombar' })
+    const zoomOut = toolbar.createEl('button', { text: '−' })
+    zoomOut.title = '缩小'
+    zoomOut.addEventListener('click', () => this.zoomAt(-1))
+    this.zoomLabel = toolbar.createEl('span', { cls: 'mazi-onote-zoom-label', text: '100%' })
+    const zoomIn = toolbar.createEl('button', { text: '+' })
+    zoomIn.title = '放大'
+    zoomIn.addEventListener('click', () => this.zoomAt(1))
+    const fit = toolbar.createEl('button', { text: '适应' })
+    fit.title = '自动缩放居中，看全整张导图'
+    fit.addEventListener('click', () => this.fitView())
+
+    const board = root.createDiv({ cls: 'mazi-onote-board' })
+    this.boardEl = board
+    const canvas = board.createDiv({ cls: 'mazi-onote-canvas' })
+    this.canvasEl = canvas
+
+    const { nodes, present } = outlineLinesToTree(this.lines)
+    const layout = computeTreeLayout(nodes, present)
+    canvas.style.width = `${layout.width}px`
+    canvas.style.height = `${layout.height}px`
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('class', 'mazi-onote-links')
+    svg.setAttribute('width', String(layout.width))
+    svg.setAttribute('height', String(layout.height))
+    canvas.appendChild(svg)
+    for (const edge of layout.edges) {
+      const from = layout.items.find((i) => i.id === edge.from)
+      const to = layout.items.find((i) => i.id === edge.to)
+      if (!from || !to) continue
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      const x1 = from.x + 104
+      const y1 = from.y + 46
+      const x2 = to.x + 104
+      const y2 = to.y
+      path.setAttribute('d', `M ${x1} ${y1} C ${x1} ${y1 + 20}, ${x2} ${y2 - 20}, ${x2} ${y2}`)
+      svg.appendChild(path)
+    }
+
+    const byId = new Map(this.lines.map((l) => [l.id, l]))
+    for (const item of layout.items) {
+      const line = byId.get(item.id)
+      if (!line) continue
+      const card = canvas.createDiv({ cls: 'mazi-onote-node' })
+      card.style.left = `${item.x}px`
+      card.style.top = `${item.y}px`
+      if (line.chapterLink) card.addClass('is-converted')
+      const label = card.createDiv({ cls: 'mazi-onote-node-text', text: line.text || '（空块）' })
+      label.title = line.text
+      if (line.chapterLink) {
+        card.createEl('span', {
+          cls: 'mazi-onote-node-chapter',
+          text: `→ ${wikiTargetBasename(line.chapterLink)}`
+        })
+      }
+      card.addEventListener('dblclick', () => {
+        void this.switchMode('list').then(() => this.focusLine(line.id, 'end'))
+      })
+    }
+
+    board.addEventListener('mousedown', (e) => {
+      if ((e.target as Element)?.closest('.mazi-onote-node')) return
+      e.preventDefault()
+      this.drag = { x: e.clientX, y: e.clientY, panX: this.panX, panY: this.panY }
+      board.addClass('is-panning')
+    })
+    window.addEventListener('mousemove', this.onDragMove)
+    window.addEventListener('mouseup', this.onDragEnd)
+    board.addEventListener('wheel', (e) => {
+      e.preventDefault()
+      this.zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY)
+    }, { passive: false })
+
+    this.fitView()
+  }
+
+  private applyTransform(): void {
+    if (!this.canvasEl) return
+    this.canvasEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`
+    if (this.zoomLabel) this.zoomLabel.textContent = `${Math.round(this.scale * 100)}%`
+  }
+
+  private zoomAt(dir: number, mx?: number, my?: number): void {
+    const old = this.scale
+    const next = Math.min(2, Math.max(0.3, +(old * (dir > 0 ? 1.15 : 1 / 1.15)).toFixed(3)))
+    if (next === old) return
+    if (mx !== undefined && my !== undefined && this.boardEl) {
+      const rect = this.boardEl.getBoundingClientRect()
+      const p = zoomPanAt(this.panX, this.panY, old, next, mx - rect.left, my - rect.top)
+      this.panX = p.panX
+      this.panY = p.panY
+    }
+    this.scale = next
+    this.applyTransform()
+  }
+
+  private fitView(): void {
+    if (!this.boardEl || !this.canvasEl) return
+    const vw = this.boardEl.clientWidth || 800
+    const vh = this.boardEl.clientHeight || 600
+    const cw = parseFloat(this.canvasEl.style.width) || 720
+    const ch = parseFloat(this.canvasEl.style.height) || 480
+    const t = computeFitTransform(vw, vh, cw, ch, 0.3, 1.4)
+    this.scale = t.scale
+    this.panX = t.panX
+    this.panY = t.panY
+    this.applyTransform()
+  }
+
+  // ==================== 笔记管理 ====================
+
+  private async createNote(): Promise<void> {
+    new TextPromptModal(this.app, {
+      title: '新建大纲笔记',
+      label: '笔记名',
+      placeholder: '例如：第一卷故事大纲',
+      defaultValue: '新大纲笔记',
+      submitText: '创建',
+      validate: (v) => (v.trim() ? null : '请输入笔记名'),
+      onSubmit: async (name) => {
+        try {
+          const file = await this.store().createNote(name.trim())
+          new Notice('已新建大纲笔记')
+          await this.reload(true)
+          this.currentFile = file
+          this.lines = await this.store().readLines(file)
+          this.render()
+          this.focusFirstLine()
+        } catch (err) {
+          new Notice(`新建失败：${(err as Error).message}`)
+        }
+      }
+    }).open()
+  }
+
+  private focusFirstLine(): void {
+    const first = this.lines[0]
+    if (first) this.focusLine(first.id, 'end')
+  }
+
+  private renameNote(): void {
+    if (!this.currentFile) return
+    const file = this.currentFile
+    new TextPromptModal(this.app, {
+      title: '重命名大纲笔记',
+      label: '笔记名',
+      defaultValue: file.basename,
+      submitText: '重命名',
+      validate: (v) => (v.trim() ? null : '请输入笔记名'),
+      onSubmit: async (name) => {
+        try {
+          await this.store().renameNote(file, name.trim())
+          new Notice('已重命名')
+          await this.reload()
+        } catch (err) {
+          new Notice(`重命名失败：${(err as Error).message}`)
+        }
+      }
+    }).open()
+  }
+
+  private async deleteNote(): Promise<void> {
+    if (!this.currentFile) return
+    const file = this.currentFile
+    if (!confirm(`删除大纲笔记「${file.basename}」？文件会移到系统回收站。`)) return
+    try {
+      await this.store().deleteNote(file)
+      new Notice('已删除大纲笔记')
+      this.currentFile = null
+      await this.reload(true)
+    } catch (err) {
+      new Notice(`删除失败：${(err as Error).message}`)
+    }
+  }
+
+  // ==================== P7d：块 → 章节卡片闭环 ====================
+
+  /** 收集某块及其子块的正文（子块降一级作为要点），作为新章开篇草稿与概要来源 */
+  private collectBlockBody(line: OutlineNoteLine): string {
+    const idx = this.lines.findIndex((l) => l.id === line.id)
+    if (idx < 0) return line.text
+    const parts: string[] = [line.text]
+    let i = idx + 1
+    while (i < this.lines.length && this.lines[i].depth > line.depth) {
+      const child = this.lines[i]
+      parts.push(`${'  '.repeat(child.depth - line.depth)}- ${child.text}`)
+      i += 1
+    }
+    return parts.join('\n')
+  }
+
+  /** 选目标卷：列 chapterRoot 下的直接子文件夹；记住上次选择 */
+  private pickVolume(): Promise<import('obsidian').TFolder | null> {
+    const chapterRoot = this.plugin.chapterRootPath()
+    const volumes = listVolumes(this.app, chapterRoot)
+    if (volumes.length === 0) {
+      new Notice('还没有卷，请先到章节树新建一卷')
+      return Promise.resolve(null)
+    }
+    // 上次选过的卷排到最前，仍可重新选
+    if (this.lastVolumePath) {
+      volumes.sort((a, b) => {
+        if (a.path === this.lastVolumePath) return -1
+        if (b.path === this.lastVolumePath) return 1
+        return 0
+      })
+    }
+    return new Promise((resolve) => {
+      new PickVolumeForChapterModal(this.app, volumes, (volume) => {
+        this.lastVolumePath = volume.path
+        resolve(volume)
+      }).open()
+    })
+  }
+
+  private async convertLineToChapter(line: OutlineNoteLine): Promise<void> {
+    if (line.chapterLink) { await this.openLinkedChapter(line); return }
+    if (!this.currentFile) return
+    await this.flush() // 先把正在编辑的文字落盘，避免建章后旧文本覆盖
+
+    const volume = await this.pickVolume()
+    if (!volume) return
+
+    const title = (line.text || '').trim() || '新章节'
+    const body = this.collectBlockBody(line)
+    const noteName = this.currentFile.basename
+    const backlink = `[[${noteName}#^${line.id}]]`
+    const wordCountField = this.plugin.data.settings.wordCountField || '字数'
+
+    try {
+      const result = await expandChapterFromCard({
+        app: this.app,
+        cardId: line.id,
+        cardTitle: title,
+        cardBody: body,
+        volumeFolder: volume,
+        chapterRoot: this.plugin.chapterRootPath(),
+        wordCountField,
+        snowflakePath: '',
+        backlinkField: '大纲块',
+        backlinkTarget: backlink
+      })
+      // 块尾写 → [[章节名]] 标记（幂等，按 block id 定位）
+      await this.store().markConverted(this.currentFile, line.id, result.file.basename)
+      new Notice(`已转成章节：${result.file.basename}`)
+      await this.reload()
+      // 打开新章正文，并把章节大纲主面板刷新（vault create 事件已触发，无需手动）
+      void this.app.workspace.getLeaf(false).openFile(result.file)
+    } catch (err) {
+      new Notice(`转章节失败：${(err as Error).message}`)
+    }
+  }
+
+  private async openLinkedChapter(line: OutlineNoteLine): Promise<void> {
+    if (!line.chapterLink) return
+    const target = wikiTargetBasename(line.chapterLink)
+    // 全库按 basename 找章节正文（章节名全局唯一，命名规范已保证卷内序号）
+    const files = this.app.vault.getMarkdownFiles().filter((f) => f.basename === target)
+    if (files.length === 0) {
+      new Notice(`找不到章节「${target}」，可能已被删除`)
+      return
+    }
+    await this.app.workspace.getLeaf(false).openFile(files[0])
+  }
+}

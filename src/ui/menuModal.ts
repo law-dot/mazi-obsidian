@@ -7,6 +7,7 @@ import { VIEW_TYPE_FORESHADOWING } from '../views/foreshadowingView'
 import { VIEW_TYPE_SNOWFLAKE_TREE } from '../views/snowflakeTreeView'
 import { VIEW_TYPE_CHAPTER_TREE } from '../views/chapterTreeView'
 import { VIEW_TYPE_OUTLINE } from '../views/outlineView'
+import { VIEW_TYPE_OUTLINE_NOTE } from '../views/outlineNoteView'
 import { VIEW_TYPE_DICTIONARY } from '../views/dictionaryView'
 import { VIEW_TYPE_ORG_CHART } from '../views/orgChartView'
 import { VIEW_TYPE_EVENT } from '../views/eventView'
@@ -49,6 +50,7 @@ export class MaziMenuModal extends Modal {
     // ===== ② 规划大纲：把构思落成结构 =====
     this.addSection(list, '② 规划大纲', '定结构 · 每一章写什么')
     this.addItem(list, 'list', '章节大纲', '章节正文看板，写概要/情节/伏笔，状态筛选', VIEW_TYPE_OUTLINE)
+    this.addItem(list, 'list-tree', '大纲笔记', '幕布式缩进写文字大纲，一键切导图，块可转成章节卡片', VIEW_TYPE_OUTLINE_NOTE)
     this.addItem(list, 'calendar', '时间线', '多条故事线并行，节点可拖动排序', VIEW_TYPE_TIMELINE)
 
     // ===== ③ 搭建设定：把世界和人填满 =====

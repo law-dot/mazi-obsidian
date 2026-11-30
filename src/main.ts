@@ -15,6 +15,7 @@ import { SnowflakeBoardView, VIEW_TYPE_SNOWFLAKE_BOARD } from './views/snowflake
 import { SnowflakeTreeView, VIEW_TYPE_SNOWFLAKE_TREE } from './views/snowflakeTreeView'
 import { SnowflakeStore } from './snowflakeStore'
 import { SnowflakeBoardStore } from './snowflakeBoardStore'
+import { OutlineNoteStore } from './outlineNoteStore'
 import {
   hasSnowflakeToMigrate,
   migrateSnowflakeBoard
@@ -22,6 +23,7 @@ import {
 import { generateSnowflakeSkeleton as appendSnowflakeSkeleton } from './utils/snowflakeSkeleton'
 import { ChapterTreeView, VIEW_TYPE_CHAPTER_TREE } from './views/chapterTreeView'
 import { OutlineView, VIEW_TYPE_OUTLINE } from './views/outlineView'
+import { OutlineNoteView, VIEW_TYPE_OUTLINE_NOTE } from './views/outlineNoteView'
 import { DictionaryView, VIEW_TYPE_DICTIONARY } from './views/dictionaryView'
 import { OrgChartView, VIEW_TYPE_ORG_CHART } from './views/orgChartView'
 import { EventView, VIEW_TYPE_EVENT } from './views/eventView'
@@ -105,6 +107,7 @@ const VIEW_LABELS: Record<string, string> = {
   [VIEW_TYPE_HOME]: '写作首页',
   [VIEW_TYPE_CHAPTER_TREE]: '章节树',
   [VIEW_TYPE_OUTLINE]: '大纲',
+  [VIEW_TYPE_OUTLINE_NOTE]: '大纲笔记',
   [VIEW_TYPE_CARDS]: '角色卡片',
   [VIEW_TYPE_GRAPH]: '关系图谱',
   [VIEW_TYPE_TIMELINE]: '时间线',
@@ -191,6 +194,8 @@ export default class MaziPlugin extends Plugin {
   recycleBinStore!: RecycleBinStore
   /** 雪花 v2：单 md 块结构，块 ID 即卡片 ID（P1 数据层） */
   snowflakeBoardStore!: SnowflakeBoardStore
+  /** P7：幕布式大纲笔记（大纲目录下的「大纲笔记/」子目录，每篇一个 md） */
+  outlineNoteStore!: OutlineNoteStore
   exporter!: Exporter
   mapStore!: MapStore
   snippetStore!: SnippetStore
@@ -294,6 +299,10 @@ export default class MaziPlugin extends Plugin {
     this.snowflakeBoardStore = new SnowflakeBoardStore(
       this.app,
       () => this.data.settings.snowflakeFile
+    )
+    this.outlineNoteStore = new OutlineNoteStore(
+      this.app,
+      () => this.outlineNoteDirPath()
     )
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
@@ -465,6 +474,7 @@ export default class MaziPlugin extends Plugin {
     this.registerView(VIEW_TYPE_SNOWFLAKE_TREE, (leaf) => new SnowflakeTreeView(leaf, this))
     this.registerView(VIEW_TYPE_CHAPTER_TREE, (leaf) => new ChapterTreeView(leaf, this))
     this.registerView(VIEW_TYPE_OUTLINE, (leaf) => new OutlineView(leaf, this))
+    this.registerView(VIEW_TYPE_OUTLINE_NOTE, (leaf) => new OutlineNoteView(leaf, this))
     this.registerView(VIEW_TYPE_DICTIONARY, (leaf) => new DictionaryView(leaf, this))
     this.registerView(VIEW_TYPE_ORG_CHART, (leaf) => new OrgChartView(leaf, this))
     this.registerView(VIEW_TYPE_EVENT, (leaf) => new EventView(leaf, this))
@@ -868,6 +878,11 @@ export default class MaziPlugin extends Plugin {
       id: 'open-outline',
       name: '打开章节大纲',
       callback: () => void this.activateView(VIEW_TYPE_OUTLINE)
+    })
+    this.addCommand({
+      id: 'open-outline-note',
+      name: '打开大纲笔记（幕布式）',
+      callback: () => void this.activateView(VIEW_TYPE_OUTLINE_NOTE)
     })
     this.addCommand({
       id: 'migrate-to-volume-outlines',
@@ -1522,6 +1537,13 @@ export default class MaziPlugin extends Plugin {
     return (this.data.settings.chapterRoot || '小说/正文')
       .trim()
       .replace(/^\/+|\/+$/g, '')
+  }
+
+  /** P7：大纲笔记目录 = 大纲根目录下的「大纲笔记」子目录（不新增顶层设置项） */
+  outlineNoteDirPath(): string {
+    return normalizeVaultPath(
+      `${this.data.settings.outlineRoot || '小说/大纲'}/大纲笔记`
+    )
   }
 
   /** 插件自己生成/管理的数据目录（快照、回收站、导出、系统数据） */

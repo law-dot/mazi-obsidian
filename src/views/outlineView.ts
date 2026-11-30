@@ -39,6 +39,7 @@ import {
 } from '../utils/volumeOutline'
 import { openChapterOutline } from '../ui/chapterOutlineModal'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
+import { VIEW_TYPE_OUTLINE_NOTE } from './outlineNoteView'
 
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
 
@@ -210,6 +211,11 @@ export class OutlineView extends ItemView {
     addBtn.title = '在正文中新建章节'
     addBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--interactive-accent);border-radius:4px;background:var(--interactive-accent);color:var(--text-on-accent);cursor:pointer;font-size:13px;'
     addBtn.addEventListener('click', () => this.createChapter())
+
+    const noteBtn = top.createEl('button', { text: '📝 新建大纲笔记' })
+    noteBtn.title = '打开大纲笔记视图，用幕布式缩进写文字大纲，可把块转成章节卡片'
+    noteBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:13px;'
+    noteBtn.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_OUTLINE_NOTE))
 
     const searchInput = top.createEl('input')
     searchInput.type = 'text'

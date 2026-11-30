@@ -35,6 +35,10 @@ export interface ExpandChapterInput {
   wordCountField: string
   /** 雪花.md 路径（去掉 .md，用于块反向链接） */
   snowflakePath: string
+  /** frontmatter 里存反向链接的字段名（默认「雪花卡」；大纲笔记用「大纲块」） */
+  backlinkField?: string
+  /** 反向链接目标（默认 [[雪花.md#^cardId]]；大纲笔记传 [[笔记名#^块ID]]） */
+  backlinkTarget?: string
 }
 
 export interface ExpandChapterResult {
@@ -105,19 +109,20 @@ export async function expandChapterFromCard(
   const content = `# ${chapterTitle(name)}\n\n${draft ? draft + '\n' : ''}`
   const file = await app.vault.create(filePath, content)
 
-  // frontmatter：与章节树新建保持一致，并加一条指回雪花块的反向链接
+  // frontmatter：与章节树新建保持一致，并加一条指回源块的反向链接
   const snowflakeBase = (input.snowflakePath || '').replace(/\.md$/i, '')
-  const backlink = `[[${snowflakeBase}#^${cardId}]]`
+  const backlink = input.backlinkTarget || `[[${snowflakeBase}#^${cardId}]]`
+  const backlinkField = input.backlinkField || '雪花卡'
   try {
     await app.fileManager.processFrontMatter(file, (fm) => {
       fm['出场角色'] = []
       fm['涉及场景'] = []
       fm['涉及物品'] = []
       fm['视角'] = ''
-      fm['雪花卡'] = backlink
+      fm[backlinkField] = backlink
     })
   } catch (err) {
-    console.warn('[snowflake] 写入章节 frontmatter 失败（不影响创建）', err)
+    console.warn('[expand] 写入章节 frontmatter 失败（不影响创建）', err)
   }
 
   // 卷大纲：概要来自卡片正文，状态未开始；writeChapterOutlineToVolume 会顺带补正文的路标链接
