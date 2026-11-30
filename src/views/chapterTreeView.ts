@@ -36,6 +36,7 @@ import { reorderChapterFiles } from '../utils/chapterReorder'
 import {
   syncNoteBlocksAfterChapterReorder as syncNoteBlocks
 } from '../utils/outlineNoteSync'
+import { VIEW_TYPE_OUTLINE_NOTE } from './outlineNoteView'
 
 export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
 
@@ -752,6 +753,12 @@ export class ChapterTreeView extends ItemView {
         orderedChapters,
         newNames
       )
+      // 同步是写到磁盘的；若大纲笔记视图正开着，它内存里还是旧顺序/旧章节名，
+      // 之后一次编辑的防抖保存就会把同步结果覆盖掉。主动让它丢弃内存并从磁盘重载。
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_OUTLINE_NOTE)) {
+        const view = leaf.view as unknown as { refreshFromSync?: () => Promise<void> }
+        if (typeof view.refreshFromSync === 'function') await view.refreshFromSync()
+      }
     } catch (err) {
       console.warn('[chapter-tree] 同步大纲笔记块顺序失败', err)
     }

@@ -21,6 +21,7 @@ import {
   wikiTargetBasename
 } from '../utils/outlineNoteModel'
 import { reorderChapterFiles } from '../utils/chapterReorder'
+import { mapBlocksToChapters } from '../utils/outlineNoteSync'
 import {
   computeTreeLayout,
   computeFitTransform,
@@ -132,6 +133,17 @@ export class OutlineNoteView extends ItemView {
     } catch (err) {
       new Notice(`大纲笔记保存失败：${(err as Error).message}`)
     }
+  }
+
+  /**
+   * 外部（章节大纲拖动等）同步写完笔记后调用：丢弃本视图可能过期的内存状态和待执行的
+   * 防抖保存，直接从磁盘重载。否则旧内存会在 400ms 后把同步结果覆盖回去。
+   */
+  async refreshFromSync(): Promise<void> {
+    window.clearTimeout(this.saveTimer)
+    window.clearTimeout(this.reloadTimer)
+    this.suppressModifyUntil = 0
+    await this.reload()
   }
 
   private render(): void {
@@ -351,49 +363,73 @@ export class OutlineNoteView extends ItemView {
     if (next.every((l, i) => l.id === this.lines[i].id)) return
     this.lines = next
     this.render()
-    this.scheduleSave()
+
+    // 关键：先立即落盘再重排章节。原实现用 400ms 防抖保存，章节两阶段重命名时
+    // Obsidian 会自动改写块尾 `→ [[章节名]]`，随后防抖保存用旧内存把改写结果覆盖掉，
+    // 块尾链接就停留在过期的章节名上，双向联动随之失效。
+    await this.flush()
+
     const nextConverted = topLevelConvertedIds(this.lines)
     if (nextConverted.length >= 2 && prevConverted.join('|') !== nextConverted.join('|')) {
       await this.syncChaptersFromNoteOrder(nextConverted)
     }
+    // 章节改名会让 Obsidian 再次改写块尾链接；以磁盘为唯一真源重载，避免内存继续持有旧名。
+    await this.reload()
   }
 
   /**
    * 方向 B：按笔记里已转换块的新顺序，重排对应章节（按卷分组，逐卷调用公共工具）。
-   * 用块尾 → [[章节]] 找章节文件；章节可能已被 Obsidian 自动改名，按 basename 精确匹配。
+   *
+   * 章节定位走章节 frontmatter 的 `大纲块: [[笔记#^o-id]]`（块 ID 稳定锚点），
+   * 不读块尾 `→ [[章节名]]`：后者是可被重命名的文件名，且历史上被防抖保存覆盖过，
+   * 用 basename 反查会漏章节。
    */
   private async syncChaptersFromNoteOrder(orderedBlockIds: string[]): Promise<void> {
     if (!this.currentFile) return
-    const byId = new Map(this.lines.map((l) => [l.id, l]))
-    const chapterNames: string[] = []
-    for (const id of orderedBlockIds) {
-      const line = byId.get(id)
-      if (line?.chapterLink) chapterNames.push(wikiTargetBasename(line.chapterLink))
-    }
-    if (chapterNames.length < 2) return
+    const blockToChapter = await mapBlocksToChapters(
+      this.app,
+      this.plugin.chapterRootPath(),
+      this.currentFile.basename
+    )
 
-    const chapterRoot = this.plugin.chapterRootPath()
-    const chapters = new Map<string, TFile>()
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (f.path.startsWith(chapterRoot + '/') && !isVolumeOutlinePath(f.path)) {
-        chapters.set(f.basename, f)
-      }
-    }
-    const byVolume = new Map<string, TFile[]>()
-    for (const name of chapterNames) {
-      const f = chapters.get(name)
+    const byVolume = new Map<string, { file: TFile; blockId: string }[]>()
+    for (const blockId of orderedBlockIds) {
+      const f = blockToChapter.get(blockId)
       if (!f?.parent) continue
       const vol = f.parent.path
       const list = byVolume.get(vol) ?? []
-      if (!list.some((x) => x.path === f.path)) list.push(f)
+      if (!list.some((x) => x.file.path === f.path)) list.push({ file: f, blockId })
       byVolume.set(vol, list)
     }
     let changed = false
     try {
-      for (const [vol, ordered] of byVolume) {
-        if (ordered.length < 2) continue
-        const names = await reorderChapterFiles(this.app, vol, ordered)
-        if (names) changed = true
+      for (const [vol, items] of byVolume) {
+        if (items.length < 2) continue
+        // 必须按「整卷」重排，不能只把笔记里那几章拎出来编号 1..N：
+        // 卷内还有别的章节时，那样会与它们的序号撞车，重命名直接失败。
+        // 做法：保留未转换章节的原有位置，把已转换章节按笔记顺序填回它们原先占的槽位。
+        const converted = items.map((x) => x.file)
+        const convertedPaths = new Set(converted.map((f) => f.path))
+        const volChapters = this.app.vault.getMarkdownFiles()
+          .filter((f) => f.parent?.path === vol && !isVolumeOutlinePath(f.path))
+          .sort((a, b) => a.basename.localeCompare(b.basename, 'zh-CN'))
+        let cursor = 0
+        const orderedAll = volChapters.map((f) => convertedPaths.has(f.path) ? converted[cursor++] : f)
+        if (orderedAll.length < 2) continue
+        // 重命名会就地改 TFile.path/basename，先存旧路径→块ID，用于回填块尾链接
+        const blockIdByOldPath = new Map(items.map((x) => [x.file.path, x.blockId] as const))
+        const oldPaths = orderedAll.map((f) => f.path)
+        const names = await reorderChapterFiles(this.app, vol, orderedAll)
+        if (!names) continue
+        changed = true
+        const newNameByOldPath = new Map(oldPaths.map((p, i) => [p, names[i]]))
+        // 同步内存里的章节链接；随后 reload 会以磁盘再校准一次
+        for (const [oldPath, blockId] of blockIdByOldPath) {
+          const newName = newNameByOldPath.get(oldPath)
+          if (!newName) continue
+          const line = this.lines.find((l) => l.id === blockId)
+          if (line) line.chapterLink = newName
+        }
       }
       if (changed) new Notice('已按大纲笔记顺序同步章节排序')
     } catch (err) {
