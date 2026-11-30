@@ -610,7 +610,10 @@ export class ChapterTreeView extends ItemView {
       const b = row.createEl('button')
       b.textContent = emoji
       b.title = title
-      b.style.cssText = 'width:24px;height:24px;font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;'
+      // 纯图标按钮补 aria-label，读屏与悬停提示都能说明用途；留 2px 间距降低误触
+      b.setAttribute('aria-label', title)
+      b.setAttribute('type', 'button')
+      b.style.cssText = 'width:26px;height:26px;margin-left:2px;font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;'
       b.addEventListener('mouseenter', () => { b.style.color = 'var(--text-normal)'; b.style.background = 'var(--background-modifier-hover)' })
       b.addEventListener('mouseleave', () => { b.style.color = 'var(--text-faint)'; b.style.background = 'none' })
       b.addEventListener('click', (e) => { e.stopPropagation(); onClick() })
@@ -633,7 +636,8 @@ export class ChapterTreeView extends ItemView {
 
     // hover 效果 + 显示操作按钮
     row.addEventListener('mouseenter', () => {
-      row.style.background = '#333'
+      // 用主题变量而非硬编码深色，避免浅色主题下 hover 变成突兀的黑块
+      row.style.background = 'var(--background-modifier-hover)'
       row.style.cursor = 'grab'
       renameBtn.style.opacity = '1'
       metaBtn.style.opacity = '1'
@@ -828,6 +832,8 @@ export class ChapterTreeView extends ItemView {
         // 写入中文章节元数据 frontmatter
         try {
           await this.app.fileManager.processFrontMatter(file, (fm) => {
+            // 「章节」字段与批量转章节 / 示例数据统一，导出时优先取纯标题
+            fm['章节'] = strippedTitle
             fm['出场角色'] = draft.characters
             fm['涉及场景'] = draft.scenes
             fm['涉及物品'] = draft.items

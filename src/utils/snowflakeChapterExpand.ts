@@ -115,6 +115,8 @@ export async function expandChapterFromCard(
   const backlinkField = input.backlinkField || '雪花卡'
   try {
     await app.fileManager.processFrontMatter(file, (fm) => {
+      // 「章节」字段与章节树手动新建、示例数据保持一致，导出时也能优先取到纯标题
+      fm['章节'] = chapterTitle(name)
       fm['出场角色'] = []
       fm['涉及场景'] = []
       fm['涉及物品'] = []

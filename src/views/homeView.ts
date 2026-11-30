@@ -471,6 +471,8 @@ export class HomeView extends ItemView {
     const deltas = await this.dailyDeltaMap()
     const tk = todayKey()
     const todayDelta = deltas.get(tk) ?? 0
+    // 今天是否有建章 / 批量导入：用于在「今日新增」旁标注，避免把导入字数当成手写
+    const structuralToday = store ? await store.hasStructuralChange(tk) : false
     const goal = this.plugin.data.settings.dailyGoal || 1000
     const snap = await this.plugin.chapterStats.get()
     const weekTotal = store ? await store.thisWeekTotal() : 0
@@ -525,7 +527,13 @@ export class HomeView extends ItemView {
       this.makeCard(row, label, value, sub, tone, icon)
     }
     statCard('全书总字数', snap.words.toLocaleString(), `${snap.chapters} 章`, 'accent', '📚')
-    statCard('今日新增', `+${todayDelta.toLocaleString()}`, tk, 'success', '✍️')
+    statCard(
+      '今日新增',
+      `+${todayDelta.toLocaleString()}`,
+      structuralToday ? `${tk} · 含导入/建章` : tk,
+      'success',
+      '✍️'
+    )
     statCard('本周新增', `+${weekTotal.toLocaleString()}`, '周一到今天', 'teal', '📅')
     statCard(
       '连续打卡',
@@ -537,7 +545,11 @@ export class HomeView extends ItemView {
 
     // 口径说明：今日/本周新增来自每日快照的净增长，删稿不自动回冲，可点「重算」修正
     const deltaHint = card.createDiv({ cls: 'mazi-home-delta-hint' })
-    deltaHint.setText('新增字数按每日快照的净增长估算，首次启用以当前累计为首日基准；删稿不会回冲历史数字，点「↻ 重算」可刷新今日。')
+    deltaHint.setText(
+      `新增字数按每日快照的净增长估算，首次启用以当前累计为首日基准；删稿不会回冲历史数字，点「↻ 重算」可刷新今日。${
+        structuralToday ? '今天有新建 / 批量导入章节，这部分字数也计入了今日新增（已标注「含导入」）。' : ''
+      }`
+    )
 
     // 今日目标进度条（全页只保留这一条）
     const pct = goal > 0 ? Math.min(100, (todayDelta / goal) * 100) : 0
@@ -842,12 +854,18 @@ export class HomeView extends ItemView {
     metric('已完成', `${snap.words.toLocaleString()} 字`, goal > 0 ? `目标 ${goal.toLocaleString()} 字` : '未设总目标')
     metric('章节进度', planned > 0 ? `${snap.chapters} / ${planned}` : `${snap.chapters} 章`, planned > 0 ? '已写 / 计划' : '未设计划')
     metric('平均每章', `${snap.avg.toLocaleString()} 字`, `最长 ${snap.max.toLocaleString()} · 最短 ${snap.min.toLocaleString()}`)
+    // 只把「已动笔但没写够」的章节算作未达标；字数仍为 0 的章节视为「未开始」，
+    // 避免新书开局 8/8 全红，给新用户过大负反馈。
+    const allChapterWords = Array.from(snap.perFile.values())
+    const startedWords = allChapterWords.filter((w) => w > 0)
+    const belowCount = chapterGoal > 0 ? startedWords.filter((w) => w < chapterGoal).length : 0
+    const notStartedCount = allChapterWords.length - startedWords.length
     metric(
       '未达标章节',
+      chapterGoal > 0 ? `${belowCount} 章` : '—',
       chapterGoal > 0
-        ? `${Array.from(snap.perFile.values()).filter((w) => w < chapterGoal).length} 章`
-        : '—',
-      chapterGoal > 0 ? `单章目标 ${chapterGoal.toLocaleString()} 字` : '设置总目标后显示'
+        ? `单章目标 ${chapterGoal.toLocaleString()} 字${notStartedCount > 0 ? ` · ${notStartedCount} 章未开始` : ''}`
+        : '设置总目标后显示'
     )
 
     if (goal > 0) {
@@ -864,18 +882,34 @@ export class HomeView extends ItemView {
       if (pct >= 100) fill.addClass('is-done')
       else if (pct < 50) fill.addClass('is-low')
 
-      // 按近 30 天日均推算完稿日；没有码字记录时不显示
+      // 按近 30 天日均推算完稿日。样本太少 / 日均过低 / 剩余量过大时不给荒谬日期，
+      // 改为提示「数据不足」，避免示例数据下出现「2200 年完稿」这类误导。
       try {
         const recent = await this.plugin.writingStatsStore!.recentDaily(30)
+        const activeDays = recent.filter((r) => r.delta > 0).length
         const dailyAvg = recent.reduce((sum, r) => sum + r.delta, 0) / 30
         const remain = Math.max(0, goal - snap.words)
-        if (dailyAvg > 0 && remain > 0) {
-          const eta = new Date(Date.now() + (remain / dailyAvg) * 86400000)
-          const d = `${eta.getFullYear()}-${String(eta.getMonth() + 1).padStart(2, '0')}-${String(eta.getDate()).padStart(2, '0')}`
-          section.createEl('div', {
-            cls: 'mazi-home-hint',
-            text: `按近 30 天日均 ${Math.round(dailyAvg).toLocaleString()} 字估算，预计 ${d} 完稿。`
-          })
+        const hint = (text: string) =>
+          section.createEl('div', { cls: 'mazi-home-hint', text })
+        if (remain <= 0) {
+          hint('全书字数已达目标，可以准备收尾啦。')
+        } else if (activeDays < 3 || dailyAvg < 50) {
+          hint('近期写作样本不足（有效写作日少于 3 天或日均不足 50 字），暂无法可靠预测完稿日；连续写几天后再来看看。')
+        } else {
+          const daysLeft = remain / dailyAvg
+          if (daysLeft > 365 * 5) {
+            hint(
+              `按近 30 天日均 ${Math.round(dailyAvg).toLocaleString()} 字估算，剩余 ${remain.toLocaleString()} 字约需 ${Math.round(
+                daysLeft / 365
+              )} 年；先把日均提上来，进度才看得见。`
+            )
+          } else {
+            const eta = new Date(Date.now() + daysLeft * 86400000)
+            const d = `${eta.getFullYear()}-${String(eta.getMonth() + 1).padStart(2, '0')}-${String(eta.getDate()).padStart(2, '0')}`
+            hint(
+              `按近 30 天日均 ${Math.round(dailyAvg).toLocaleString()} 字估算，预计 ${d} 完稿。`
+            )
+          }
         }
       } catch {
         /* 统计文件尚未创建时忽略 */
@@ -910,7 +944,8 @@ export class HomeView extends ItemView {
       const bar = row.createDiv({ cls: 'mazi-home-plan-bar' })
       const fill = bar.createDiv({ cls: 'mazi-home-plan-bar-fill' })
       fill.style.width = `${Math.max(2, (words / maxWords) * 100)}%`
-      if (chapterGoal > 0 && words < chapterGoal) fill.addClass('is-below')
+      // 未开始的 0 字章节不标红；只有写了但没到目标才用警示色
+      if (chapterGoal > 0 && words > 0 && words < chapterGoal) fill.addClass('is-below')
       row.createEl('span', {
         cls: 'mazi-home-plan-words',
         text: `${words.toLocaleString()} 字`

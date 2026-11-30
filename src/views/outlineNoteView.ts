@@ -4,18 +4,21 @@ import {
   Notice,
   setIcon,
   TFile,
+  TFolder,
   WorkspaceLeaf
 } from 'obsidian'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
 import { listVolumes } from '../utils/chapterOutlineSync'
+import { formatVolumeName, parseName } from '../utils/chapterNaming'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
   OutlineNoteLine,
   makeOutlineBlockId,
   moveLineSubtree,
   outlineLinesToTree,
+  splitBlockTitle,
   wikiTargetBasename
 } from '../utils/outlineNoteModel'
 import {
@@ -295,6 +298,17 @@ export class OutlineNoteView extends ItemView {
       this.clearDropHint()
       void this.moveAndSync(dragId, line.id, before)
     })
+
+    // 整篇标题块（首行、depth=0、且下面有子块）在批量转章节时会被跳过，
+    // 但外观与普通块一样容易让人困惑「为什么第一块没转」，这里加个浅色「标题」徽标。
+    const isTitleRoot =
+      line.depth === 0 &&
+      this.lines[0]?.id === line.id &&
+      this.lines.some((l) => l.depth > 0)
+    if (isTitleRoot) {
+      const tag = row.createEl('span', { cls: 'mazi-onote-title-tag', text: '标题' })
+      tag.setAttribute('title', '整篇笔记的标题块：批量转章节时会跳过，不单独建章；概要请写到子块')
+    }
 
     const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
     bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
@@ -663,14 +677,13 @@ export class OutlineNoteView extends ItemView {
     return parts.join('\n')
   }
 
-  /** 选目标卷：列 chapterRoot 下的直接子文件夹；记住上次选择 */
+  /**
+   * 选目标卷：列 chapterRoot 下的直接子文件夹；记住上次选择。
+   * 弹窗内支持「＋ 新建卷…」，长篇分卷时不必先退出到章节树建卷。
+   */
   private pickVolume(): Promise<import('obsidian').TFolder | null> {
     const chapterRoot = this.plugin.chapterRootPath()
     const volumes = listVolumes(this.app, chapterRoot)
-    if (volumes.length === 0) {
-      new Notice('还没有卷，请先到章节树新建一卷')
-      return Promise.resolve(null)
-    }
     // 上次选过的卷排到最前，仍可重新选
     if (this.lastVolumePath) {
       volumes.sort((a, b) => {
@@ -680,10 +693,27 @@ export class OutlineNoteView extends ItemView {
       })
     }
     return new Promise((resolve) => {
-      new PickVolumeForChapterModal(this.app, volumes, (volume) => {
-        this.lastVolumePath = volume.path
-        resolve(volume)
-      }).open()
+      new PickVolumeForChapterModal(
+        this.app,
+        volumes,
+        (volume) => {
+          this.lastVolumePath = volume.path
+          resolve(volume)
+        },
+        async (title) => {
+          const order =
+            volumes.reduce((max, v) => Math.max(max, parseName(v.name).order), 0) + 1
+          const name = formatVolumeName(order, title)
+          try {
+            const folder = await this.app.vault.createFolder(`${chapterRoot}/${name}`)
+            new Notice(`已新建卷：${name}`)
+            return folder instanceof TFolder ? folder : null
+          } catch (err) {
+            new Notice(`新建卷失败：${(err as Error).message}`)
+            return null
+          }
+        }
+      ).open()
     })
   }
 
@@ -693,15 +723,23 @@ export class OutlineNoteView extends ItemView {
     volume: import('obsidian').TFolder,
     wordCountField: string
   ): Promise<TFile> {
-    const title = (line.text || '').trim() || '新章节'
+    // 块文字若是「章名：概要」写法，自动拆成纯标题 + 概要，避免整段（含：。）进文件名
+    const { title: rawTitle, summary } = splitBlockTitle(line.text || '')
+    const title = rawTitle || '新章节'
     const body = this.collectBlockBody(line)
+    // collectBlockBody 首行就是块文字（= 标题），从正文草稿里去掉，避免与 H1 重复；
+    // 拆出概要时用「本章概要：…」占首行，卷大纲会据此取概要。
+    const rest = body.split('\n').slice(1).join('\n').trim()
+    const bodyForChapter = summary
+      ? [`本章概要：${summary}`, rest].filter(Boolean).join('\n')
+      : rest
     const noteName = this.currentFile!.basename
     const backlink = `[[${noteName}#^${line.id}]]`
     const result = await expandChapterFromCard({
       app: this.app,
       cardId: line.id,
       cardTitle: title,
-      cardBody: body,
+      cardBody: bodyForChapter,
       volumeFolder: volume,
       chapterRoot: this.plugin.chapterRootPath(),
       wordCountField,
@@ -767,7 +805,17 @@ export class OutlineNoteView extends ItemView {
       return
     }
     const preview = targets.slice(0, 5).map((l) => l.text.trim()).join('、')
-    if (!confirm(`将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`)) return
+    const splitCount = targets.filter((l) => splitBlockTitle(l.text || '').summary).length
+    const splitTip =
+      splitCount > 0
+        ? `\n\n其中 ${splitCount} 个块含「：」或「。」，会自动把分隔符前当作章名、后面当作概要（正文首行写「本章概要：…」）。想完全自定义标题，请让块只写章名、概要放子块。`
+        : ''
+    if (
+      !confirm(
+        `将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}${splitTip}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`
+      )
+    )
+      return
 
     const volume = await this.pickVolume()
     if (!volume) return

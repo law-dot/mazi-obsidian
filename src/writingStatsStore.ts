@@ -11,6 +11,11 @@ export interface WritingStats {
   daily: Record<string, number>
   /** 每日目标字数 */
   goal: number
+  /**
+   * 当天发生过章节结构变化（新建 / 删除 / 批量导入 / 批量转章节）的日期。
+   * 用于在「今日新增」旁标注「含导入」，避免把外部建章的字数误当成手写。
+   */
+  structuralDates?: string[]
 }
 
 const BLOCK_NAME = 'mazi-writing-stats'
@@ -58,7 +63,10 @@ export class WritingStatsStore {
       const parsed = JSON.parse(match[1]) as WritingStats
       return {
         daily: parsed.daily || {},
-        goal // goal 以 settings 为准，不读文件
+        goal, // goal 以 settings 为准，不读文件
+        structuralDates: Array.isArray(parsed.structuralDates)
+          ? parsed.structuralDates.filter((d) => typeof d === 'string')
+          : []
       }
     } catch (err) {
       warnMaziCorrupt('码字统计', err)
@@ -91,13 +99,31 @@ export class WritingStatsStore {
     await this.app.vault.create(path, `# 码字统计\n\n${block}\n`)
   }
 
-  /** 记录一次"当前总字数"快照（覆盖当日） */
-  recordSnapshot(totalWords: number): Promise<void> {
+  /**
+   * 记录一次"当前总字数"快照（覆盖当日）。
+   * structural=true 表示这次快照由章节结构变化（新建 / 删除 / 批量导入）触发，
+   * 会在当日打上标记，「今日新增」据此显示「含导入」，与真实手写区分开。
+   */
+  recordSnapshot(totalWords: number, structural = false): Promise<void> {
     return this.transact(async () => {
       const stats = await this.load()
-      stats.daily[todayKey()] = totalWords
+      const key = todayKey()
+      stats.daily[key] = totalWords
+      if (structural) {
+        const list = stats.structuralDates || []
+        if (!list.includes(key)) {
+          // 只保留最近 90 天，避免文件无限增长
+          stats.structuralDates = [...list, key].slice(-90)
+        }
+      }
       await this.persist(stats)
     })
+  }
+
+  /** 指定日期是否发生过章节结构变化（默认今天），用于「今日新增」的导入标注 */
+  async hasStructuralChange(dateKey = todayKey()): Promise<boolean> {
+    const stats = await this.load()
+    return (stats.structuralDates || []).includes(dateKey)
   }
 
   /**

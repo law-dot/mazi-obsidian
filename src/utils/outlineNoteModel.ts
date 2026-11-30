@@ -251,3 +251,26 @@ export function wikiTargetBasename(target: string): string {
   const slash = t.lastIndexOf('/')
   return (slash >= 0 ? t.slice(slash + 1) : t).replace(/\.md$/i, '')
 }
+
+/**
+ * 把「章名：概要」这类写法的块文字拆成「标题 + 概要」。
+ *
+ * 背景：批量转章节时块文字会整体当作章节标题。若用户按「雨夜：沈砚在渡口遇见旧人。」
+ * 的习惯书写，文件名 / H1 就会带上一整段（含冒号句号），既难读又难维护。
+ * 这里做温和拆分：只认「：」「:」「。」，且分隔符前标题不超过 30 字才拆；
+ * 否则原样返回，避免误伤正常的长标题。
+ */
+export function splitBlockTitle(text: string): { title: string; summary: string } {
+  const raw = (text || '').trim()
+  if (!raw) return { title: '', summary: '' }
+  const MAX_TITLE_LEN = 30
+  for (const sep of ['：', ':', '。']) {
+    const idx = raw.indexOf(sep)
+    if (idx <= 0) continue
+    const head = raw.slice(0, idx).trim()
+    const tail = raw.slice(idx + sep.length).trim()
+    if (!head || head.length > MAX_TITLE_LEN || !tail) continue
+    return { title: head, summary: tail }
+  }
+  return { title: raw, summary: '' }
+}

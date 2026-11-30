@@ -106,7 +106,7 @@ import { chapterTitle, formatChapterName, parseName } from './utils/chapterNamin
 const VIEW_LABELS: Record<string, string> = {
   [VIEW_TYPE_HOME]: '写作首页',
   [VIEW_TYPE_CHAPTER_TREE]: '章节树',
-  [VIEW_TYPE_OUTLINE]: '大纲',
+  [VIEW_TYPE_OUTLINE]: '章节大纲',
   [VIEW_TYPE_OUTLINE_NOTE]: '大纲笔记',
   [VIEW_TYPE_CARDS]: '角色卡片',
   [VIEW_TYPE_GRAPH]: '关系图谱',
@@ -239,6 +239,11 @@ export default class MaziPlugin extends Plugin {
   /** 全库总字数快照：聚合值只需一个全局定时器 */
   private statsTimer: number | null = null
   private statsTask: (() => Promise<void>) | null = null
+  /**
+   * 下次快照是否来自章节结构变化（新建/删除/批量导入）。
+   * 消费式标记：写快照时读出并清零，供「今日新增」标注「含导入」使用。
+   */
+  private pendingStructuralMark = false
   /**
    * 全书字数基线：path -> 实时正文字数。启动时 / 章节结构变化后全量重建一次，
    * 编辑时只对当前章做「新字数 - 旧字数」的增量更新，不再每次遍历读全书。
@@ -461,8 +466,19 @@ export default class MaziPlugin extends Plugin {
         (!!file.path && this.isChapterPath(file.path)) ||
         (!!oldPath && this.isChapterPath(oldPath))
       if (!isChapter) return
+      // 章节改名 / 移动时，把快照目录跟着改，否则旧目录会变成堆在快照根目录的孤儿
+      if (
+        oldPath &&
+        file.path &&
+        this.isChapterPath(oldPath) &&
+        this.isChapterPath(file.path)
+      ) {
+        void this.snapshotStore.renameChapterDir(oldPath, file.path)
+      }
       this.chapterStats?.invalidate()
       this.invalidateWordBaseline()
+      // 打上结构变化标记：这次快照带来的字数变化属于「导入/建章」，不是手写
+      this.pendingStructuralMark = true
       // 复用共享的 1800ms 防抖：批量建章只重写一次今日快照，再刷新首页
       this.scheduleStatsSnapshot(() => this.recordSnapshot())
     }
@@ -594,17 +610,19 @@ export default class MaziPlugin extends Plugin {
       }
     })
 
+    // 清理孤儿快照目录：只列出并确认，绝不自动删用户的历史版本
+    this.addCommand({
+      id: 'clean-orphan-snapshots',
+      name: '清理孤儿快照文件夹',
+      callback: () => void this.cleanOrphanSnapshots()
+    })
+
     // 灵感速记：打开面板
     this.addCommand({
       id: 'open-inspiration',
       name: '打开灵感速记',
-      callback: () => {
-        void this.app.workspace.getRightLeaf(false)!.setViewState({
-          type: VIEW_TYPE_INSPIRATION,
-          active: true
-        })
-        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
-      }
+      // 走统一的 activateView：已有同面板则激活复用，不重复开新标签
+      callback: () => void this.activateView(VIEW_TYPE_INSPIRATION, 'right')
     })
 
     // 灵感速记：快速记录（弹窗，可绑全局快捷键）
@@ -725,39 +743,21 @@ export default class MaziPlugin extends Plugin {
     this.addCommand({
       id: 'open-consistency',
       name: '打开一致性检查',
-      callback: () => {
-        void this.app.workspace.getRightLeaf(false)!.setViewState({
-          type: VIEW_TYPE_CONSISTENCY,
-          active: true
-        })
-        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
-      }
+      callback: () => void this.activateView(VIEW_TYPE_CONSISTENCY, 'right')
     })
 
     // 故事节拍表：打开面板
     this.addCommand({
       id: 'open-beat-sheet',
       name: '打开故事节拍表',
-      callback: () => {
-        void this.app.workspace.getRightLeaf(false)!.setViewState({
-          type: VIEW_TYPE_BEAT_SHEET,
-          active: true
-        })
-        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
-      }
+      callback: () => void this.activateView(VIEW_TYPE_BEAT_SHEET, 'right')
     })
 
     // 章节回收站：打开面板
     this.addCommand({
       id: 'open-recycle-bin',
       name: '打开章节回收站',
-      callback: () => {
-        void this.app.workspace.getRightLeaf(false)!.setViewState({
-          type: VIEW_TYPE_RECYCLE_BIN,
-          active: true
-        })
-        this.app.workspace.revealLeaf(this.app.workspace.getRightLeaf(false)!)
-      }
+      callback: () => void this.activateView(VIEW_TYPE_RECYCLE_BIN, 'right')
     })
 
     // 导出当前卷（基于当前激活的章节文件所在卷）
@@ -1118,7 +1118,10 @@ export default class MaziPlugin extends Plugin {
         const n = countWords(await this.app.vault.read(changedFile))
         total = this.applyWordDelta(changedFile.path, n)
       }
-      await this.writingStatsStore.recordSnapshot(total)
+      // 消费结构变化标记：本次快照是否由建章/删章/批量导入触发
+      const structural = this.pendingStructuralMark
+      this.pendingStructuralMark = false
+      await this.writingStatsStore.recordSnapshot(total, structural)
       // 主动通知所有码字统计视图刷新（metadataCache 可能滞后，绕开它）
       this.refreshWritingStatsViews()
     } catch (err) {
@@ -1131,6 +1134,37 @@ export default class MaziPlugin extends Plugin {
     this.app.workspace.getLeavesOfType(VIEW_TYPE_HOME).forEach((leaf) => {
       ;(leaf.view as HomeView).debouncedRender()
     })
+  }
+
+  /**
+   * 清理「找不到对应章节」的快照文件夹（章节删除 / 改名残留）。
+   * 先扫描并弹确认，用户同意后才删除；只删快照根目录内的目录，不动任何章节正文。
+   */
+  async cleanOrphanSnapshots(): Promise<void> {
+    const files = this.app.vault
+      .getMarkdownFiles()
+      .filter((f) => this.isChapterPath(f.path))
+    const orphans = await this.snapshotStore.findOrphanDirs(files)
+    if (orphans.length === 0) {
+      new Notice('没有发现孤儿快照文件夹')
+      return
+    }
+    const preview = orphans
+      .slice(0, 8)
+      .map((p) => p.split('/').pop())
+      .join('\n')
+    const ok = confirm(
+      `发现 ${orphans.length} 个孤儿快照文件夹（对应章节已删除或改名）：\n${preview}${
+        orphans.length > 8 ? '\n…' : ''
+      }\n\n里面是旧版本备份，删除后无法恢复。确定清理吗？`
+    )
+    if (!ok) return
+    let removed = 0
+    for (const dir of orphans) {
+      await this.snapshotStore.removeSnapshotDir(dir)
+      removed++
+    }
+    new Notice(`已清理 ${removed} 个孤儿快照文件夹`)
   }
 
   /** 编辑器实时快照：当前章用 editor.getValue()，其余章复用字数基线，只读当前章 */
@@ -1172,7 +1206,7 @@ export default class MaziPlugin extends Plugin {
         updated++
       }
       if (updated > 0) {
-        console.info(`[mazi] 已为 ${updated} 个章节补算字数`)
+        console.debug(`[mazi] 已为 ${updated} 个章节补算字数`)
         await this.recordSnapshot()
       }
     } catch (err) {
@@ -1191,6 +1225,16 @@ export default class MaziPlugin extends Plugin {
   /** 导出全书为单个 txt。首页按钮 / 命令面板 / 全部功能菜单共用。 */
   async exportWholeBook(): Promise<void> {
     const chapterRoot = this.chapterRootPath()
+    // 书名取自项目名，仍是默认值时先提醒确认，避免导出成品书名是《示例项目》
+    const projectName = this.data.settings.projectName?.trim() || ''
+    if (!projectName || projectName === '示例项目') {
+      const ok = confirm(
+        '当前书名仍是默认的「示例项目」，导出的书名会直接用它。\n' +
+          '想换书名请先在插件设置里修改「项目名」，再重新导出。\n\n' +
+          '仍要继续导出吗？'
+      )
+      if (!ok) return
+    }
     const output = `${this.data.settings.exportRoot || '小说/导出'}/全书.txt`
     try {
       const r = await this.exporter.exportWholeBook(
@@ -1455,8 +1499,16 @@ export default class MaziPlugin extends Plugin {
 
         const path = this.navHistory.pathFor(type)
         const prev: NavEntry | null = path.length >= 2 ? path[path.length - 2] : null
+        // 面包屑：用最新 VIEW_LABELS 取名字（末段与标签名一致），并折叠相邻重复项，
+        // 否则来回切换面板会累积成「写作首页 › 章节树 › 写作首页 › 写作首页」。
+        const seq: string[] = []
+        for (const e of path) {
+          const label = VIEW_LABELS[e.type] ?? e.label
+          if (seq.length === 0 || seq[seq.length - 1] !== label) seq.push(label)
+        }
+        const shown = seq.length > 5 ? ['…', ...seq.slice(-4)] : seq
         const crumb =
-          path.map((e) => e.label).join(' › ') || VIEW_LABELS[type] || type
+          shown.join(' › ') || VIEW_LABELS[type] || type
 
         let nav = header.querySelector(':scope > .mazi-nav') as HTMLElement | null
         if (!nav) {

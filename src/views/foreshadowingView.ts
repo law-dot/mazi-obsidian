@@ -23,6 +23,11 @@ export class ForeshadowingModal extends Modal {
   private note: string
   private chapterPath: string
   private chapterName: string
+  private readonly heading: string
+  private readonly editableContent: boolean
+  private readonly pickChapter?: (
+    cb: (file: { name: string; path: string }) => void
+  ) => void
 
   constructor(
     app: ForeshadowingModal['app'],
@@ -31,9 +36,16 @@ export class ForeshadowingModal extends Modal {
       sourceChapter: { name: string; path: string }
       content: string
       note?: string
+      /** true 时正文内容可编辑（右栏新建用）；默认 false（右键选中文字用） */
+      editableContent?: boolean
+      /** 提供后「来源章节」可点选（右栏新建用） */
+      pickChapter?: (cb: (file: { name: string; path: string }) => void) => void
     }
   ) {
     super(app)
+    this.heading = options.heading
+    this.editableContent = options.editableContent === true
+    this.pickChapter = options.pickChapter
     this.chapterName = options.sourceChapter.name
     this.chapterPath = options.sourceChapter.path
     this.content = options.content
@@ -43,21 +55,47 @@ export class ForeshadowingModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this
     contentEl.addClass('mazi-foreshadowing-modal')
-    titleEl.setText('加入伏笔')
+    titleEl.setText(this.heading || '加入伏笔')
 
-    const contentBox = contentEl.createDiv({ cls: 'mazi-foreshadowing-content' })
-    contentBox.createDiv({
-      cls: 'mazi-foreshadowing-content-label',
-      text: '正文中选中的文字'
-    })
-    contentBox.createDiv({ cls: 'mazi-foreshadowing-content-quote', text: this.content })
+    if (this.editableContent) {
+      new Setting(contentEl)
+        .setName('伏笔描述 *')
+        .setDesc('那句没说透的话、那件不起眼的物件…')
+        .addTextArea((area) => {
+          area.inputEl.rows = 3
+          area
+            .setPlaceholder('例如：老匠人临走前多看了一眼那盏灯')
+            .setValue(this.content)
+            .onChange((value) => (this.content = value))
+        })
+    } else {
+      const contentBox = contentEl.createDiv({ cls: 'mazi-foreshadowing-content' })
+      contentBox.createDiv({
+        cls: 'mazi-foreshadowing-content-label',
+        text: '正文中选中的文字'
+      })
+      contentBox.createDiv({ cls: 'mazi-foreshadowing-content-quote', text: this.content })
+    }
 
-    new Setting(contentEl)
-      .setName('来源章节')
-      .setDesc('修改前请确认无误')
-      .addText((text) =>
-        text.setValue(this.chapterName).setDisabled(true)
-      )
+    if (this.pickChapter) {
+      const setting = new Setting(contentEl)
+        .setName('来源章节 *')
+        .setDesc(this.chapterName || '未选择')
+        .addButton((btn) =>
+          btn.setButtonText('选择章节').onClick(() => {
+            this.pickChapter!((file) => {
+              this.chapterName = file.name
+              this.chapterPath = file.path
+              setting.setDesc(file.name)
+            })
+          })
+        )
+    } else {
+      new Setting(contentEl)
+        .setName('来源章节')
+        .setDesc('修改前请确认无误')
+        .addText((text) => text.setValue(this.chapterName).setDisabled(true))
+    }
 
     new Setting(contentEl).setName('备注（可选）').addTextArea((area) =>
       area
@@ -78,7 +116,11 @@ export class ForeshadowingModal extends Modal {
 
   protected submit(): void {
     if (!this.content.trim()) {
-      new Notice('没有选中的文字')
+      new Notice(this.editableContent ? '请填写伏笔描述' : '没有选中的文字')
+      return
+    }
+    if (!this.chapterPath) {
+      new Notice('请选择来源章节')
       return
     }
     const item: Foreshadowing = {
@@ -268,10 +310,44 @@ export class ForeshadowingView extends ItemView {
     }
 
     const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
+    // 右栏直接新建伏笔，不必先去章节大纲登记或选中正文右键
+    const newBtn = actions.createEl('button', { cls: 'mazi-icon-button' })
+    setIcon(newBtn, 'plus')
+    newBtn.setAttribute('aria-label', '新建伏笔')
+    newBtn.title = '新建伏笔（不用先选中正文）'
+    newBtn.addEventListener('click', () => this.openNewForeshadowing())
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
     refresh.setAttribute('aria-label', '从文件重新读取')
     refresh.addEventListener('click', () => this.reload())
+  }
+
+  /** 右栏「新建伏笔」：描述可手写，来源章节可选（默认带上当前打开的章节） */
+  private openNewForeshadowing(): void {
+    const active = this.app.workspace.getActiveFile()
+    const preset =
+      active && this.plugin.isChapterPath(active.path)
+        ? { name: active.basename, path: active.path }
+        : { name: '', path: '' }
+    const modal = new ForeshadowingModal(this.app, {
+      heading: '新建伏笔',
+      sourceChapter: preset,
+      content: '',
+      editableContent: true,
+      pickChapter: (cb) => {
+        new ChapterPickerModal(
+          this.app,
+          (file: TFile) => cb({ name: file.basename, path: file.path }),
+          (path: string) => this.plugin.isChapterPath(path)
+        ).open()
+      }
+    })
+    modal.submitHandler = (item) => {
+      this.items = [item, ...this.items]
+      this.render()
+      void this.scheduleSave()
+    }
+    modal.open()
   }
 
   private renderCard(parent: HTMLElement, item: Foreshadowing): void {

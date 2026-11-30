@@ -57,12 +57,29 @@ export class SnapshotStore {
     return filePath.replace(/\//g, '__').replace(/\.md$/i, '')
   }
 
-  /** 新版目录名：截断 + 路径哈希，既避开长文件名又不会重名 */
+  /**
+   * 旧版目录名（0.0.73 及以前）：未清洗 wiki 符号。
+   * 保留它只为读取历史快照目录，新写入一律走 encode()。
+   */
+  private encodeLegacy(filePath: string): string {
+    const base = filePath.replace(/\.md$/i, '').replace(/[\\/]/g, '__').slice(0, 80)
+    return `${base}__${shortHash(filePath)}`
+  }
+
+  /**
+   * 新版目录名：截断 + 路径哈希，既避开长文件名又不会重名。
+   * 额外清洗文件名非法 / 易混淆字符 —— 转链接后章节标题可能残留
+   * `[[阿槿]]`、`|`、`#`、`^` 等 wiki 符号，落在目录名里既难看又可能触发同步问题。
+   */
   private encode(filePath: string): string {
-    const base = filePath
-      .replace(/\.md$/i, '')
-      .replace(/[\\/]/g, '__')
-      .slice(0, 80)
+    const base =
+      filePath
+        .replace(/\.md$/i, '')
+        .replace(/[\\/]/g, '__')
+        .replace(/[\[\]{}|#^:*?"<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80) || 'snapshot'
     return `${base}__${shortHash(filePath)}`
   }
 
@@ -115,8 +132,9 @@ export class SnapshotStore {
   /** 列出某章的所有快照，按时间倒序（含旧目录兼容） */
   async list(filePath: string): Promise<SnapshotMeta[]> {
     const found: SnapshotMeta[] = []
-    // 1) 新版目录 + 迁移时保留旧编码的目录
+    // 1) 新版（已清洗）目录 + 旧版（含 wiki 符号）目录 + 更早的无哈希编码目录
     found.push(...(await this.listDir(this.chapterDir(filePath))))
+    found.push(...(await this.listDir(`${this.root}/${this.encodeLegacy(filePath)}`)))
     found.push(...(await this.listDir(`${this.root}/${this.legacyEncode(filePath)}`)))
     // 2) 旧插件目录始终参与读取：即使库内已有新快照、旧目录里还有未迁移的
     //    历史版本，也不能让它们「凭空消失」。迁移副本与原件时间戳相同，按 ts 去重。
@@ -197,6 +215,67 @@ export class SnapshotStore {
   async count(filePath: string): Promise<number> {
     const list = await this.list(filePath)
     return list.length
+  }
+
+  /**
+   * 章节重命名 / 移动后，把对应快照目录跟着改名。
+   * 目标目录已存在时把旧目录里的文件并入（同名时间戳跳过），避免同一章出现两份历史；
+   * 不跟随改名的话，旧目录会变成「找不到章节的孤儿」，长篇下会不断堆积。
+   */
+  renameChapterDir(oldPath: string, newPath: string): Promise<void> {
+    return this.queue.run(async () => {
+      const adapter = this.app.vault.adapter
+      const to = `${this.root}/${this.encode(newPath)}`
+      const froms = [
+        `${this.root}/${this.encodeLegacy(oldPath)}`,
+        `${this.root}/${this.legacyEncode(oldPath)}`
+      ]
+      for (const from of froms) {
+        if (from === to) continue
+        if (!(await adapter.exists(from))) continue
+        if (!(await adapter.exists(to))) {
+          await adapter.rename(from, to).catch(() => {})
+          continue
+        }
+        const { files } = await adapter.list(from)
+        for (const f of files) {
+          const name = f.split('/').pop()!
+          if (!/^\d+\.md$/.test(name)) continue
+          try {
+            if (await adapter.exists(`${to}/${name}`)) continue
+            await adapter.rename(f, `${to}/${name}`)
+          } catch (err) {
+            console.warn('[mazi] 合并快照文件失败', f, err)
+          }
+        }
+        await adapter.rmdir(from, true).catch(() => {})
+      }
+    })
+  }
+
+  /**
+   * 找出快照根目录下「找不到对应章节」的文件夹：
+   * 章节删除、改名未跟随、历史脏名残留都会留下这种孤儿目录。
+   * 只读扫描，绝不删除；是否清理由用户在「清理孤儿快照」命令里确认。
+   */
+  async findOrphanDirs(chapterFiles: TFile[]): Promise<string[]> {
+    const adapter = this.app.vault.adapter
+    if (!(await adapter.exists(this.root))) return []
+    const { folders } = await adapter.list(this.root)
+    const known = new Set<string>()
+    for (const f of chapterFiles) {
+      known.add(`${this.root}/${this.encode(f.path)}`)
+      known.add(`${this.root}/${this.encodeLegacy(f.path)}`)
+      known.add(`${this.root}/${this.legacyEncode(f.path)}`)
+    }
+    return folders.filter((dir) => !known.has(dir))
+  }
+
+  /** 递归删除一个快照文件夹；只允许删快照根目录下的子目录，防止误删 */
+  async removeSnapshotDir(dir: string): Promise<void> {
+    const root = this.root
+    if (dir === root || !dir.startsWith(`${root}/`)) return
+    await this.app.vault.adapter.rmdir(dir, true).catch(() => {})
   }
 
   /**

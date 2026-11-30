@@ -869,6 +869,7 @@ textarea.mazi-auto-grow {
 
 .mazi-foreshadowing-card-body {
   flex: 1;
+  min-width: 0; /* 允许在窄右栏里收缩换行，而不是把操作按钮挤出去 */
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -3528,6 +3529,19 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   margin-right: 4px;
 }
 .mazi-onote-converted-icon svg { width: 13px; height: 13px; }
+/* 整篇标题块徽标：提示这一块批量转章节时会被跳过 */
+.mazi-onote-title-tag {
+  flex: 0 0 auto;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 5px;
+  margin-right: 4px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--mazi-border, var(--background-modifier-border));
+  user-select: none;
+}
 .mazi-onote-drop-hint {
   position: fixed;
   height: 2px;
@@ -3635,3 +3649,16 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   border-color: var(--mazi-border);
 }
 .mazi-home-completion-tip { margin-top: 10px; }
+
+/* ========== 选卷弹窗：就地新建卷 ========== */
+.mazi-volume-create-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px 6px;
+}
+.mazi-volume-create-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
