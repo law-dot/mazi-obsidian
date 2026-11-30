@@ -33,10 +33,6 @@ import {
   parseName
 } from '../utils/chapterNaming'
 import { reorderChapterFiles } from '../utils/chapterReorder'
-import {
-  syncNoteBlocksAfterChapterReorder as syncNoteBlocks
-} from '../utils/outlineNoteSync'
-import { VIEW_TYPE_OUTLINE_NOTE } from './outlineNoteView'
 
 export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
 
@@ -722,45 +718,14 @@ export class ChapterTreeView extends ItemView {
     if (oldIdx === newIdx) return
 
     try {
-      // 两阶段重命名 + 卷大纲重建统一交给公共工具，供章节树与大纲笔记双向联动复用
+      // 两阶段重命名 + 卷大纲重建统一交给公共工具。
+      // 单向方案：章节树是转换后的唯一维护真源，重排只影响章节自身，不回写大纲笔记。
       const volPath = vol.folder.path
-      const newNames = await reorderChapterFiles(this.app, volPath, arr)
-      if (newNames) {
-        // 章节顺序变动后，同步"由大纲笔记转来"的块在笔记里的位置（方向 A）
-        await this.syncNoteBlocksAfterChapterReorder(volPath, arr, newNames)
-      }
+      await reorderChapterFiles(this.app, volPath, arr)
       new Notice('章节顺序已更新')
     } catch (err) {
       new Notice(`排序失败：${(err as Error).message}`)
       await this.scanAndRender()
-    }
-  }
-
-  /**
-   * 方向 A：章节重排后，把"由大纲笔记转来"的块在笔记里按新顺序重排，
-   * 并把块尾章节链接同步为改名后的新章节名。
-   * 失败不阻断章节重排本身（联动是增强，不是依赖）。
-   */
-  private async syncNoteBlocksAfterChapterReorder(
-    _volPath: string,
-    orderedChapters: TFile[],
-    newNames: string[]
-  ): Promise<void> {
-    try {
-      await syncNoteBlocks(
-        this.app,
-        this.plugin.outlineNoteStore,
-        orderedChapters,
-        newNames
-      )
-      // 同步是写到磁盘的；若大纲笔记视图正开着，它内存里还是旧顺序/旧章节名，
-      // 之后一次编辑的防抖保存就会把同步结果覆盖掉。主动让它丢弃内存并从磁盘重载。
-      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_OUTLINE_NOTE)) {
-        const view = leaf.view as unknown as { refreshFromSync?: () => Promise<void> }
-        if (typeof view.refreshFromSync === 'function') await view.refreshFromSync()
-      }
-    } catch (err) {
-      console.warn('[chapter-tree] 同步大纲笔记块顺序失败', err)
     }
   }
 

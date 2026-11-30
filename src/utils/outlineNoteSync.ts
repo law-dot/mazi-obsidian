@@ -3,11 +3,13 @@ import type { OutlineNoteStore } from '../outlineNoteStore'
 import { isVolumeOutlinePath } from './volumeOutline'
 
 /**
- * 大纲笔记 ↔ 章节 双向联动的解析/同步逻辑。
+ * 【0.0.71 起已废弃，勿调用】大纲笔记 ↔ 章节的双向联动逻辑。
  *
- * 锚点：章节 frontmatter 的「大纲块」= `[[笔记名#^o-xxx]]`。
- * 方向 A（章节拖动→笔记）：章节顺序变了，把对应笔记里的块按新顺序重排。
- * 方向 B（笔记拖动→章节）：块顺序变了，把对应章节按顺序重排（按卷分组）。
+ * 单向方案拍板后，大纲笔记=设计期、章节大纲=维护期唯一真源，转换即交接，
+ * 两个方向都不再自动同步。本文件仅保留作历史参考，没有任何调用点。
+ * 保留原因：万一日后要恢复联动，这里的 frontmatter 块ID锚点解析仍有参考价值。
+ * 已知历史 bug：syncNoteBlocksAfterChapterReorder 里 newNames[i] 用过滤后数组下标
+ * 索引全量数组，夹有未转换章节时会串名——这也是放弃双向的原因之一。
  */
 
 export interface ChapterBlockRef {

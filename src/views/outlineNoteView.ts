@@ -10,18 +10,14 @@ import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
 import { listVolumes } from '../utils/chapterOutlineSync'
-import { isVolumeOutlinePath } from '../utils/volumeOutline'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
   OutlineNoteLine,
   makeOutlineBlockId,
   moveLineSubtree,
   outlineLinesToTree,
-  topLevelConvertedIds,
   wikiTargetBasename
 } from '../utils/outlineNoteModel'
-import { reorderChapterFiles } from '../utils/chapterReorder'
-import { mapBlocksToChapters } from '../utils/outlineNoteSync'
 import {
   computeTreeLayout,
   computeFitTransform,
@@ -136,14 +132,15 @@ export class OutlineNoteView extends ItemView {
   }
 
   /**
-   * 外部（章节大纲拖动等）同步写完笔记后调用：丢弃本视图可能过期的内存状态和待执行的
-   * 防抖保存，直接从磁盘重载。否则旧内存会在 400ms 后把同步结果覆盖回去。
+   * 刷新按钮：先把当前编辑落盘（不丢用户改动），再从磁盘重载显示。
+   * 单向方案下这里没有任何数据同步语义，只是让视图与 .md 文件重新对齐。
    */
-  async refreshFromSync(): Promise<void> {
-    window.clearTimeout(this.saveTimer)
+  async refreshFromDisk(): Promise<void> {
+    await this.flush()
     window.clearTimeout(this.reloadTimer)
     this.suppressModifyUntil = 0
     await this.reload()
+    new Notice('已从磁盘重新载入大纲笔记')
   }
 
   private render(): void {
@@ -165,7 +162,17 @@ export class OutlineNoteView extends ItemView {
     delBtn.disabled = !this.currentFile
     delBtn.addEventListener('click', () => void this.deleteNote())
 
+    const refreshBtn = actions.createEl('button', { text: '刷新' })
+    refreshBtn.disabled = !this.currentFile
+    refreshBtn.title = '从磁盘重新载入当前笔记（丢弃尚未保存的编辑，用于核对外部改动）'
+    refreshBtn.addEventListener('click', () => void this.refreshFromDisk())
+
     actions.createEl('span', { cls: 'mazi-onote-sep', text: '│' })
+
+    const batchBtn = actions.createEl('button', { text: '批量转章节' })
+    batchBtn.disabled = !this.currentFile
+    batchBtn.title = '把本篇尚未转换的块一次性转成章节（转换后请在章节大纲里维护）'
+    batchBtn.addEventListener('click', () => void this.batchConvertToChapters())
 
     const listBtn = actions.createEl('button', { text: '幕布' })
     listBtn.toggleClass('mod-cta', this.mode === 'list')
@@ -233,7 +240,7 @@ export class OutlineNoteView extends ItemView {
 
   private renderList(root: HTMLElement): void {
     const hint = root.createDiv({ cls: 'mazi-onote-tip' })
-    hint.textContent = 'Tab 缩进 · Shift+Tab 反缩进 · Enter 新建同级 · 空行 Backspace 删除 · 每行可直接改文字'
+    hint.textContent = 'Tab 缩进 · Shift+Tab 反缩进 · Enter 新建同级 · 空行 Backspace 删除 · 草稿成形后用「批量转章节」导入；转换后请在章节大纲里维护'
 
     const board = root.createDiv({ cls: 'mazi-onote-list' })
     if (this.lines.length === 0) {
@@ -295,8 +302,8 @@ export class OutlineNoteView extends ItemView {
     // 已转章节：用 link 图标替代裸字符，悬浮显示目标章节（不再显示 ^o-xxx 串）
     if (line.chapterLink) {
       const badge = row.createEl('span', { cls: 'mazi-onote-converted-icon' })
-      setIcon(badge, 'link')
-      badge.setAttribute('title', `已转成章节：${wikiTargetBasename(line.chapterLink)}`)
+      setIcon(badge, 'check')
+      badge.setAttribute('title', `已转成章节「${wikiTargetBasename(line.chapterLink)}」；本块仅作溯源记录，后续请在章节大纲里维护`)
     }
 
     const text = row.createEl('div', {
@@ -324,7 +331,7 @@ export class OutlineNoteView extends ItemView {
     const convertBtn = actions.createEl('button', { cls: 'mazi-onote-icon' })
     setIcon(convertBtn, line.chapterLink ? 'external-link' : 'plus')
     if (line.chapterLink) {
-      convertBtn.title = `已转成章节 [[${line.chapterLink}]]，点击打开`
+      convertBtn.title = `已转成章节 [[${line.chapterLink}]]，点击打开；后续改动请在章节大纲里做`
       convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.openLinkedChapter(line) })
     } else {
       convertBtn.title = '把这一块转成正文里的章节卡片'
@@ -356,86 +363,16 @@ export class OutlineNoteView extends ItemView {
     this.dropHint?.remove()
   }
 
-  /** 移动块（连同子树）并写盘；若涉及已转换块则联动重排章节（方向 B） */
+  /**
+   * 移动块（连同子树）并写盘。单向方案下这里只改笔记自身：
+   * 大纲笔记是设计期工具，章节大纲是转换后的唯一维护真源，笔记拖动不再触发章节重排。
+   */
   private async moveAndSync(dragId: string, targetId: string, before: boolean): Promise<void> {
-    const prevConverted = topLevelConvertedIds(this.lines)
     const next = moveLineSubtree(this.lines, dragId, targetId, before)
     if (next.every((l, i) => l.id === this.lines[i].id)) return
     this.lines = next
     this.render()
-
-    // 关键：先立即落盘再重排章节。原实现用 400ms 防抖保存，章节两阶段重命名时
-    // Obsidian 会自动改写块尾 `→ [[章节名]]`，随后防抖保存用旧内存把改写结果覆盖掉，
-    // 块尾链接就停留在过期的章节名上，双向联动随之失效。
     await this.flush()
-
-    const nextConverted = topLevelConvertedIds(this.lines)
-    if (nextConverted.length >= 2 && prevConverted.join('|') !== nextConverted.join('|')) {
-      await this.syncChaptersFromNoteOrder(nextConverted)
-    }
-    // 章节改名会让 Obsidian 再次改写块尾链接；以磁盘为唯一真源重载，避免内存继续持有旧名。
-    await this.reload()
-  }
-
-  /**
-   * 方向 B：按笔记里已转换块的新顺序，重排对应章节（按卷分组，逐卷调用公共工具）。
-   *
-   * 章节定位走章节 frontmatter 的 `大纲块: [[笔记#^o-id]]`（块 ID 稳定锚点），
-   * 不读块尾 `→ [[章节名]]`：后者是可被重命名的文件名，且历史上被防抖保存覆盖过，
-   * 用 basename 反查会漏章节。
-   */
-  private async syncChaptersFromNoteOrder(orderedBlockIds: string[]): Promise<void> {
-    if (!this.currentFile) return
-    const blockToChapter = await mapBlocksToChapters(
-      this.app,
-      this.plugin.chapterRootPath(),
-      this.currentFile.basename
-    )
-
-    const byVolume = new Map<string, { file: TFile; blockId: string }[]>()
-    for (const blockId of orderedBlockIds) {
-      const f = blockToChapter.get(blockId)
-      if (!f?.parent) continue
-      const vol = f.parent.path
-      const list = byVolume.get(vol) ?? []
-      if (!list.some((x) => x.file.path === f.path)) list.push({ file: f, blockId })
-      byVolume.set(vol, list)
-    }
-    let changed = false
-    try {
-      for (const [vol, items] of byVolume) {
-        if (items.length < 2) continue
-        // 必须按「整卷」重排，不能只把笔记里那几章拎出来编号 1..N：
-        // 卷内还有别的章节时，那样会与它们的序号撞车，重命名直接失败。
-        // 做法：保留未转换章节的原有位置，把已转换章节按笔记顺序填回它们原先占的槽位。
-        const converted = items.map((x) => x.file)
-        const convertedPaths = new Set(converted.map((f) => f.path))
-        const volChapters = this.app.vault.getMarkdownFiles()
-          .filter((f) => f.parent?.path === vol && !isVolumeOutlinePath(f.path))
-          .sort((a, b) => a.basename.localeCompare(b.basename, 'zh-CN'))
-        let cursor = 0
-        const orderedAll = volChapters.map((f) => convertedPaths.has(f.path) ? converted[cursor++] : f)
-        if (orderedAll.length < 2) continue
-        // 重命名会就地改 TFile.path/basename，先存旧路径→块ID，用于回填块尾链接
-        const blockIdByOldPath = new Map(items.map((x) => [x.file.path, x.blockId] as const))
-        const oldPaths = orderedAll.map((f) => f.path)
-        const names = await reorderChapterFiles(this.app, vol, orderedAll)
-        if (!names) continue
-        changed = true
-        const newNameByOldPath = new Map(oldPaths.map((p, i) => [p, names[i]]))
-        // 同步内存里的章节链接；随后 reload 会以磁盘再校准一次
-        for (const [oldPath, blockId] of blockIdByOldPath) {
-          const newName = newNameByOldPath.get(oldPath)
-          if (!newName) continue
-          const line = this.lines.find((l) => l.id === blockId)
-          if (line) line.chapterLink = newName
-        }
-      }
-      if (changed) new Notice('已按大纲笔记顺序同步章节排序')
-    } catch (err) {
-      console.warn('[outline-note] 同步章节顺序失败', err)
-      new Notice('大纲笔记顺序已保存，但章节同步失败（可能章节已改名/移动）')
-    }
   }
 
   private onLineKey(e: KeyboardEvent, line: OutlineNoteLine, el: HTMLElement): void {
@@ -750,6 +687,33 @@ export class OutlineNoteView extends ItemView {
     })
   }
 
+  /** 建章的公共动作：建正文 + frontmatter 溯源 + 卷大纲 + 块尾标记；不 reload、不打开 */
+  private async createChapterFromLine(
+    line: OutlineNoteLine,
+    volume: import('obsidian').TFolder,
+    wordCountField: string
+  ): Promise<TFile> {
+    const title = (line.text || '').trim() || '新章节'
+    const body = this.collectBlockBody(line)
+    const noteName = this.currentFile!.basename
+    const backlink = `[[${noteName}#^${line.id}]]`
+    const result = await expandChapterFromCard({
+      app: this.app,
+      cardId: line.id,
+      cardTitle: title,
+      cardBody: body,
+      volumeFolder: volume,
+      chapterRoot: this.plugin.chapterRootPath(),
+      wordCountField,
+      snowflakePath: '',
+      backlinkField: '大纲块',
+      backlinkTarget: backlink
+    })
+    // 块尾写 → [[章节名]] 溯源标记（幂等，按 block id 定位）
+    await this.store().markConverted(this.currentFile!, line.id, result.file.basename)
+    return result.file
+  }
+
   private async convertLineToChapter(line: OutlineNoteLine): Promise<void> {
     if (line.chapterLink) { await this.openLinkedChapter(line); return }
     if (!this.currentFile) return
@@ -757,34 +721,73 @@ export class OutlineNoteView extends ItemView {
 
     const volume = await this.pickVolume()
     if (!volume) return
-
-    const title = (line.text || '').trim() || '新章节'
-    const body = this.collectBlockBody(line)
-    const noteName = this.currentFile.basename
-    const backlink = `[[${noteName}#^${line.id}]]`
     const wordCountField = this.plugin.data.settings.wordCountField || '字数'
 
     try {
-      const result = await expandChapterFromCard({
-        app: this.app,
-        cardId: line.id,
-        cardTitle: title,
-        cardBody: body,
-        volumeFolder: volume,
-        chapterRoot: this.plugin.chapterRootPath(),
-        wordCountField,
-        snowflakePath: '',
-        backlinkField: '大纲块',
-        backlinkTarget: backlink
-      })
-      // 块尾写 → [[章节名]] 标记（幂等，按 block id 定位）
-      await this.store().markConverted(this.currentFile, line.id, result.file.basename)
-      new Notice(`已转成章节：${result.file.basename}`)
+      const file = await this.createChapterFromLine(line, volume, wordCountField)
+      new Notice(`已转成章节：${file.basename}（后续请在章节大纲里维护）`)
       await this.reload()
       // 打开新章正文，并把章节大纲主面板刷新（vault create 事件已触发，无需手动）
-      void this.app.workspace.getLeaf(false).openFile(result.file)
+      void this.app.workspace.getLeaf(false).openFile(file)
     } catch (err) {
       new Notice(`转章节失败：${(err as Error).message}`)
+    }
+  }
+
+  /**
+   * 批量转换：把本篇所有未转换的块，按笔记里的先后顺序一次性转成章节。
+   * 一次性选卷；建章逐块进行，序号由 expandChapterFromCard 按卷内最大值递增，
+   * 因此笔记顺序 = 转换后的章节编号顺序。转换后两处分叉独立维护。
+   */
+  private async batchConvertToChapters(): Promise<void> {
+    if (!this.currentFile) return
+    await this.flush()
+    // 首行若是带子块的根块，视为整篇的标题（如「第一卷 想法」），不作为章节候选
+    const first = this.lines[0]
+    const titleRootId = first && first.depth === 0 && this.lines.some((l) => l.depth > 0)
+      ? first.id
+      : null
+    const candidates = this.lines.filter(
+      (l) => !l.chapterLink && (l.text || '').trim() && l.id !== titleRootId
+    )
+    // 父块被转换时，其子块已作为开篇草稿写入父章正文，不再单独建章，避免重复
+    const candidateIds = new Set(candidates.map((l) => l.id))
+    const targets: OutlineNoteLine[] = []
+    const ancestorStack: OutlineNoteLine[] = []
+    for (const line of this.lines) {
+      while (ancestorStack.length && ancestorStack[ancestorStack.length - 1].depth >= line.depth) {
+        ancestorStack.pop()
+      }
+      const hasConvertedAncestor = ancestorStack.some((a) => candidateIds.has(a.id))
+      if (candidateIds.has(line.id) && !hasConvertedAncestor) targets.push(line)
+      ancestorStack.push(line)
+    }
+    if (targets.length === 0) {
+      new Notice('本篇没有待转换的块')
+      return
+    }
+    const preview = targets.slice(0, 5).map((l) => l.text.trim()).join('、')
+    if (!confirm(`将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`)) return
+
+    const volume = await this.pickVolume()
+    if (!volume) return
+    const wordCountField = this.plugin.data.settings.wordCountField || '字数'
+    let done = 0
+    const created: string[] = []
+    try {
+      for (const line of targets) {
+        try {
+          const file = await this.createChapterFromLine(line, volume, wordCountField)
+          created.push(file.basename)
+          done += 1
+        } catch (err) {
+          console.warn('[outline-note] 单块转章节失败', line.id, err)
+        }
+      }
+      await this.reload()
+      new Notice(`已转换 ${done}/${targets.length} 块：${created.slice(0, 5).join('、')}${created.length > 5 ? '…' : ''}。后续请在章节大纲里维护。`)
+    } catch (err) {
+      new Notice(`批量转换失败：${(err as Error).message}`)
     }
   }
 
