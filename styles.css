@@ -3328,6 +3328,16 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   flex-shrink: 0;
 }
 
+.mazi-tree-card-wc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-radius: var(--radius-s);
+  padding: 0 4px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
 .mazi-tree-card-head {
   display: flex;
   align-items: flex-start;
@@ -3385,6 +3395,19 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   color: var(--text-on-accent);
   background: var(--interactive-accent);
   border-color: var(--interactive-accent);
+}
+
+.mazi-tree-card.is-link-mode {
+  cursor: crosshair;
+}
+
+.mazi-tree-card.is-link-source {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+.mazi-tree-card.is-link-mode.is-link-source .mazi-tree-card-actions {
+  opacity: 1;
 }
 
 .mazi-tree-empty {

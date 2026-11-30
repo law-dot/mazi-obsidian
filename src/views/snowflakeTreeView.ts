@@ -1,8 +1,13 @@
-import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian'
+import { ItemView, Notice, setIcon, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { SnowflakeCard } from '../snowflakeBoardStore'
 import { typeColor, typeMeta } from '../utils/snowflakeCardTypes'
-import { CardEditModal, VIEW_TYPE_SNOWFLAKE_BOARD } from './snowflakeBoardView'
+import { CardEditModal } from './snowflakeBoardView'
+import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
+import {
+  expandChapterFromCard,
+  resolveChapterWordCount
+} from '../utils/snowflakeChapterExpand'
 import {
   computeTreeLayout,
   TREE_CARD_W,
@@ -21,8 +26,18 @@ export class SnowflakeTreeView extends ItemView {
   private svg!: SVGSVGElement
   private orphanBar!: HTMLDivElement
   private hint!: HTMLSpanElement
+  private linkBtn!: HTMLButtonElement
+  private linkMode = false
   private suppressModifyUntil = 0
   private modifyTimer = 0
+  /** 网状关联：点第一张卡设为源，再点第二张卡建立/取消关联 */
+  private linkSource: string | null = null
+  /** 当前板数据缓存，供工具栏切换关联模式时原地重渲染（避免多读一次盘） */
+  private currentBoard: import('../snowflakeBoardStore').SnowflakeBoard = {
+    cards: [], nodes: {}, orphans: []
+  }
+  /** P6c：章节卡的已关联章节字数缓存（cardId → 字数），reload 时批量算一次 */
+  private chapterWordCounts = new Map<string, number>()
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
     super(leaf)
@@ -64,6 +79,15 @@ export class SnowflakeTreeView extends ItemView {
     const addRoot = actions.createEl('button', { cls: 'mod-cta', text: '+ 根卡片' })
     addRoot.addEventListener('click', () => this.addCard(null, null))
 
+    this.linkBtn = actions.createEl('button', { text: '关联模式' })
+    this.linkBtn.setAttribute('aria-label', '点两张卡建立或取消网状关联')
+    this.linkBtn.addEventListener('click', () => {
+      this.linkMode = !this.linkMode
+      this.linkSource = null
+      this.syncToolbar()
+      this.renderFromCache()
+    })
+
     const skeleton = actions.createEl('button', { text: '十步骨架' })
     skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
     skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
@@ -72,13 +96,6 @@ export class SnowflakeTreeView extends ItemView {
     expand.addEventListener('click', () => void this.setAllCollapsed(false))
     const collapse = actions.createEl('button', { text: '全部折叠' })
     collapse.addEventListener('click', () => void this.setAllCollapsed(true))
-
-    const toBoard = actions.createEl('button', { text: '软木板视图' })
-    toBoard.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_SNOWFLAKE_BOARD))
-
-    const exportCanvas = actions.createEl('button', { text: '导出 Canvas' })
-    exportCanvas.setAttribute('aria-label', '单向导出快照到原生 Canvas（改动不会同步回卡片）')
-    exportCanvas.addEventListener('click', () => void this.plugin.exportSnowflakeCanvas())
 
     const openFile = actions.createEl('button', { text: '打开雪花.md' })
     openFile.addEventListener('click', () => void this.openSource())
@@ -89,7 +106,6 @@ export class SnowflakeTreeView extends ItemView {
     refresh.addEventListener('click', () => void this.reload())
 
     this.hint = top.createEl('span', { cls: 'mazi-tree-hint' })
-    this.hint.textContent = '上=父 · 下=子 · 左右=同级 · 悬停卡片可加父/加子/加同级'
 
     this.orphanBar = root.createDiv({ cls: 'mazi-tree-orphanbar' })
     this.orphanBar.hide()
@@ -98,9 +114,47 @@ export class SnowflakeTreeView extends ItemView {
 
   private async reload(): Promise<void> {
     const board = await this.store.load()
+    this.currentBoard = board
     this.currentNodes = board.nodes
     this.syncOrphanBar(board.orphans.length)
+    await this.refreshChapterWordCounts(board)
     this.render(board)
+    this.syncToolbar()
+  }
+
+  /** 批量读取章节卡关联章节的字数；章节被删则去掉关联缓存，卡片上不再显示 */
+  private async refreshChapterWordCounts(
+    board: import('../snowflakeBoardStore').SnowflakeBoard
+  ): Promise<void> {
+    this.chapterWordCounts.clear()
+    const field = this.plugin.data.settings.wordCountField || '字数'
+    await Promise.all(
+      board.cards.map(async (c) => {
+        const path = board.nodes[c.id]?.chapterPath ?? null
+        if (!path) return
+        const r = await resolveChapterWordCount(this.app, path, field)
+        if (r) this.chapterWordCounts.set(c.id, r.wordCount)
+      })
+    )
+  }
+
+  /** 工具栏状态：关联模式高亮按钮，并按是否选源更新提示 */
+  private syncToolbar(): void {
+    this.linkBtn?.toggleClass('mod-cta', this.linkMode)
+    if (!this.hint) return
+    if (!this.linkMode) {
+      this.hint.textContent = '上=父 · 下=子 · 左右=同级 · 悬停卡片可加父/加子/加同级'
+    } else if (!this.linkSource) {
+      this.hint.textContent = '关联模式：点第一张卡作为起点'
+    } else {
+      const src = this.currentBoard.cards.find((c) => c.id === this.linkSource)
+      this.hint.textContent = `关联模式：已选「${src?.title ?? '?'}」· 点第二张卡建立/取消关联，再点一次起点取消`
+    }
+  }
+
+  /** 用缓存板数据原地重绘（关联模式切换时调用，不读盘） */
+  private renderFromCache(): void {
+    this.render(this.currentBoard)
   }
 
   private syncOrphanBar(n: number): void {
@@ -198,6 +252,8 @@ export class SnowflakeTreeView extends ItemView {
     el.style.left = `${item.x}px`
     el.style.top = `${item.y}px`
     el.dataset.depth = String(depth)
+    el.toggleClass('is-link-source', this.linkSource === card.id)
+    el.toggleClass('is-link-mode', this.linkMode)
     const node = this.currentNodes[card.id]
     if (node) el.style.setProperty('--mazi-type-color', typeColor(node.type))
     const meta = el.createDiv({ cls: 'mazi-tree-card-meta' })
@@ -206,6 +262,15 @@ export class SnowflakeTreeView extends ItemView {
       text: node ? typeMeta(node.type).label : '自由笔记'
     })
     meta.createEl('span', { cls: 'mazi-tree-card-depth', text: `第 ${depth + 1} 层` })
+    // P6c：章节卡显示已关联章节的字数，未展开时不显示
+    const wc = this.chapterWordCounts.get(card.id)
+    if (node?.type === 'chapter' && wc !== undefined) {
+      const badge = meta.createEl('span', {
+        cls: 'mazi-tree-card-wc',
+        text: `${wc} 字`
+      })
+      badge.setAttribute('title', '关联正文章节的当前字数，点卡片头部的章节按钮可跳转')
+    }
 
     const head = el.createDiv({ cls: 'mazi-tree-card-head' })
     head.createEl('div', { cls: 'mazi-tree-card-title', text: card.title })
@@ -235,6 +300,18 @@ export class SnowflakeTreeView extends ItemView {
     setIcon(addRight, 'arrow-right')
     addRight.setAttribute('aria-label', '右侧加同级')
     addRight.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, 'right') })
+    // P6c：仅章节卡显示「展开为章节」；已关联时图标变为跳转
+    if (node?.type === 'chapter') {
+      const linked = !!node.chapterPath && this.chapterWordCounts.has(card.id)
+      const expandBtn = actions.createEl('button', { cls: 'mazi-icon-button' })
+      setIcon(expandBtn, linked ? 'external-link' : 'file-plus')
+      expandBtn.setAttribute('aria-label', linked ? '打开关联章节' : '展开为章节')
+      expandBtn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        if (linked) void this.openLinkedChapter(card.id)
+        else this.expandChapter(card)
+      })
+    }
     const edit = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(edit, 'pencil')
     edit.setAttribute('aria-label', '编辑')
@@ -248,7 +325,35 @@ export class SnowflakeTreeView extends ItemView {
       const body = el.createDiv({ cls: 'mazi-tree-card-body', text: card.body })
       body.setAttribute('title', card.body)
     }
-    el.addEventListener('dblclick', () => this.openEdit(card))
+    el.addEventListener('click', () => { if (this.linkMode) void this.onCardClick(card.id) })
+    el.addEventListener('dblclick', () => { if (!this.linkMode) this.openEdit(card) })
+  }
+
+  /** 关联模式下的卡片点击：选源 / 建立或取消关联 */
+  private async onCardClick(id: string): Promise<void> {
+    if (!this.linkSource) {
+      this.linkSource = id
+      this.syncToolbar()
+      this.renderFromCache()
+      return
+    }
+    if (this.linkSource === id) {
+      this.linkSource = null
+      this.syncToolbar()
+      this.renderFromCache()
+      return
+    }
+    const from = this.linkSource
+    const linked = (this.currentNodes[from]?.links ?? []).includes(id)
+    this.linkSource = null
+    try {
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.store.setLink(from, id, !linked)
+      await this.reload()
+      new Notice(linked ? '已取消关联' : '已建立关联')
+    } catch (err) {
+      new Notice(`关联失败：${(err as Error).message}`)
+    }
   }
 
   /** 渲染期缓存布局坐标：render() 内部用，避免重复计算 */
@@ -263,6 +368,62 @@ export class SnowflakeTreeView extends ItemView {
       .filter(([, n]) => (n.parentId ?? null) === (parentId ?? null))
       .sort((a, b) => a[1].siblingOrder - b[1].siblingOrder)
       .map(([cid]) => cid)
+  }
+
+  // ---------- P6c：展开为章节 ----------
+
+  /** 正文根目录下的卷（直接子文件夹），与章节树口径一致 */
+  private listVolumes(): TFolder[] {
+    const root = this.app.vault.getAbstractFileByPath(this.plugin.chapterRootPath())
+    if (!(root instanceof TFolder)) return []
+    return root.children
+      .filter((c): c is TFolder => c instanceof TFolder)
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+  }
+
+  /** 章节卡「展开为章节」：选卷 → 建章 → 回写卡片关联 → 打开新章 */
+  private expandChapter(card: SnowflakeCard): void {
+    const volumes = this.listVolumes()
+    if (volumes.length === 0) {
+      new Notice('还没有卷，请先在「章节树」里创建卷')
+      return
+    }
+    new PickVolumeForChapterModal(this.app, volumes, (volume) => {
+      void (async () => {
+        try {
+          // 建章会改正文目录，抑制 modify 事件避免与雪花.md 刷新的竞态
+          this.suppressModifyUntil = Date.now() + 2500
+          const result = await expandChapterFromCard({
+            app: this.app,
+            cardId: card.id,
+            cardTitle: card.title,
+            cardBody: card.body,
+            volumeFolder: volume,
+            chapterRoot: this.plugin.chapterRootPath(),
+            wordCountField: this.plugin.data.settings.wordCountField || '字数',
+            snowflakePath: this.store.resolvePath()
+          })
+          await this.store.setCardChapter(card.id, result.file.path)
+          await this.reload()
+          new Notice(`已展开为章节：${result.file.basename}`)
+          await this.app.workspace.getLeaf(false).openFile(result.file)
+        } catch (err) {
+          new Notice(`展开失败：${(err as Error).message}`)
+        }
+      })()
+    }).open()
+  }
+
+  /** 打开章节卡已关联的正文章节 */
+  private async openLinkedChapter(cardId: string): Promise<void> {
+    const path = this.currentNodes[cardId]?.chapterPath
+    if (!path) return
+    const file = this.app.vault.getAbstractFileByPath(path)
+    if (!(file instanceof TFile)) {
+      new Notice('关联章节已不存在，请重新展开')
+      return
+    }
+    await this.app.workspace.getLeaf(false).openFile(file)
   }
 
   // ---------- 操作 ----------

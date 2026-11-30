@@ -41,6 +41,8 @@ export interface SnowflakeBoardNode {
   title: string
   /** 卡片类型：决定视图颜色/图标/可用操作，缺省与非法值一律当作 note */
   type: SnowflakeCardType
+  /** P6c：章节卡「展开为章节」后关联的正文章节路径；只在布局 JSON，不动 md 正文 */
+  chapterPath: string | null
   board: { x: number; y: number; z: number; collapsed: boolean }
   tree: { collapsed: boolean }
 }
@@ -211,6 +213,7 @@ export function defaultNode(
     links: [],
     title: title || '新卡片',
     type: normalizeCardType(type),
+    chapterPath: null,
     board: {
       x: 60 + (index % 4) * 260,
       y: 60 + Math.floor(index / 4) * 150,
@@ -229,6 +232,7 @@ function normalizeNode(raw: Partial<SnowflakeBoardNode>): SnowflakeBoardNode {
     links: Array.isArray(raw.links) ? raw.links : [],
     title: raw.title ?? d.title,
     type: normalizeCardType(raw.type),
+    chapterPath: typeof raw.chapterPath === 'string' ? raw.chapterPath : null,
     board: {
       x: raw.board?.x ?? d.board.x,
       y: raw.board?.y ?? d.board.y,
@@ -316,6 +320,7 @@ export class SnowflakeBoardStore {
       if (!nodes[c.id]) nodes[c.id] = defaultNode(c.title, i, i)
     })
     normalizeSiblingOrders(nodes)
+    this.currentNodeCache = nodes
     return { cards, nodes, orphans }
   }
 
@@ -470,6 +475,31 @@ export class SnowflakeBoardStore {
     })
     return changed
   }
+
+  /**
+   * P6c：设置章节卡关联的正文章节路径；传 null 清除。
+   * 只写布局 JSON，不动 md 正文。返回是否实际改动。
+   */
+  async setCardChapter(id: string, chapterPath: string | null): Promise<boolean> {
+    let changed = false
+    await this.commit((board) => {
+      const node = board.nodes[id]
+      if (!node) return
+      const next = chapterPath ? chapterPath.trim() : null
+      if (node.chapterPath === next) return
+      node.chapterPath = next
+      changed = true
+    })
+    return changed
+  }
+
+  /** 读章节卡关联的章节路径（未关联返回 null） */
+  getCardChapter(id: string): string | null {
+    return this.currentNodeCache[id]?.chapterPath ?? null
+  }
+
+  /** 最近一次 load/commit 的节点缓存，供 getCardChapter 同步读取 */
+  private currentNodeCache: Record<string, SnowflakeBoardNode> = {}
 
   async deleteCard(id: string): Promise<void> {
     await this.commit((board) => {

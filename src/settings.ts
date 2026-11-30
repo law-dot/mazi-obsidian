@@ -408,8 +408,8 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     new Setting(containerEl)
-      .setName('雪花画布结构文件')
-      .setDesc('雪花画布的节点树与坐标保存在这个笔记的 mazi-snowflake 代码块里。')
+      .setName('雪花手稿结构文件（旧版）')
+      .setDesc('旧版雪花画布的节点树存于这个笔记；当前「雪花写作」卡片保存在雪花.md 的块里，此项仅用于旧数据迁移兜底。')
       .addText((text) =>
         text
           .setPlaceholder('小说/雪花.md')
@@ -422,8 +422,8 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     new Setting(containerEl)
-      .setName('雪花手稿目录')
-      .setDesc('雪花画布里新建的 Markdown 手稿放在这里。')
+      .setName('雪花手稿目录（旧版）')
+      .setDesc('旧版雪花画布里新建的 Markdown 手稿放在这里；当前「雪花写作」不使用此目录。')
       .addText((text) =>
         text
           .setPlaceholder('小说/雪花')
@@ -431,20 +431,6 @@ export class MaziSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.data.settings.snowflakeFolder =
               value.trim() || '小说/雪花'
-            this.save()
-          })
-      )
-
-    new Setting(containerEl)
-      .setName('雪花 Canvas 文件（单向导出目标）')
-      .setDesc('点「导出 Canvas」时把雪花卡片写成这个原生 Canvas 快照。只写不读：在画布里的改动不会同步回卡片。')
-      .addText((text) =>
-        text
-          .setPlaceholder('小说/雪花.canvas')
-          .setValue(this.plugin.data.settings.snowflakeCanvasFile)
-          .onChange(async (value) => {
-            this.plugin.data.settings.snowflakeCanvasFile =
-              value.trim() || '小说/雪花.canvas'
             this.save()
           })
       )
