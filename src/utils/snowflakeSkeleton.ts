@@ -110,7 +110,11 @@ export async function generateSnowflakeSkeleton(
       node: {
         type: c.type,
         parentId: c.parentKey ? idByKey.get(c.parentKey) ?? null : null,
-        siblingOrder: order
+        siblingOrder: order,
+        // 默认折叠除根以外的节点：生成后四向树只露根与其直接子层，
+        // 更深的章节/场景靠「展开一层」逐层推进，避免 16 张卡一次性全铺开。
+        // 只影响新生成的骨架，不动存量卡与公共数据模型。
+        tree: { collapsed: c.parentKey !== null }
       }
     }
   })

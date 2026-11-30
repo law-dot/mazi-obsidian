@@ -167,8 +167,10 @@ export function computeFitTransform(
 
 /**
  * 「展开一层」用：返回当前可见范围内所有「已折叠且有子节点」的节点。
- * 从根按 collapsed 逐层推进，遇到折叠节点就停下并收集它本身（不再深入）。
- * 把全部节点作为兜底队列，保证纯环等异常数据下也能选出可展开项而不是空操作。
+ * 只从根做可见性遍历；遇到折叠节点就收集它并停止深入——它的后代虽是折叠的，
+ * 但因父节点折叠而不可见，绝不能被当成当前 frontier 一起展开（否则一次点全树）。
+ * 环兜底仅针对「从任何根都走不到的纯环节点」，把这种孤儿环当作额外的根，
+ * 保证异常数据下仍有可展开项，同时不破坏正常树的逐层语义。
  */
 export function visibleFoldedNodes(
   nodes: Record<string, TreeNodeLike>,
@@ -182,19 +184,34 @@ export function visibleFoldedNodes(
     return p === null || !presentSet.has(p)
   })
 
-  const queue = [...roots, ...list]
-  const seen = new Set<string>()
+  // 结构可达性（忽略折叠）：用于识别纯环节点，这些节点从任何根都走不到
+  const reachable = new Set<string>()
+  const markReachable = (id: string, visiting: Set<string>) => {
+    if (reachable.has(id) || visiting.has(id)) return
+    visiting.add(id)
+    reachable.add(id)
+    for (const k of childrenOf(id)) markReachable(k, visiting)
+    visiting.delete(id)
+  }
+  for (const r of roots) markReachable(r, new Set())
+  const cycleRoots = list.filter((id) => !reachable.has(id))
+
+  // 可见性遍历：折叠节点收进 frontier 后不再深入，其后代本次不可见
   const frontier: string[] = []
-  for (let i = 0; i < queue.length; i++) {
-    const id = queue[i]
-    if (seen.has(id)) continue
+  const seen = new Set<string>()
+  const walk = (id: string, visiting: Set<string>) => {
+    if (seen.has(id) || visiting.has(id)) return
     seen.add(id)
+    visiting.add(id)
     const kids = childrenOf(id)
     if (nodes[id].tree.collapsed) {
       if (kids.length > 0) frontier.push(id)
     } else {
-      for (const k of kids) if (!seen.has(k)) queue.push(k)
+      for (const k of kids) walk(k, visiting)
     }
+    visiting.delete(id)
   }
+  for (const r of roots) walk(r, new Set())
+  for (const r of cycleRoots) walk(r, new Set())
   return frontier
 }
