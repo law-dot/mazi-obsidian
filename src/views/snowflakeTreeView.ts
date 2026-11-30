@@ -81,7 +81,32 @@ export class SnowflakeTreeView extends ItemView {
     window.clearTimeout(this.modifyTimer)
     window.removeEventListener('mousemove', this.onDragMove)
     window.removeEventListener('mouseup', this.onDragEnd)
+    window.removeEventListener('keydown', this.onKeyDown)
     this.contentEl.empty()
+  }
+
+  /**
+   * 空格键切换抓手（toggle）：按一下开、再按一下关。
+   * 只在本视图为激活面板、且焦点不在输入控件/可编辑区时响应，
+   * 避免在卡片编辑弹窗或搜索框里打字时被劫持；同时忽略长按 repeat。
+   */
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (e.code !== 'Space' || e.repeat) return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+    if (this.app.workspace.activeLeaf !== this.leaf) return
+    const active = document.activeElement as HTMLElement | null
+    if (active) {
+      const tag = active.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) return
+    }
+    e.preventDefault()
+    this.togglePanMode()
+  }
+
+  /** 抓手开关：工具栏按钮与空格键共用，保证状态一致 */
+  private togglePanMode(): void {
+    this.panMode = !this.panMode
+    this.syncToolbar()
   }
 
   /** 抓手/中键拖拽：以按下瞬间的 pan 为基准，位移直接叠加 */
@@ -131,11 +156,8 @@ export class SnowflakeTreeView extends ItemView {
     collapse.addEventListener('click', () => void this.setAllCollapsed(true))
 
     this.panBtn = actions.createEl('button', { text: '抓手' })
-    this.panBtn.setAttribute('aria-label', '拖拽平移画布（也可按中键拖拽）')
-    this.panBtn.addEventListener('click', () => {
-      this.panMode = !this.panMode
-      this.syncToolbar()
-    })
+    this.panBtn.setAttribute('aria-label', '拖拽平移画布；按空格键可切换开关，也可按中键拖拽')
+    this.panBtn.addEventListener('click', () => this.togglePanMode())
 
     const zoom = actions.createSpan({ cls: 'mazi-tree-zoom' })
     const zoomOut = zoom.createEl('button', { text: '−' })
@@ -174,6 +196,7 @@ export class SnowflakeTreeView extends ItemView {
     })
     window.addEventListener('mousemove', this.onDragMove)
     window.addEventListener('mouseup', this.onDragEnd)
+    window.addEventListener('keydown', this.onKeyDown)
     this.boardEl.addEventListener('wheel', (e) => {
       e.preventDefault()
       this.zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY)
@@ -213,7 +236,7 @@ export class SnowflakeTreeView extends ItemView {
     this.boardEl?.toggleClass('is-pan-ready', this.panMode)
     if (!this.hint) return
     if (!this.linkMode) {
-      this.hint.textContent = '滚轮缩放 · 抓手/中键拖拽平移 · 上=父 下=子 左右=同级'
+      this.hint.textContent = '空格切换抓手 · 滚轮缩放 · 抓手/中键拖拽平移 · 上=父 下=子 左右=同级'
     } else if (!this.linkSource) {
       this.hint.textContent = '关联模式：点第一张卡作为起点'
     } else {
