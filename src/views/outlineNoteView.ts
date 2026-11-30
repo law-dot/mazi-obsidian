@@ -810,9 +810,18 @@ export class OutlineNoteView extends ItemView {
       splitCount > 0
         ? `\n\n其中 ${splitCount} 个块含「：」或「。」，会自动把分隔符前当作章名、后面当作概要（正文首行写「本章概要：…」）。想完全自定义标题，请让块只写章名、概要放子块。`
         : ''
+    // 没有分隔符、又超过 30 字的整段文字会被原样当作标题，提前说明，避免生成超长文件名
+    const longTitleCount = targets.filter((l) => {
+      const r = splitBlockTitle(l.text || '')
+      return !r.summary && r.title.length > 30
+    }).length
+    const longTip =
+      longTitleCount > 0
+        ? `\n\n另有 ${longTitleCount} 个块文字超过 30 字且没有「：」分隔，会整段作为章节标题；建议改成「章名：概要」写法，或只写章名、概要放子块。`
+        : ''
     if (
       !confirm(
-        `将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}${splitTip}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`
+        `将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}${splitTip}${longTip}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`
       )
     )
       return
