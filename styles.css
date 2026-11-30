@@ -3213,6 +3213,22 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   border-color: var(--interactive-accent);
 }
 
+.mazi-tree-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.mazi-tree-zoom-label {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .mazi-tree-hint {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
@@ -3234,7 +3250,7 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
 .mazi-tree-board {
   position: relative;
   flex: 1 1 auto;
-  overflow: auto;
+  overflow: hidden;
   background-color: var(--background-primary);
   background-image:
     linear-gradient(var(--background-modifier-border) 1px, transparent 1px),
@@ -3242,22 +3258,28 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   background-size: 40px 40px;
 }
 
-.mazi-tree-board::before {
-  content: '';
+.mazi-tree-board.is-pan-ready {
+  cursor: grab;
+}
+
+.mazi-tree-board.is-panning {
+  cursor: grabbing;
+}
+
+.mazi-tree-canvas {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--tree-w, 1600px);
-  height: var(--tree-h, 900px);
-  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .mazi-tree-links {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--tree-w, 1600px);
-  height: var(--tree-h, 900px);
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   z-index: 1;
   overflow: visible;

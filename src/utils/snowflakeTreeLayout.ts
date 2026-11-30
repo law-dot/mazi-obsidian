@@ -10,9 +10,10 @@
 
 export const TREE_CARD_W = 208
 export const TREE_CARD_H = 104
-export const TREE_GAP_X = 40
-export const TREE_GAP_Y = 72
-export const TREE_PAD = 60
+// 紧凑排布：层间 136px、同级 232px，便于一屏总揽（旧值 176/248 过于松散）
+export const TREE_GAP_X = 24
+export const TREE_GAP_Y = 32
+export const TREE_PAD = 32
 
 export interface TreeNodeLike {
   parentId: string | null
@@ -127,7 +128,73 @@ export function computeTreeLayout(
   return {
     items,
     edges,
-    width: Math.max(1200, TREE_PAD * 2 + cursor * unit),
-    height: Math.max(700, TREE_PAD * 2 + (maxDepth + 1) * (TREE_CARD_H + TREE_GAP_Y))
+    width: Math.max(720, TREE_PAD * 2 + cursor * unit),
+    height: Math.max(480, TREE_PAD * 2 + (maxDepth + 1) * (TREE_CARD_H + TREE_GAP_Y))
   }
+}
+
+/**
+ * 缩放锚点数学：保持视口点 (mx, my) 下的内容位置不变，返回新的平移量。
+ * 视图的滚轮缩放调用它，保证指针停在哪个卡片上，缩放后那个点还在原处。
+ */
+export function zoomPanAt(
+  panX: number, panY: number, oldScale: number, newScale: number,
+  mx: number, my: number
+): { panX: number; panY: number } {
+  const cx = (mx - panX) / oldScale
+  const cy = (my - panY) / oldScale
+  return { panX: mx - cx * newScale, panY: my - cy * newScale }
+}
+
+/** 自动适配：把内容缩放并居中到视口，供树视图「适应」与渲染后自动总揽使用。 */
+export function computeFitTransform(
+  viewportW: number, viewportH: number,
+  contentW: number, contentH: number,
+  minScale: number, maxScale: number,
+  margin = 24
+): { scale: number; panX: number; panY: number } {
+  const raw = Math.min(
+    (viewportW - margin * 2) / contentW,
+    (viewportH - margin * 2) / contentH
+  )
+  const scale = Math.min(maxScale, Math.max(minScale, raw))
+  return {
+    scale,
+    panX: (viewportW - contentW * scale) / 2,
+    panY: (viewportH - contentH * scale) / 2
+  }
+}
+
+/**
+ * 「展开一层」用：返回当前可见范围内所有「已折叠且有子节点」的节点。
+ * 从根按 collapsed 逐层推进，遇到折叠节点就停下并收集它本身（不再深入）。
+ * 把全部节点作为兜底队列，保证纯环等异常数据下也能选出可展开项而不是空操作。
+ */
+export function visibleFoldedNodes(
+  nodes: Record<string, TreeNodeLike>,
+  present: string[]
+): string[] {
+  const presentSet = new Set(present)
+  const list = present.filter((id) => !!nodes[id])
+  const childrenOf = (id: string): string[] => list.filter((c) => nodes[c].parentId === id)
+  const roots = list.filter((id) => {
+    const p = nodes[id].parentId
+    return p === null || !presentSet.has(p)
+  })
+
+  const queue = [...roots, ...list]
+  const seen = new Set<string>()
+  const frontier: string[] = []
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i]
+    if (seen.has(id)) continue
+    seen.add(id)
+    const kids = childrenOf(id)
+    if (nodes[id].tree.collapsed) {
+      if (kids.length > 0) frontier.push(id)
+    } else {
+      for (const k of kids) if (!seen.has(k)) queue.push(k)
+    }
+  }
+  return frontier
 }

@@ -10,11 +10,17 @@ import {
 } from '../utils/snowflakeChapterExpand'
 import {
   computeTreeLayout,
+  computeFitTransform,
+  zoomPanAt,
+  visibleFoldedNodes,
   TREE_CARD_W,
   TREE_CARD_H
 } from '../utils/snowflakeTreeLayout'
 
 export const VIEW_TYPE_SNOWFLAKE_TREE = 'mazi-snowflake-tree'
+const TREE_MIN_SCALE = 0.3
+const TREE_MAX_SCALE = 2
+const TREE_ZOOM_STEP = 1.15
 
 /**
  * 雪花四向树视图：上父 / 下子 / 左右同级。
@@ -23,11 +29,20 @@ export const VIEW_TYPE_SNOWFLAKE_TREE = 'mazi-snowflake-tree'
  */
 export class SnowflakeTreeView extends ItemView {
   private boardEl!: HTMLDivElement
+  /** 变换层：卡片与 SVG 连线都在里面，缩放/平移只改它的 transform */
+  private canvasEl!: HTMLDivElement
   private svg!: SVGSVGElement
   private orphanBar!: HTMLDivElement
   private hint!: HTMLSpanElement
   private linkBtn!: HTMLButtonElement
+  private panBtn!: HTMLButtonElement
+  private zoomLabel!: HTMLSpanElement
   private linkMode = false
+  private panMode = false
+  private scale = 1
+  private panX = 0
+  private panY = 0
+  private drag: { x: number; y: number; panX: number; panY: number } | null = null
   private suppressModifyUntil = 0
   private modifyTimer = 0
   /** 网状关联：点第一张卡设为源，再点第二张卡建立/取消关联 */
@@ -64,7 +79,22 @@ export class SnowflakeTreeView extends ItemView {
 
   async onClose(): Promise<void> {
     window.clearTimeout(this.modifyTimer)
+    window.removeEventListener('mousemove', this.onDragMove)
+    window.removeEventListener('mouseup', this.onDragEnd)
     this.contentEl.empty()
+  }
+
+  /** 抓手/中键拖拽：以按下瞬间的 pan 为基准，位移直接叠加 */
+  private readonly onDragMove = (e: MouseEvent): void => {
+    if (!this.drag) return
+    this.panX = this.drag.panX + (e.clientX - this.drag.x)
+    this.panY = this.drag.panY + (e.clientY - this.drag.y)
+    this.applyTransform()
+  }
+  private readonly onDragEnd = (): void => {
+    if (!this.drag) return
+    this.drag = null
+    this.boardEl?.removeClass('is-panning')
   }
 
   private mount(): void {
@@ -92,10 +122,32 @@ export class SnowflakeTreeView extends ItemView {
     skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
     skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
 
+    const expandOne = actions.createEl('button', { text: '展开一层' })
+    expandOne.setAttribute('aria-label', '只展开当前可见的折叠节点一层')
+    expandOne.addEventListener('click', () => void this.expandOneLevel())
     const expand = actions.createEl('button', { text: '全部展开' })
     expand.addEventListener('click', () => void this.setAllCollapsed(false))
     const collapse = actions.createEl('button', { text: '全部折叠' })
     collapse.addEventListener('click', () => void this.setAllCollapsed(true))
+
+    this.panBtn = actions.createEl('button', { text: '抓手' })
+    this.panBtn.setAttribute('aria-label', '拖拽平移画布（也可按中键拖拽）')
+    this.panBtn.addEventListener('click', () => {
+      this.panMode = !this.panMode
+      this.syncToolbar()
+    })
+
+    const zoom = actions.createSpan({ cls: 'mazi-tree-zoom' })
+    const zoomOut = zoom.createEl('button', { text: '−' })
+    zoomOut.setAttribute('aria-label', '缩小')
+    zoomOut.addEventListener('click', () => this.zoomAt(-1))
+    this.zoomLabel = zoom.createEl('span', { cls: 'mazi-tree-zoom-label', text: '100%' })
+    const zoomIn = zoom.createEl('button', { text: '+' })
+    zoomIn.setAttribute('aria-label', '放大')
+    zoomIn.addEventListener('click', () => this.zoomAt(1))
+    const fit = zoom.createEl('button', { text: '适应' })
+    fit.setAttribute('aria-label', '自动缩放并居中，让整棵树进入视野')
+    fit.addEventListener('click', () => this.fitView())
 
     const openFile = actions.createEl('button', { text: '打开雪花.md' })
     openFile.addEventListener('click', () => void this.openSource())
@@ -110,6 +162,22 @@ export class SnowflakeTreeView extends ItemView {
     this.orphanBar = root.createDiv({ cls: 'mazi-tree-orphanbar' })
     this.orphanBar.hide()
     this.boardEl = root.createDiv({ cls: 'mazi-tree-board' })
+    this.canvasEl = this.boardEl.createDiv({ cls: 'mazi-tree-canvas' })
+
+    this.boardEl.addEventListener('mousedown', (e) => {
+      const target = e.target as Element | null
+      if (target?.closest('button')) return
+      if (e.button !== 1 && !(this.panMode && e.button === 0)) return
+      e.preventDefault()
+      this.drag = { x: e.clientX, y: e.clientY, panX: this.panX, panY: this.panY }
+      this.boardEl.addClass('is-panning')
+    })
+    window.addEventListener('mousemove', this.onDragMove)
+    window.addEventListener('mouseup', this.onDragEnd)
+    this.boardEl.addEventListener('wheel', (e) => {
+      e.preventDefault()
+      this.zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY)
+    }, { passive: false })
   }
 
   private async reload(): Promise<void> {
@@ -141,9 +209,11 @@ export class SnowflakeTreeView extends ItemView {
   /** 工具栏状态：关联模式高亮按钮，并按是否选源更新提示 */
   private syncToolbar(): void {
     this.linkBtn?.toggleClass('mod-cta', this.linkMode)
+    this.panBtn?.toggleClass('mod-cta', this.panMode)
+    this.boardEl?.toggleClass('is-pan-ready', this.panMode)
     if (!this.hint) return
     if (!this.linkMode) {
-      this.hint.textContent = '上=父 · 下=子 · 左右=同级 · 悬停卡片可加父/加子/加同级'
+      this.hint.textContent = '滚轮缩放 · 抓手/中键拖拽平移 · 上=父 下=子 左右=同级'
     } else if (!this.linkSource) {
       this.hint.textContent = '关联模式：点第一张卡作为起点'
     } else {
@@ -152,9 +222,9 @@ export class SnowflakeTreeView extends ItemView {
     }
   }
 
-  /** 用缓存板数据原地重绘（关联模式切换时调用，不读盘） */
+  /** 用缓存板数据原地重绘（关联模式切换时调用，不读盘、不重置缩放视角） */
   private renderFromCache(): void {
-    this.render(this.currentBoard)
+    this.render(this.currentBoard, true)
   }
 
   private syncOrphanBar(n: number): void {
@@ -177,19 +247,28 @@ export class SnowflakeTreeView extends ItemView {
 
   // ---------- 渲染 ----------
 
-  private render(board: import('../snowflakeBoardStore').SnowflakeBoard): void {
+  private render(
+    board: import('../snowflakeBoardStore').SnowflakeBoard,
+    preserveView = false
+  ): void {
     const present = board.cards.map((c) => c.id)
     this.currentNodes = board.nodes
     const cardsById = new Map(board.cards.map((c) => [c.id, c]))
     const layout = computeTreeLayout(board.nodes, present)
     this.currentLayout = layout
 
-    const host = this.boardEl
+    const host = this.canvasEl
     host.empty()
-    host.style.setProperty('--tree-w', `${layout.width}px`)
-    host.style.setProperty('--tree-h', `${layout.height}px`)
+    host.style.width = `${layout.width}px`
+    host.style.height = `${layout.height}px`
 
     if (present.length === 0) {
+      host.style.width = '100%'
+      host.style.height = '100%'
+      this.scale = 1
+      this.panX = 0
+      this.panY = 0
+      this.applyTransform()
       const empty = host.createDiv({ cls: 'mazi-tree-empty' })
       empty.createEl('div', { text: '还没有卡片 · 点「+ 根卡片」开始' })
       const gen = empty.createEl('button', { cls: 'mod-cta', text: '一键生成十步骨架' })
@@ -200,8 +279,8 @@ export class SnowflakeTreeView extends ItemView {
 
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     this.svg.addClass('mazi-tree-links')
-    this.svg.setAttribute('width', '100%')
-    this.svg.setAttribute('height', '100%')
+    this.svg.style.width = `${layout.width}px`
+    this.svg.style.height = `${layout.height}px`
     host.appendChild(this.svg)
 
     const pos = new Map(layout.items.map((i) => [i.id, i]))
@@ -236,6 +315,46 @@ export class SnowflakeTreeView extends ItemView {
       const card = cardsById.get(item.id)
       if (card) this.renderCard(host, card, item.depth, board.nodes[item.id].tree.collapsed)
     }
+    // 每次重排后自动适配视口：结构/折叠变化都能一眼总揽全貌；
+    // 关联模式内原地重绘时保留用户手动缩放/平移的视角。
+    if (preserveView) this.applyTransform()
+    else this.fitView()
+  }
+
+  // ---------- 缩放 / 平移 ----------
+
+  private applyTransform(): void {
+    this.canvasEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`
+    if (this.zoomLabel) this.zoomLabel.textContent = `${Math.round(this.scale * 100)}%`
+  }
+
+  /** 以鼠标位置（或画布中心）为锚点缩放，保证指针下的内容不漂移 */
+  private zoomAt(direction: number, clientX?: number, clientY?: number): void {
+    const rect = this.boardEl.getBoundingClientRect()
+    const mx = clientX === undefined ? rect.width / 2 : clientX - rect.left
+    const my = clientY === undefined ? rect.height / 2 : clientY - rect.top
+    const old = this.scale
+    const next = Math.min(TREE_MAX_SCALE, Math.max(TREE_MIN_SCALE,
+      old * (direction > 0 ? TREE_ZOOM_STEP : 1 / TREE_ZOOM_STEP)))
+    if (next === old) return
+    const pan = zoomPanAt(this.panX, this.panY, old, next, mx, my)
+    this.scale = next
+    this.panX = pan.panX
+    this.panY = pan.panY
+    this.applyTransform()
+  }
+
+  /** 把整棵树缩放并居中到当前视口 */
+  private fitView(): void {
+    const vw = this.boardEl.clientWidth || 800
+    const vh = this.boardEl.clientHeight || 600
+    const cw = parseFloat(this.canvasEl.style.width) || 1200
+    const ch = parseFloat(this.canvasEl.style.height) || 800
+    const fit = computeFitTransform(vw, vh, cw, ch, TREE_MIN_SCALE, TREE_MAX_SCALE)
+    this.scale = fit.scale
+    this.panX = fit.panX
+    this.panY = fit.panY
+    this.applyTransform()
   }
 
   private addPath(d: string, cls: string): void {
@@ -514,6 +633,24 @@ export class SnowflakeTreeView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.setCollapsed(id, !node.tree.collapsed, 'tree')
       await this.reload()
+    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+  }
+
+  /** 展开一层：只把当前可见的折叠节点放开一层，而不是一次性铺满整棵树 */
+  private async expandOneLevel(): Promise<void> {
+    try {
+      const board = await this.store.load()
+      const ids = board.cards.map((c) => c.id)
+      const frontier = visibleFoldedNodes(board.nodes, ids)
+      if (frontier.length === 0) {
+        new Notice('当前可见范围内已经全部展开了')
+        return
+      }
+      for (const id of frontier) board.nodes[id].tree.collapsed = false
+      this.suppressModifyUntil = Date.now() + 2000
+      await this.store.saveBoard(board)
+      await this.reload()
+      new Notice(`已展开一层（${frontier.length} 个节点）`)
     } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
   }
 
