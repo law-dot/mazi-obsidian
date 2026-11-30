@@ -27,8 +27,33 @@ export interface OutlineNoteLine {
 }
 
 const LINE_RE = /^([ \t]*)-[ \t]+(.*)$/
-const ID_RE = /[ \t]+\^(o-[0-9a-z]+)[ \t]*$/
+/** 行内任意位置的块 ID（不再是只认行尾）：章节被 Obsidian 重命名时 ^id 可能前移，需全局识别 */
+const ID_RE = /[ \t]*\^(o-[0-9a-z]+)[ \t]*/g
 const LINK_RE = /[ \t]*→[ \t]*\[\[([^\]]+)\]\][ \t]*$/
+
+/**
+ * 清洗并提取一行的块 ID。
+ * 正常行只有一个 ^o-xxx 且在行尾；异常行（章节两阶段重命名导致链接错位）可能出现
+ * 「正文里 ^o-旧ID ^o-新ID」两个 ID，此时以第一个为准——它才是章节 frontmatter 里
+ * 「大纲块: [[笔记#^o-旧ID]]」反向链接指向的身份，保住它才不会断链。
+ * 返回 { id, rest }，rest 已不含任何块 ID。
+ */
+function extractBlockId(rest: string): { id: string; rest: string } {
+  const ids: { value: string; index: number; rawLen: number }[] = []
+  ID_RE.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = ID_RE.exec(rest)) !== null) {
+    ids.push({ value: m[1], index: m.index, rawLen: m[0].length })
+  }
+  if (ids.length === 0) return { id: '', rest }
+  // 以第一个 ID 为身份；剥掉全部 ID 片段（从后往前切，避免下标错位）
+  const id = ids[0].value
+  let cleaned = rest
+  for (let i = ids.length - 1; i >= 0; i--) {
+    cleaned = cleaned.slice(0, ids[i].index) + cleaned.slice(ids[i].index + ids[i].rawLen)
+  }
+  return { id, rest: cleaned.trimEnd() }
+}
 
 /** 生成一个块 ID，形如 o-a1b2c3d4 */
 export function makeOutlineBlockId(): string {
@@ -49,13 +74,11 @@ export function parseOutlineNote(content: string): OutlineNoteLine[] {
     const depth = Math.floor(indent.length / 2)
     let rest = m[2]
 
-    // 先剥行尾块 ID，再剥章节标记——两者都在行尾，顺序不能反
-    let id = ''
-    const idm = ID_RE.exec(rest)
-    if (idm) {
-      id = idm[1]
-      rest = rest.slice(0, idm.index).trimEnd()
-    }
+    // 先全局剥掉所有块 ID（含异常行里前移的旧 ID），再剥章节标记。
+    // 取第一个 ID 作身份，保住章节 frontmatter 的反向链接不断。
+    const extracted = extractBlockId(rest)
+    let id = extracted.id
+    rest = extracted.rest
 
     let chapterLink: string | null = null
     const link = LINK_RE.exec(rest)
@@ -122,6 +145,104 @@ export function outlineLinesToTree(lines: OutlineNoteLine[]): {
     stack[depth] = line.id
   }
   return { nodes, present }
+}
+
+/**
+ * 按给定的根块 ID 顺序重排行（幕布拖动排序的纯函数）。
+ *
+ * 每个根块连同其后所有更深层级构成一棵"子树"，作为整体搬移；
+ * 不在 orderedRootIds 里的块保持原有相对位置（填回它们空出的槽位）。
+ * 例：lines=[A,a1,B,b1,C]（a1 是 A 的子），ordered=[C,A] → [C,c?,A,a1,B,b1] 视槽位而定。
+ */
+export function reorderLinesByRootIds(
+  lines: OutlineNoteLine[],
+  orderedRootIds: string[]
+): OutlineNoteLine[] {
+  const rank = new Map<string, number>()
+  orderedRootIds.forEach((id, i) => { if (!rank.has(id)) rank.set(id, i) })
+  if (rank.size === 0) return [...lines]
+
+  // 先把 lines 切成"段"：每个参与子树是一段，连续的普通块合并成一段。
+  type Seg = { key: string | null; lines: OutlineNoteLine[] }
+  const segs: Seg[] = []
+  let pending: OutlineNoteLine[] = []
+  const flush = () => { if (pending.length) { segs.push({ key: null, lines: pending }); pending = [] } }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!rank.has(line.id)) { pending.push(line); continue }
+    flush()
+    const group = [line]
+    let j = i + 1
+    while (j < lines.length && lines[j].depth > line.depth) {
+      group.push(lines[j])
+      j++
+    }
+    segs.push({ key: line.id, lines: group })
+    i = j - 1
+  }
+  flush()
+
+  // 把参与子树按新顺序填回它们原来的段位置（段数不变，变长子树不会挤占别人）
+  const subtreeByKey = new Map<string, OutlineNoteLine[]>()
+  for (const s of segs) if (s.key) subtreeByKey.set(s.key, s.lines)
+  const ordered = [...rank.entries()]
+    .sort((a, b) => a[1] - b[1])
+    .map(([id]) => subtreeByKey.get(id))
+    .filter((g): g is OutlineNoteLine[] => !!g)
+  let oi = 0
+  const result: OutlineNoteLine[] = []
+  for (const s of segs) {
+    if (s.key) result.push(...(ordered[oi++] ?? s.lines))
+    else result.push(...s.lines)
+  }
+  return result
+}
+
+/**
+ * 把 lines 中 id=dragId 的块连同其子树，移动到 targetId 之前(before=true)或之后。
+ * 用于幕布视图的拖动排序；返回新数组，不改原数组。
+ */
+export function moveLineSubtree(
+  lines: OutlineNoteLine[],
+  dragId: string,
+  targetId: string,
+  before: boolean
+): OutlineNoteLine[] {
+  const di = lines.findIndex((l) => l.id === dragId)
+  if (di < 0) return [...lines]
+  const depth = lines[di].depth
+  let end = di + 1
+  while (end < lines.length && lines[end].depth > depth) end++
+  const block = lines.slice(di, end)
+  const rest = [...lines.slice(0, di), ...lines.slice(end)]
+  const ti = rest.findIndex((l) => l.id === targetId)
+  if (ti < 0) return [...lines]
+  const insert = before ? ti : ti + 1
+  // 不能插进自己子树内部（已被移除，不会）；落到末尾时直接拼接
+  return [...rest.slice(0, insert), ...block, ...rest.slice(insert)]
+}
+
+/**
+ * 收集每行对应子树的根 ID（用于把"有 chapterLink 的块"提升为其子树根）。
+ * 若一个块有 chapterLink 但它的父块也有，则只保留最外层（避免父子都参与重排）。
+ */
+export function topLevelConvertedIds(lines: OutlineNoteLine[]): string[] {
+  const converted = lines.filter((l) => l.chapterLink)
+  const ids = new Set(converted.map((l) => l.id))
+  const result: string[] = []
+  for (const line of converted) {
+    // 找最近的、也在 converted 集合里的祖先
+    let hasConvertedAncestor = false
+    for (let i = lines.indexOf(line) - 1; i >= 0; i--) {
+      if (lines[i].depth < line.depth && ids.has(lines[i].id)) {
+        hasConvertedAncestor = true
+        break
+      }
+    }
+    if (!hasConvertedAncestor) result.push(line.id)
+  }
+  return result
 }
 
 /** 取 wiki 目标里的 basename：`folder/章节名|别名` → `章节名` */

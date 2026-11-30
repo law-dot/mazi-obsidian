@@ -3507,6 +3507,34 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
 }
 .mazi-onote-text:focus { background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--interactive-accent); }
 .mazi-onote-text.is-converted { color: var(--text-muted); }
+.mazi-onote-line.is-dragging { opacity: 0.45; }
+.mazi-onote-grip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-faint);
+  cursor: grab;
+  margin-right: 2px;
+  opacity: 0.5;
+}
+.mazi-onote-grip:hover { opacity: 1; color: var(--text-normal); }
+.mazi-onote-grip:active { cursor: grabbing; }
+.mazi-onote-grip svg { width: 14px; height: 14px; }
+.mazi-onote-converted-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--interactive-accent);
+  margin-right: 4px;
+}
+.mazi-onote-converted-icon svg { width: 13px; height: 13px; }
+.mazi-onote-drop-hint {
+  position: fixed;
+  height: 2px;
+  background: var(--interactive-accent);
+  z-index: 9999;
+  pointer-events: none;
+}
 .mazi-onote-line-actions { display: flex; gap: 4px; flex-shrink: 0; opacity: 0; transition: opacity 120ms; }
 .mazi-onote-line:hover .mazi-onote-line-actions { opacity: 1; }
 .mazi-onote-icon {

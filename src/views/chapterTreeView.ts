@@ -32,6 +32,10 @@ import {
   normalizeVolumeName,
   parseName
 } from '../utils/chapterNaming'
+import { reorderChapterFiles } from '../utils/chapterReorder'
+import {
+  syncNoteBlocksAfterChapterReorder as syncNoteBlocks
+} from '../utils/outlineNoteSync'
 
 export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
 
@@ -717,42 +721,39 @@ export class ChapterTreeView extends ItemView {
     if (oldIdx === newIdx) return
 
     try {
-      // 新架构：只有正文文件，重排只改文件名。
-      // 改名【前】解析标题（阶段二必须用预先解析的标题，不能从临时名再解析）。
-      const plans = arr.map((f) => ({
-        file: f,
-        title: parseName(f.basename).title,
-        oldBasename: f.basename,
-        parent: f.parent?.path ?? ''
-      }))
-      // 重排前预读本卷大纲数据，避免 Obsidian 自动改写链接后对不上旧名
+      // 两阶段重命名 + 卷大纲重建统一交给公共工具，供章节树与大纲笔记双向联动复用
       const volPath = vol.folder.path
-      const preloaded = await readVolumeOutlineMap(this.app, volPath)
-      const pairs = plans.map((p, i) => ({
-        oldBasename: p.oldBasename,
-        newBasename: formatChapterName(i + 1, p.title)
-      }))
-
-      // 两阶段重命名：先全部改成临时名（避免序号撞车），再按新顺序生成目标名。
-      const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
-      for (let i = 0; i < plans.length; i++) {
-        const p = plans[i]
-        const chapterTmp = `${p.parent}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
-        if (p.file.path !== chapterTmp) await this.app.vault.rename(p.file, chapterTmp)
+      const newNames = await reorderChapterFiles(this.app, volPath, arr)
+      if (newNames) {
+        // 章节顺序变动后，同步"由大纲笔记转来"的块在笔记里的位置（方向 A）
+        await this.syncNoteBlocksAfterChapterReorder(volPath, arr, newNames)
       }
-      for (let i = 0; i < plans.length; i++) {
-        const p = plans[i]
-        const chapterTmp = `${p.parent}/${tmpBase(i)}-${p.title}.md`.replace(/^\/+/, '')
-        const chapterFile = this.app.vault.getAbstractFileByPath(chapterTmp) as TFile | null
-        const targetPath = `${p.parent}/${pairs[i].newBasename}.md`.replace(/^\/+/, '')
-        if (chapterFile && chapterFile.path !== targetPath) await this.app.vault.rename(chapterFile, targetPath)
-      }
-      // 按映射整篇重建卷大纲：标题改新名、内容用重排前数据
-      await reorderVolumeOutline(this.app, volPath, pairs, preloaded)
       new Notice('章节顺序已更新')
     } catch (err) {
       new Notice(`排序失败：${(err as Error).message}`)
       await this.scanAndRender()
+    }
+  }
+
+  /**
+   * 方向 A：章节重排后，把"由大纲笔记转来"的块在笔记里按新顺序重排，
+   * 并把块尾章节链接同步为改名后的新章节名。
+   * 失败不阻断章节重排本身（联动是增强，不是依赖）。
+   */
+  private async syncNoteBlocksAfterChapterReorder(
+    _volPath: string,
+    orderedChapters: TFile[],
+    newNames: string[]
+  ): Promise<void> {
+    try {
+      await syncNoteBlocks(
+        this.app,
+        this.plugin.outlineNoteStore,
+        orderedChapters,
+        newNames
+      )
+    } catch (err) {
+      console.warn('[chapter-tree] 同步大纲笔记块顺序失败', err)
     }
   }
 

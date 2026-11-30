@@ -4,6 +4,7 @@ import {
   OutlineNoteLine,
   makeOutlineBlockId,
   parseOutlineNote,
+  reorderLinesByRootIds,
   serializeOutlineNote
 } from './utils/outlineNoteModel'
 
@@ -85,6 +86,61 @@ export class OutlineNoteStore {
   /** 读取一行不排队（供视图加载）；写操作才走队列 */
   async readLines(file: TFile): Promise<OutlineNoteLine[]> {
     return parseOutlineNote(await this.app.vault.read(file))
+  }
+
+  /**
+   * 按笔记名（basename，可带 .md / wiki 路径）找大纲笔记文件。
+   * 章节 frontmatter 的「大纲块」写的是 basename，联动时用这个方法反查。
+   */
+  findNoteByName(name: string): TFile | null {
+    const base = normalizePath(name || '')
+      .split('/').pop()?.replace(/\.md$/i, '').trim()
+    if (!base) return null
+    const dir = normalizePath(this.getDirPath())
+    const direct = this.app.vault.getAbstractFileByPath(`${dir}/${base}.md`)
+    if (direct instanceof TFile) return direct
+    // basename 全局唯一约定，但容忍同名的边缘情况：目录内再找一次
+    const found = this.app.vault.getMarkdownFiles().find(
+      (f) => f.basename === base && f.parent?.path === dir
+    )
+    return found ?? null
+  }
+
+  /** 按块 ID 顺序重排块（连同子树），写回文件；旧数据零迁移 */
+  async reorderLines(file: TFile, orderedRootIds: string[]): Promise<void> {
+    await this.queue.run(async () => {
+      const content = await this.app.vault.read(file)
+      const lines = parseOutlineNote(content)
+      const next = reorderLinesByRootIds(lines, orderedRootIds)
+      const out = serializeOutlineNote(next)
+      if (out !== content) await this.app.vault.modify(file, out)
+    })
+  }
+
+  /**
+   * 批量更新块的章节链接（按块 ID 定位，幂等）。
+   * 章节改名后由联动调用，把块尾 `→ [[章节]]` 同步为新章节名；
+   * 不改正文文字，不动未列出的块。
+   */
+  async updateChapterLinks(
+    file: TFile,
+    items: { blockId: string; chapterName: string }[]
+  ): Promise<void> {
+    if (items.length === 0) return
+    await this.queue.run(async () => {
+      const content = await this.app.vault.read(file)
+      const lines = parseOutlineNote(content)
+      const wanted = new Map(items.map((x) => [x.blockId, x.chapterName]))
+      let changed = false
+      for (const line of lines) {
+        const target = wanted.get(line.id)
+        if (target !== undefined && line.chapterLink !== target) {
+          line.chapterLink = target
+          changed = true
+        }
+      }
+      if (changed) await this.app.vault.modify(file, serializeOutlineNote(lines))
+    })
   }
 
   /** 保存整篇（视图编辑用）：读盘核对存在后整篇覆盖 */

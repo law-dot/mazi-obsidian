@@ -10,13 +10,17 @@ import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
 import { listVolumes } from '../utils/chapterOutlineSync'
+import { isVolumeOutlinePath } from '../utils/volumeOutline'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
   OutlineNoteLine,
   makeOutlineBlockId,
+  moveLineSubtree,
   outlineLinesToTree,
+  topLevelConvertedIds,
   wikiTargetBasename
 } from '../utils/outlineNoteModel'
+import { reorderChapterFiles } from '../utils/chapterReorder'
 import {
   computeTreeLayout,
   computeFitTransform,
@@ -66,6 +70,10 @@ export class OutlineNoteView extends ItemView {
   private zoomLabel: HTMLSpanElement | null = null
   /** P7d：记住上次选的卷，连续转块时不用每次重选 */
   private lastVolumePath: string | null = null
+
+  // 拖动排序状态
+  private dragLineId: string | null = null
+  private dropHint: HTMLDivElement | null = null
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
     super(leaf)
@@ -229,9 +237,55 @@ export class OutlineNoteView extends ItemView {
     const row = parent.createDiv({ cls: 'mazi-onote-line' })
     row.dataset.id = line.id
     row.style.paddingLeft = `${line.depth * 22}px`
+    row.draggable = true
+
+    // 拖动手柄：只有从这里按下才启动拖拽，避免与正文 contenteditable 冲突
+    const grip = row.createEl('span', { cls: 'mazi-onote-grip' })
+    setIcon(grip, 'grip-vertical')
+    grip.setAttribute('title', '拖动排序（连同子块）')
+    grip.addEventListener('mousedown', () => { row.dataset.draggable = '1' })
+    row.addEventListener('dragstart', (e) => {
+      if (row.dataset.draggable !== '1') { e.preventDefault(); return }
+      this.dragLineId = line.id
+      e.dataTransfer?.setData('text/plain', line.id)
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+      row.addClass('is-dragging')
+    })
+    row.addEventListener('dragend', () => {
+      this.dragLineId = null
+      delete row.dataset.draggable
+      this.clearDropHint()
+      row.removeClass('is-dragging')
+    })
+    row.addEventListener('dragover', (e) => {
+      if (!this.dragLineId || this.dragLineId === line.id) return
+      e.preventDefault()
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      this.showDropHint(row, before)
+    })
+    row.addEventListener('dragleave', (e) => {
+      if (!row.contains(e.relatedTarget as Node)) this.clearDropHint()
+    })
+    row.addEventListener('drop', (e) => {
+      e.preventDefault()
+      const dragId = this.dragLineId || e.dataTransfer?.getData('text/plain')
+      if (!dragId || dragId === line.id) { this.clearDropHint(); return }
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      this.clearDropHint()
+      void this.moveAndSync(dragId, line.id, before)
+    })
 
     const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
     bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
+
+    // 已转章节：用 link 图标替代裸字符，悬浮显示目标章节（不再显示 ^o-xxx 串）
+    if (line.chapterLink) {
+      const badge = row.createEl('span', { cls: 'mazi-onote-converted-icon' })
+      setIcon(badge, 'link')
+      badge.setAttribute('title', `已转成章节：${wikiTargetBasename(line.chapterLink)}`)
+    }
 
     const text = row.createEl('div', {
       cls: 'mazi-onote-text',
@@ -255,10 +309,8 @@ export class OutlineNoteView extends ItemView {
     })
 
     const actions = row.createDiv({ cls: 'mazi-onote-line-actions' })
-    const convertBtn = actions.createEl('button', {
-      cls: 'mazi-onote-icon',
-      text: line.chapterLink ? '↗' : '＋章'
-    })
+    const convertBtn = actions.createEl('button', { cls: 'mazi-onote-icon' })
+    setIcon(convertBtn, line.chapterLink ? 'external-link' : 'plus')
     if (line.chapterLink) {
       convertBtn.title = `已转成章节 [[${line.chapterLink}]]，点击打开`
       convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.openLinkedChapter(line) })
@@ -266,9 +318,88 @@ export class OutlineNoteView extends ItemView {
       convertBtn.title = '把这一块转成正文里的章节卡片'
       convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.convertLineToChapter(line) })
     }
-    const delBtn = actions.createEl('button', { cls: 'mazi-onote-icon', text: '×' })
+    const delBtn = actions.createEl('button', { cls: 'mazi-onote-icon' })
+    setIcon(delBtn, 'x')
     delBtn.title = '删除这一块（含其子块）'
     delBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteLine(line) })
+  }
+
+  /** 拖动时显示插入位置提示线 */
+  private showDropHint(row: HTMLElement, before: boolean): void {
+    if (!this.dropHint) {
+      this.dropHint = document.createElement('div')
+      this.dropHint.addClass('mazi-onote-drop-hint')
+    }
+    const rect = row.getBoundingClientRect()
+    const parent = row.parentElement
+    if (!parent) return
+    this.dropHint.style.position = 'fixed'
+    this.dropHint.style.left = `${rect.left}px`
+    this.dropHint.style.width = `${rect.width}px`
+    this.dropHint.style.top = `${before ? rect.top : rect.bottom}px`
+    document.body.appendChild(this.dropHint)
+  }
+
+  private clearDropHint(): void {
+    this.dropHint?.remove()
+  }
+
+  /** 移动块（连同子树）并写盘；若涉及已转换块则联动重排章节（方向 B） */
+  private async moveAndSync(dragId: string, targetId: string, before: boolean): Promise<void> {
+    const prevConverted = topLevelConvertedIds(this.lines)
+    const next = moveLineSubtree(this.lines, dragId, targetId, before)
+    if (next.every((l, i) => l.id === this.lines[i].id)) return
+    this.lines = next
+    this.render()
+    this.scheduleSave()
+    const nextConverted = topLevelConvertedIds(this.lines)
+    if (nextConverted.length >= 2 && prevConverted.join('|') !== nextConverted.join('|')) {
+      await this.syncChaptersFromNoteOrder(nextConverted)
+    }
+  }
+
+  /**
+   * 方向 B：按笔记里已转换块的新顺序，重排对应章节（按卷分组，逐卷调用公共工具）。
+   * 用块尾 → [[章节]] 找章节文件；章节可能已被 Obsidian 自动改名，按 basename 精确匹配。
+   */
+  private async syncChaptersFromNoteOrder(orderedBlockIds: string[]): Promise<void> {
+    if (!this.currentFile) return
+    const byId = new Map(this.lines.map((l) => [l.id, l]))
+    const chapterNames: string[] = []
+    for (const id of orderedBlockIds) {
+      const line = byId.get(id)
+      if (line?.chapterLink) chapterNames.push(wikiTargetBasename(line.chapterLink))
+    }
+    if (chapterNames.length < 2) return
+
+    const chapterRoot = this.plugin.chapterRootPath()
+    const chapters = new Map<string, TFile>()
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (f.path.startsWith(chapterRoot + '/') && !isVolumeOutlinePath(f.path)) {
+        chapters.set(f.basename, f)
+      }
+    }
+    const byVolume = new Map<string, TFile[]>()
+    for (const name of chapterNames) {
+      const f = chapters.get(name)
+      if (!f?.parent) continue
+      const vol = f.parent.path
+      const list = byVolume.get(vol) ?? []
+      if (!list.some((x) => x.path === f.path)) list.push(f)
+      byVolume.set(vol, list)
+    }
+    let changed = false
+    try {
+      for (const [vol, ordered] of byVolume) {
+        if (ordered.length < 2) continue
+        const names = await reorderChapterFiles(this.app, vol, ordered)
+        if (names) changed = true
+      }
+      if (changed) new Notice('已按大纲笔记顺序同步章节排序')
+    } catch (err) {
+      console.warn('[outline-note] 同步章节顺序失败', err)
+      new Notice('大纲笔记顺序已保存，但章节同步失败（可能章节已改名/移动）')
+    }
   }
 
   private onLineKey(e: KeyboardEvent, line: OutlineNoteLine, el: HTMLElement): void {
