@@ -79,7 +79,8 @@ export class Exporter {
     for (const volPath of folders) {
       const { body, chapterCount, wordCount } = await this.buildVolumeBody(
         volPath,
-        opts
+        opts,
+        totalChapters + 1
       )
       // 空卷跳过即可，不再让全书导出整体失败
       if (chapterCount === 0) continue
@@ -103,9 +104,14 @@ export class Exporter {
   }
 
   /** 读取并拼接一卷的所有章节：纯计算，不产生任何文件写入 */
+  /**
+   * @param startNumber 本章的首个全局序号。单卷导出传 1；全书导出传已输出章数 + 1，
+   *                    保证出现「第 51 章」而不是每卷从「第 1 章」重新开始。
+   */
   private async buildVolumeBody(
     volumeFolder: string,
-    opts: ExportOptions
+    opts: ExportOptions,
+    startNumber = 1
   ): Promise<{ body: string; chapterCount: number; wordCount: number }> {
     const folder = this.app.vault.getAbstractFileByPath(volumeFolder)
     if (!folder || !('children' in folder)) {
@@ -126,6 +132,7 @@ export class Exporter {
     let body = ''
     let chapterCount = 0
     let wordCount = 0
+    let chapterNumber = startNumber
     for (const file of mdFiles) {
       // 卷大纲.md 是设定文件，不是章节，绝不能当成一章导出进成书
       if (isVolumeOutlinePath(file.path)) continue
@@ -139,7 +146,8 @@ export class Exporter {
         this.extractChapterTitle(raw) ||
         this.extractH1Title(raw) ||
         chapterTitle(file.basename)
-      body += `${opts.titlePrefix}${chapterCount}${opts.titleSuffix} ${displayTitle}\n\n`
+      body += `${opts.titlePrefix}${chapterNumber}${opts.titleSuffix} ${displayTitle}\n\n`
+      chapterNumber++
       body += processed
       body += opts.separator
       wordCount += this.countChineseChars(processed)
@@ -178,6 +186,10 @@ export class Exporter {
     if (!opts.keepFrontmatter) {
       text = text.replace(/^---\n[\s\S]*?\n---\n?/, '')
     }
+
+    // 正文首个 H1 就是章标题，导出的「第 N 章 标题」已经承担它；
+    // 不剥掉会每章标题出现两次。只剥首个 H1，正文内其他标题照常降级为纯文本。
+    text = text.replace(/^\s*#\s+[^\n]*\n?/, '')
 
     // 2. 去代码块
     text = text.replace(/```[\s\S]*?```/g, '')

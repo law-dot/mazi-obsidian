@@ -2,20 +2,29 @@ import { FuzzySuggestModal, TFile } from 'obsidian'
 import type { ChapterMeta } from '../chapterMetaStore'
 import { isVolumeOutlinePath } from '../utils/volumeOutline'
 
-/** 从库内 Markdown 文件中挑一个（标记伏笔完成章节时用） */
+/** 从真实章节中挑一个（标记伏笔完成章节时用） */
 export class ChapterPickerModal extends FuzzySuggestModal<TFile> {
   private onPick: (file: TFile) => void
+  /** 由插件注入「是否真实正文」判定；未注入时退回仅排除卷大纲 */
+  private isChapterPath?: (path: string) => boolean
 
-  constructor(app: ChapterPickerModal['app'], onPick: (file: TFile) => void) {
+  constructor(
+    app: ChapterPickerModal['app'],
+    onPick: (file: TFile) => void,
+    isChapterPath?: (path: string) => boolean
+  ) {
     super(app)
     this.onPick = onPick
+    this.isChapterPath = isChapterPath
     this.setPlaceholder('搜索章节…')
   }
 
   getItems(): TFile[] {
-    return this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => !isVolumeOutlinePath(f.path))
+    return this.app.vault.getMarkdownFiles().filter((f) =>
+      this.isChapterPath
+        ? this.isChapterPath(f.path)
+        : !isVolumeOutlinePath(f.path)
+    )
   }
 
   getItemText(file: TFile): string {

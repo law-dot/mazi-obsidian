@@ -107,7 +107,8 @@ class MarkResolvedModal extends Modal {
   constructor(
     app: MarkResolvedModal['app'],
     private item: Foreshadowing,
-    private onSubmit: (chapter: { name: string; path: string }) => void
+    private onSubmit: (chapter: { name: string; path: string }) => void,
+    private isChapterPath: (path: string) => boolean
   ) {
     super(app)
   }
@@ -130,10 +131,16 @@ class MarkResolvedModal extends Modal {
 
     const pick = contentEl.createEl('button', { text: '选择章节' })
     pick.addEventListener('click', () => {
-      new ChapterPickerModal(this.app, (file: TFile) => {
-        current.setText(file.basename)
-        current.dataset.path = file.path
-      }).open()
+      new ChapterPickerModal(
+        this.app,
+        (file: TFile) => {
+          current.setText(file.basename)
+          current.dataset.path = file.path
+        },
+        // 只列正文卷下的真实章节：排除快照/回收站/卷大纲/设定等 md，
+        // 否则长篇下大量时间戳快照会被误选为「回收章节」。
+        (path: string) => this.isChapterPath(path)
+      ).open()
     })
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
@@ -316,14 +323,19 @@ export class ForeshadowingView extends ItemView {
     })
     btn.addEventListener('click', () => {
       if (isPending) {
-        new MarkResolvedModal(this.app, item, (chapter) => {
-          item.status = 'resolved'
-          item.resolvedChapter = chapter.name
-          item.resolvedChapterPath = chapter.path
-          item.resolvedAt = new Date().toISOString()
-          this.render()
-          void this.scheduleSave()
-        }).open()
+        new MarkResolvedModal(
+          this.app,
+          item,
+          (chapter) => {
+            item.status = 'resolved'
+            item.resolvedChapter = chapter.name
+            item.resolvedChapterPath = chapter.path
+            item.resolvedAt = new Date().toISOString()
+            this.render()
+            void this.scheduleSave()
+          },
+          (path: string) => this.plugin.isChapterPath(path)
+        ).open()
       } else {
         item.status = 'pending'
         item.resolvedChapter = ''

@@ -452,11 +452,19 @@ export default class MaziPlugin extends Plugin {
     this.registerEvent(this.app.vault.on('delete', scheduleCompletionRefresh))
     this.registerEvent(this.app.vault.on('rename', scheduleCompletionRefresh))
 
-    // 章节的新建 / 删除 / 重命名会让字数基线的文件集合失效，下次快照全量重建一次
+    // 章节的新建 / 删除 / 重命名会让字数基线与章节统计的文件集合失效。
+    // 除失效缓存外，还要延迟重记一次快照：否则批量/外部建章后首页「全书总字数」
+    // 必须手动点「↻ 重算」才对齐（v0.0.72 评审发现的问题）。
     const invalidateOnStructure = (file: TAbstractFile, oldPath?: string) => {
       if (this._unloaded) return
-      if (file.path && this.isChapterPath(file.path)) this.invalidateWordBaseline()
-      else if (oldPath && this.isChapterPath(oldPath)) this.invalidateWordBaseline()
+      const isChapter =
+        (!!file.path && this.isChapterPath(file.path)) ||
+        (!!oldPath && this.isChapterPath(oldPath))
+      if (!isChapter) return
+      this.chapterStats?.invalidate()
+      this.invalidateWordBaseline()
+      // 复用共享的 1800ms 防抖：批量建章只重写一次今日快照，再刷新首页
+      this.scheduleStatsSnapshot(() => this.recordSnapshot())
     }
     this.registerEvent(this.app.vault.on('create', invalidateOnStructure))
     this.registerEvent(this.app.vault.on('delete', invalidateOnStructure))
@@ -1637,7 +1645,7 @@ export default class MaziPlugin extends Plugin {
    * 关键：内部目录即使被用户配置到正文目录下也必须排除，否则插件会给自己的
    * 快照文件再打快照，30 秒一轮无限增殖；非 md 附件也不该被写 frontmatter。
    */
-  private isChapterPath(path: string): boolean {
+  isChapterPath(path: string): boolean {
     const root = this.chapterRootPath()
     return (
       path.startsWith(root + '/') &&
