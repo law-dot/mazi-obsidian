@@ -164,6 +164,8 @@ export interface PluginData {
   outlineRelocatedV4?: boolean
   /** 雪花数据是否已从 v1（每节点一个 md）搬到 v2（单 md 块结构），只做一次 */
   snowflakeBoardMigrated?: boolean
+  /** 写作首页「待补全清单」里用户选择「不再提醒」的任务 id */
+  dismissedCompletionTasks?: string[]
 }
 
 export default class MaziPlugin extends Plugin {
@@ -177,7 +179,8 @@ export default class MaziPlugin extends Plugin {
     outlineMigratedV2: false,
     outlineMigratedV3: false,
     outlineRelocatedV4: false,
-    snowflakeBoardMigrated: false
+    snowflakeBoardMigrated: false,
+    dismissedCompletionTasks: []
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -1314,7 +1317,8 @@ export default class MaziPlugin extends Plugin {
       outlineMigratedV2: saved?.outlineMigratedV2 === true,
       outlineMigratedV3: saved?.outlineMigratedV3 === true,
       outlineRelocatedV4: saved?.outlineRelocatedV4 === true,
-      snowflakeBoardMigrated: saved?.snowflakeBoardMigrated === true
+      snowflakeBoardMigrated: saved?.snowflakeBoardMigrated === true,
+      dismissedCompletionTasks: saved?.dismissedCompletionTasks ?? []
     }
     this.cleanSettings()
   }

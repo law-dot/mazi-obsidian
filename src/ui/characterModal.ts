@@ -67,7 +67,8 @@ export class CharacterModal extends Modal {
   constructor(
     app: App,
     private plugin: MaziPlugin,
-    private existing: Character | null
+    private existing: Character | null,
+    private onDone?: () => void
   ) {
     super(app)
     this.draft = existing ? toDraft(existing) : { ...EMPTY_DRAFT, tags: [], relations: [] }
@@ -357,6 +358,7 @@ export class CharacterModal extends Modal {
       }
       new Notice('已保存')
       this.plugin.refreshViews()
+      this.onDone?.()
       void this.runGuidance(savedFile)
       this.close()
     } catch (error) {

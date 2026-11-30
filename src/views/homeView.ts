@@ -8,6 +8,16 @@ import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 import { VIEW_TYPE_FORESHADOWING } from './foreshadowingView'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { ResetProjectModal } from '../ui/resetProjectModal'
+import { CharacterModal } from '../ui/characterModal'
+import { ChapterMetaModal } from '../ui/chapterMetaModal'
+import { SceneModal } from '../ui/sceneModal'
+import { ItemModal } from '../ui/itemModal'
+import { EventModal } from '../ui/eventModal'
+import {
+  scanCompletionTasks,
+  CompletionTask,
+  CompletionAction
+} from '../utils/completionTaskScan'
 
 export const VIEW_TYPE_HOME = 'mazi-home-view'
 
@@ -183,6 +193,9 @@ export class HomeView extends ItemView {
     await this.safePanel('今日概览', () => this.renderTodayCard(topRow))
     // ③ 今日待办
     await this.safePanel('今日待办', () => this.renderTodoCard(topRow))
+
+    // ④ 待补全清单：自动检测章节元数据 / 设定库里没填全的地方
+    await this.safePanel('待补全清单', () => this.renderCompletionCard())
 
     // ===== 全书规划完成度 + 章节字数分布（复用同一份章节统计，不再读第二遍全库）=====
     await this.safePanel('全书规划', () => this.renderProjectPlan())
@@ -583,6 +596,134 @@ export class HomeView extends ItemView {
       cls: 'mazi-home-hint mazi-home-overview-tip',
       text: '每次章节保存时自动记录当日累计字数，每日新增 = 今日累计 − 昨日累计。'
     })
+  }
+
+  /**
+   * 待补全清单：自动扫描章节元数据四项必填 + 角色/场景/物品/事件库空白与关联字段，
+   * 点任务直接弹出对应输入面板。忽略的任务按 id 记入 plugin.data，补齐后自动消失。
+   */
+  private async renderCompletionCard(): Promise<void> {
+    const chapters = await this.plugin.chapterMetaStore.scan()
+    const input = {
+      chapters,
+      characters: this.plugin.store.list(),
+      scenes: await this.plugin.sceneStore.scan(),
+      items: await this.plugin.itemStore.scan(),
+      events: await this.plugin.eventStore.scan()
+    }
+    const ignored = new Set(this.plugin.data.dismissedCompletionTasks ?? [])
+    const tasks = scanCompletionTasks(input, ignored)
+
+    const card = this.bodyEl.createDiv({ cls: 'mazi-home-completion-card' })
+    const head = card.createDiv({ cls: 'mazi-home-completion-head' })
+    const title = head.createDiv({ cls: 'mazi-home-section-title' })
+    title.createEl('span', { cls: 'mazi-home-section-icon', text: '🔧' })
+    title.createEl('span', { text: '待补全清单' })
+    if (tasks.length) {
+      head.createEl('span', {
+        cls: 'mazi-home-completion-count',
+        text: `${tasks.length} 项待补全`
+      })
+    }
+
+    const listEl = card.createDiv({ cls: 'mazi-home-completion-list' })
+    if (!tasks.length) {
+      listEl.createEl('div', {
+        cls: 'mazi-home-hint',
+        text: '章节信息、角色 / 场景 / 物品 / 事件都已填齐。这块保持空着，就是最好的状态。'
+      })
+      return
+    }
+
+    for (const task of tasks) {
+      const row = listEl.createDiv({ cls: 'mazi-home-completion-item' })
+      const btn = row.createEl('button', { cls: 'mazi-home-completion-task' })
+      btn.createEl('span', { cls: 'mazi-home-completion-icon', text: task.icon })
+      const text = btn.createEl('span', { cls: 'mazi-home-completion-text' })
+      text.createEl('span', { cls: 'mazi-home-completion-title', text: task.title })
+      text.createEl('span', { cls: 'mazi-home-completion-detail', text: task.detail })
+      btn.title = `${task.title}（${task.detail}）— 点击去补全`
+      btn.addEventListener('click', () => void this.openCompletionTask(task))
+
+      const cancel = row.createEl('button', {
+        cls: 'mazi-home-completion-dismiss',
+        text: '×'
+      })
+      cancel.title = '不再提醒这一项（补齐后即使忽略也不影响使用）'
+      cancel.addEventListener('click', () => void this.dismissCompletionTask(task.id))
+    }
+
+    card.createEl('div', {
+      cls: 'mazi-home-hint mazi-home-completion-tip',
+      text: '补全后本清单自动更新；「×」只隐藏提醒，不改变任何章节或设定内容。'
+    })
+  }
+
+  /** 点击任务：按动作类型弹出对应输入面板 */
+  private async openCompletionTask(task: CompletionTask): Promise<void> {
+    const action: CompletionAction = task.action
+    const refresh = () => void this.renderBody()
+    try {
+      switch (action.type) {
+        case 'chapter-meta': {
+          const file = this.app.vault.getAbstractFileByPath(action.chapterPath)
+          if (!(file instanceof TFile)) {
+            new Notice('找不到这一章，可能已删除或改名')
+            return
+          }
+          new ChapterMetaModal(this.app, this.plugin, file, refresh).open()
+          return
+        }
+        case 'new-character':
+          new CharacterModal(this.app, this.plugin, null, refresh).open()
+          return
+        case 'new-scene':
+          new SceneModal(this.app, this.plugin, null, refresh).open()
+          return
+        case 'new-item':
+          new ItemModal(this.app, this.plugin, null, refresh).open()
+          return
+        case 'new-event':
+          new EventModal(this.app, this.plugin, null, refresh).open()
+          return
+        case 'edit-character': {
+          const c = this.plugin.store.list().find((x) => x.name === action.characterName)
+          if (!c) { new Notice(`找不到角色「${action.characterName}」`); return }
+          new CharacterModal(this.app, this.plugin, c, refresh).open()
+          return
+        }
+        case 'edit-scene': {
+          const s = (await this.plugin.sceneStore.scan()).find((x) => x.name === action.sceneName)
+          if (!s) { new Notice(`找不到场景「${action.sceneName}」`); return }
+          new SceneModal(this.app, this.plugin, s, refresh).open()
+          return
+        }
+        case 'edit-item': {
+          const i = (await this.plugin.itemStore.scan()).find((x) => x.name === action.itemName)
+          if (!i) { new Notice(`找不到物品「${action.itemName}」`); return }
+          new ItemModal(this.app, this.plugin, i, refresh).open()
+          return
+        }
+        case 'edit-event': {
+          const e = (await this.plugin.eventStore.scan()).find((x) => x.name === action.eventName)
+          if (!e) { new Notice(`找不到事件「${action.eventName}」`); return }
+          new EventModal(this.app, this.plugin, e, refresh).open()
+          return
+        }
+      }
+    } catch (err) {
+      new Notice(`打开面板失败：${(err as Error).message}`)
+    }
+  }
+
+  /** 忽略某条提醒：只写 plugin.data，不碰任何正文 / 设定笔记 */
+  private async dismissCompletionTask(id: string): Promise<void> {
+    const list = this.plugin.data.dismissedCompletionTasks ?? []
+    if (!list.includes(id)) {
+      this.plugin.data.dismissedCompletionTasks = [...list, id]
+      await this.plugin.savePluginData()
+    }
+    await this.renderBody()
   }
 
   /** 今日待办：手动增删勾选，数据落 vault md 文件 */
