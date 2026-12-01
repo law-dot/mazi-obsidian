@@ -8,12 +8,13 @@ export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 const CONTEXT_MESSAGES = 20
 
 /**
- * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史 / 1.1.4 微信气泡 + 全量历史）
+ * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史 / 1.1.4 微信气泡 /
+ * 1.1.5 复制图标 / 1.2.0 历史存库内 md）
  *
- * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不读库文件、不写库、不联网搜索。
- * 历史全量保存在插件 data.json（1.1.4 起不再裁剪），列表可翻全部记录；
+ * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不改写小说笔记、不联网搜索。
+ * 历史全量保存在库根「AI对话/」一会话一 md（**md 是唯一真源**），
+ * data.json 只留当前会话指针 aiChatActiveId。
  * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
- * 顶部会话下拉可切换/新建/删除历史对话。
  */
 export class AiChatView extends ItemView {
   private plugin: MaziPlugin
@@ -22,6 +23,8 @@ export class AiChatView extends ItemView {
   private sendBtn!: HTMLButtonElement
   private selectEl!: HTMLSelectElement
   private busy = false
+  /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
+  private sessions: AiChatSession[] = []
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
     super(leaf)
@@ -38,10 +41,6 @@ export class AiChatView extends ItemView {
     return 'bot-message-square'
   }
 
-  /** 会话列表与当前 id 都直接引用 plugin.data，改动后统一 persist() 落盘 */
-  private get sessions(): AiChatSession[] {
-    return this.plugin.data.aiChatSessions ?? (this.plugin.data.aiChatSessions = [])
-  }
   private get activeId(): string {
     return this.plugin.data.aiChatActiveId ?? ''
   }
@@ -73,19 +72,19 @@ export class AiChatView extends ItemView {
       'border-radius:6px;background:var(--background-primary);color:var(--text-normal);'
     this.selectEl.addEventListener('change', () => {
       this.activeId = this.selectEl.value
-      this.persist()
+      void this.plugin.savePluginData()
       this.renderMessages()
     })
 
     const newBtn = tools.createEl('button', { text: '＋ 新对话', cls: 'mod-cta' })
     newBtn.style.cssText = 'flex:none;height:28px;padding:2px 9px;font-size:12px;cursor:pointer;'
-    newBtn.title = '保留当前对话，另开一段空对话'
-    newBtn.addEventListener('click', () => this.newSession())
+    newBtn.title = '保留当前对话，另开一段空对话（库内新建 md）'
+    newBtn.addEventListener('click', () => void this.newSession())
 
     const delBtn = tools.createEl('button', { text: '🗑', cls: 'mod-warning' })
     delBtn.style.cssText = 'flex:none;height:28px;padding:2px 8px;font-size:12px;cursor:pointer;'
-    delBtn.title = '删除当前这段对话'
-    delBtn.addEventListener('click', () => this.deleteCurrent())
+    delBtn.title = '把当前对话 md 移入回收站'
+    delBtn.addEventListener('click', () => void this.deleteCurrent())
 
     // 顶部说明条
     const hint = root.createDiv()
@@ -93,7 +92,7 @@ export class AiChatView extends ItemView {
       'padding:7px 12px;font-size:11px;color:var(--text-muted);' +
       'border-bottom:1px solid var(--background-modifier-border);line-height:1.5;'
     hint.textContent =
-      '接入验证阶段：纯对话，不检索小说、不改写笔记。历史全部保留，每条消息下方可复制文字。'
+      '每段对话保存在库内「AI对话/」文件夹，可直接搜索；纯对话，不检索小说、不改写笔记。'
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
@@ -118,78 +117,51 @@ export class AiChatView extends ItemView {
     this.sendBtn = bar.createEl('button', { text: '发送', cls: 'mod-cta' })
     this.sendBtn.addEventListener('click', () => void this.send())
 
-    this.ensureSession()
-    this.refreshSessionList()
-    this.renderMessages()
+    // 打开视图前确保历史已从 data.json 迁移（幂等：标记为真直接返回）
+    await this.plugin.migrateAiChatToMd()
+    await this.reloadSessions()
   }
 
   async onClose(): Promise<void> {
     this.contentEl.empty()
   }
 
-  /** 确保至少有一段会话：无历史 / id 失效时新建空对话 */
-  private ensureSession(): void {
-    if (this.current()) return
-    if (this.sessions.length > 0) {
-      // 有历史但 id 为空/失效 → 取最近一段
+  /** 从 md 存储重载会话列表；无会话时建一个空 md */
+  private async reloadSessions(): Promise<void> {
+    this.sessions = await this.plugin.aiChatStore.list()
+    if (!this.sessions.length) {
+      const created = await this.plugin.aiChatStore.create()
+      this.sessions = [created]
+    }
+    if (!this.current()) {
       const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
       this.activeId = sorted[0].id
-      return
+      void this.plugin.savePluginData()
     }
-    const now = Date.now()
-    const s: AiChatSession = {
-      id: String(now),
-      title: '新对话',
-      createdAt: now,
-      updatedAt: now,
-      messages: []
-    }
-    this.sessions.push(s)
-    this.activeId = s.id
-    this.persist()
+    this.refreshSessionList()
+    this.renderMessages()
   }
 
-  private newSession(): void {
-    const now = Date.now()
-    const s: AiChatSession = {
-      id: String(now),
-      title: '新对话',
-      createdAt: now,
-      updatedAt: now,
-      messages: []
-    }
-    this.sessions.push(s)
-    this.activeId = s.id
-    this.persist()
+  private async newSession(): Promise<void> {
+    const created = await this.plugin.aiChatStore.create()
+    this.sessions.unshift(created)
+    this.activeId = created.id
+    void this.plugin.savePluginData()
     this.refreshSessionList()
     this.renderMessages()
     this.inputEl.focus()
-    new Notice('已开启新对话，历史仍可从下拉框切换查看')
+    new Notice('已开启新对话，旧对话仍在「AI对话/」文件夹里')
   }
 
-  private deleteCurrent(): void {
+  private async deleteCurrent(): Promise<void> {
     const cur = this.current()
     if (!cur) return
-    if (!window.confirm(`删除这段对话「${cur.title}」？此操作不可撤销。`)) return
-    this.sessions.remove(cur)
-    if (!this.sessions.length) {
-      const now = Date.now()
-      const empty: AiChatSession = {
-        id: String(now),
-        title: '新对话',
-        createdAt: now,
-        updatedAt: now,
-        messages: []
-      }
-      this.sessions.push(empty)
-      this.activeId = empty.id
-    } else {
-      const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
-      this.activeId = sorted[0].id
+    if (!window.confirm(`删除这段对话「${cur.title}」？对应的 md 将移入回收站。`)) return
+    const ok = await this.plugin.aiChatStore.trash(cur.id)
+    if (!ok) {
+      new Notice('没有找到对应的对话文件，可能已被手动删除')
     }
-    this.persist()
-    this.refreshSessionList()
-    this.renderMessages()
+    await this.reloadSessions()
   }
 
   /** 会话下拉：按更新时间倒序，附时间标记 */
@@ -207,12 +179,7 @@ export class AiChatView extends ItemView {
     }
   }
 
-  /** 消息变化后统一落盘；避免把 system 临时消息写进历史 */
-  private persist(): void {
-    void this.plugin.savePluginData()
-  }
-
-  /** 微信式消息列表：右侧用户气泡 / 左侧 AI 气泡，每条下方一个复制按钮 */
+  /** 微信式消息列表：右侧用户气泡 / 左侧 AI 气泡，每条下方一个复制图标 */
   private renderMessages(): void {
     this.listEl.empty()
     const messages = this.current()?.messages ?? []
@@ -282,10 +249,13 @@ export class AiChatView extends ItemView {
     this.busy = true
     this.sendBtn.disabled = true
     this.inputEl.value = ''
+    // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
-    if (session.title === '新对话') {
-      session.title = text.replace(/\s+/g, ' ').slice(0, 18) || '新对话'
-    }
+    const newTitle =
+      session.title === '新对话'
+        ? text.replace(/\s+/g, ' ').slice(0, 18) || '新对话'
+        : undefined
+    if (newTitle) session.title = newTitle
     session.updatedAt = Date.now()
     this.refreshSessionList()
     this.renderMessages()
@@ -293,7 +263,7 @@ export class AiChatView extends ItemView {
     try {
       const key =
         this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
-      // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 data.json
+      // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 md
       const history = session.messages.slice(-(CONTEXT_MESSAGES + 1), -1)
       const messages: ChatMessage[] = [
         {
@@ -313,20 +283,32 @@ export class AiChatView extends ItemView {
         key,
         messages
       )
-      session.messages.push({ role: 'assistant', content: reply })
+      const assistantMsg: ChatMessage = { role: 'assistant', content: reply }
+      session.messages.push(assistantMsg)
       session.updatedAt = Date.now()
+      // 一次事务把 user + assistant 写进 md，避免失败时留下半截对话
+      await this.plugin.aiChatStore.appendMessages(
+        session.id,
+        [
+          { role: 'user', content: text },
+          assistantMsg
+        ],
+        s.aiModel,
+        newTitle
+      )
     } catch (err) {
       new Notice(`请求失败：${(err as Error).message}`, 8000)
-      // 已 push 过这条 user，失败时撤回它并恢复输入框，避免重复显示
-      if (session.messages[session.messages.length - 1]?.content === text) {
+      // 撤回乐观显示的用户消息（md 未写入，无需回滚文件）
+      if (session.messages[session.messages.length - 1]?.role === 'user') {
         session.messages.pop()
+      } else if (session.messages.length >= 2) {
+        session.messages.splice(-2, 2)
       }
+      if (newTitle) session.title = '新对话'
       this.inputEl.value = text
     } finally {
-      // v1.1.4：历史不再裁剪，全部保留；只在发送时限滑动上下文
       this.busy = false
       this.sendBtn.disabled = false
-      this.persist()
       this.refreshSessionList()
       this.renderMessages()
       this.inputEl.focus()

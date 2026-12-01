@@ -1,5 +1,7 @@
 import { Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
+import { AiChatStore } from './aiChatStore'
+import { isAiChatPath } from './utils/aiChatPath'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
 import { DictionaryStore } from './dictionaryStore'
@@ -168,10 +170,12 @@ export interface PluginData {
   snowflakeBoardMigrated?: boolean
   /** 写作首页「待补全清单」里用户选择「不再提醒」的任务 id */
   dismissedCompletionTasks?: string[]
-  /** AI 助手保留的历史对话（存 data.json，不写小说库、不被 AI 索引） */
+  /** 旧版 AI 历史对话（v1.1.3~1.1.5 存 data.json）。v1.2.0 起只作迁移读取源，成功后清空 */
   aiChatSessions?: import('./aiClient').AiChatSession[]
-  /** AI 助手当前会话 id */
+  /** AI 助手当前会话 id：v1.2.0 起指向「AI对话/」里的 .md（id 仍是时间戳字符串） */
   aiChatActiveId?: string
+  /** AI 对话历史是否已从 data.json 迁到库内「AI对话/」md（v1.2.0，只做一次） */
+  aiChatMigratedToMd?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -188,7 +192,8 @@ export default class MaziPlugin extends Plugin {
     snowflakeBoardMigrated: false,
     dismissedCompletionTasks: [],
     aiChatSessions: [],
-    aiChatActiveId: ''
+    aiChatActiveId: '',
+    aiChatMigratedToMd: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -207,6 +212,8 @@ export default class MaziPlugin extends Plugin {
   snowflakeBoardStore!: SnowflakeBoardStore
   /** P7：幕布式大纲笔记（大纲目录下的「大纲笔记/」子目录，每篇一个 md） */
   outlineNoteStore!: OutlineNoteStore
+  /** v1.2.0：AI 对话历史，库根「AI对话/」一会话一 md（md 是唯一真源） */
+  aiChatStore!: AiChatStore
   exporter!: Exporter
   mapStore!: MapStore
   snippetStore!: SnippetStore
@@ -221,6 +228,8 @@ export default class MaziPlugin extends Plugin {
   projectService!: ProjectService
   /** 本次会话已提示过的系统数据文件，避免反复弹 Notice */
   private readonly warnedSystemFiles = new Set<string>()
+  /** AI 对话历史迁移的 in-flight 去重：定时器与视图打开可能同时触发 */
+  private aiChatMigration: Promise<void> | null = null
   /**
    * 本次会话已就「首次打开无元数据章节」弹过补填窗的章节路径。
    * 用户取消后不再反复骚扰；保存成功后章节自带元数据，后续自然不会再命中。
@@ -320,6 +329,7 @@ export default class MaziPlugin extends Plugin {
       this.app,
       () => this.outlineNoteDirPath()
     )
+    this.aiChatStore = new AiChatStore(this.app)
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
       this.app,
@@ -398,6 +408,8 @@ export default class MaziPlugin extends Plugin {
       this.later(() => void this.migrateOutlinesV3(), 8000)
       // v0.0.58：雪花 v1（每节点一个 md）→ v2（单 md 块结构），只复制不删除
       this.later(() => void this.migrateSnowflakeBoardV2(), 9000)
+      // v1.2.0：AI 对话历史从 data.json 迁到库根「AI对话/」一会话一 md
+      this.later(() => void this.migrateAiChatToMd(), 10000)
       // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
       this.applySystemFolderVisibility()
     })
@@ -1388,7 +1400,8 @@ export default class MaziPlugin extends Plugin {
       snowflakeBoardMigrated: saved?.snowflakeBoardMigrated === true,
       dismissedCompletionTasks: saved?.dismissedCompletionTasks ?? [],
       aiChatSessions: saved?.aiChatSessions ?? [],
-      aiChatActiveId: saved?.aiChatActiveId ?? ''
+      aiChatActiveId: saved?.aiChatActiveId ?? '',
+      aiChatMigratedToMd: saved?.aiChatMigratedToMd === true
     }
     this.cleanSettings()
   }
@@ -1705,6 +1718,8 @@ export default class MaziPlugin extends Plugin {
 
   /** 是否属于插件内部数据，而非用户正文 */
   isInternalPath(path: string): boolean {
+    // v1.2.0：AI 对话历史是插件数据，绝不能被当成章节统计 / 快照 / 补全索引
+    if (isAiChatPath(path)) return true
     return this.internalRoots().some(
       (root) => path === root || path.startsWith(root + '/')
     )
@@ -1855,6 +1870,42 @@ export default class MaziPlugin extends Plugin {
     } catch (err) {
       console.error('[mazi] 雪花 v2 迁移失败', err)
       if (force) new Notice(`雪花迁移失败：${(err as Error).message}`)
+    }
+  }
+
+  /**
+   * v1.2.0：AI 对话历史 data.json → 库根「AI对话/」一会话一 md。
+   * 迁移成功后清空 data.json 里的旧 messages（只留会话指针），避免双真源；
+   * 失败不写标记，下次启动重试。
+   */
+  async migrateAiChatToMd(): Promise<void> {
+    if (this.aiChatMigration) return this.aiChatMigration
+    this.aiChatMigration = this.doMigrateAiChatToMd()
+    return this.aiChatMigration
+  }
+
+  private async doMigrateAiChatToMd(): Promise<void> {
+    if (this._unloaded || this.data.aiChatMigratedToMd) return
+    const legacy = this.data.aiChatSessions ?? []
+    if (!legacy.length) {
+      this.data.aiChatMigratedToMd = true
+      await this.savePluginData()
+      return
+    }
+    try {
+      const created = await this.aiChatStore.migrateFromJson(legacy)
+      // 清空旧副本：md 已是唯一真源（迁移按 id 幂等，失败不会写标记）
+      this.data.aiChatSessions = []
+      this.data.aiChatMigratedToMd = true
+      await this.savePluginData()
+      if (created > 0) {
+        new Notice(
+          `码字助手：已把 ${created} 段 AI 历史对话保存到库内「AI对话/」文件夹，可直接搜索查看`,
+          8000
+        )
+      }
+    } catch (err) {
+      console.error('[mazi] AI 对话历史迁移失败', err)
     }
   }
 
