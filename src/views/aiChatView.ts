@@ -22,6 +22,8 @@ export class AiChatView extends ItemView {
   private inputEl!: HTMLTextAreaElement
   private sendBtn!: HTMLButtonElement
   private selectEl!: HTMLSelectElement
+  private searchEl!: HTMLInputElement
+  private searchCountEl!: HTMLElement
   private busy = false
   /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
   private sessions: AiChatSession[] = []
@@ -56,6 +58,18 @@ export class AiChatView extends ItemView {
     root.empty()
     root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
 
+    // 历史搜索栏（v1.2.1）：按标题 + 消息正文过滤库内 md 对话记录
+    const searchBar = root.createDiv({ cls: 'mazi-ai-search-bar' })
+    const searchIcon = searchBar.createSpan({ cls: 'mazi-ai-search-icon' })
+    setIcon(searchIcon, 'search')
+    this.searchEl = searchBar.createEl('input', {
+      cls: 'mazi-ai-search-input',
+      attr: { type: 'search', 'aria-label': '搜索历史对话' }
+    }) as HTMLInputElement
+    this.searchEl.placeholder = '搜索历史对话（标题与对话内容）…'
+    this.searchEl.addEventListener('input', () => this.refreshSessionList())
+    this.searchCountEl = searchBar.createSpan({ cls: 'mazi-ai-search-count' })
+
     // 会话工具条：历史下拉 + 新对话 + 删除
     const tools = root.createDiv()
     tools.style.cssText =
@@ -71,7 +85,9 @@ export class AiChatView extends ItemView {
       'font-size:12px;border:1px solid var(--background-modifier-border);' +
       'border-radius:6px;background:var(--background-primary);color:var(--text-normal);'
     this.selectEl.addEventListener('change', () => {
-      this.activeId = this.selectEl.value
+      const id = this.selectEl.value
+      if (!id || !this.sessions.some((s) => s.id === id)) return
+      this.activeId = id
       void this.plugin.savePluginData()
       this.renderMessages()
     })
@@ -92,7 +108,7 @@ export class AiChatView extends ItemView {
       'padding:7px 12px;font-size:11px;color:var(--text-muted);' +
       'border-bottom:1px solid var(--background-modifier-border);line-height:1.5;'
     hint.textContent =
-      '每段对话保存在库内「AI对话/」文件夹，可直接搜索；纯对话，不检索小说、不改写笔记。'
+      '用上方放大镜可搜索历史对话（标题与正文）；每段对话都是库内「AI对话/」里的一个 md 文件。纯对话，不检索小说、不改写笔记。'
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
@@ -164,16 +180,39 @@ export class AiChatView extends ItemView {
     await this.reloadSessions()
   }
 
-  /** 会话下拉：按更新时间倒序，附时间标记 */
+  /**
+   * 会话下拉：按更新时间倒序，附时间标记；有关键词时按「标题 + 消息正文」过滤。
+   * 数据来自 aiChatStore.list()（已把库内 md 全量读入内存），因此是真实的文字搜索。
+   */
   private refreshSessionList(): void {
     this.selectEl.empty()
-    const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+    const q = (this.searchEl?.value ?? '').trim().toLocaleLowerCase()
+    const matched = q
+      ? [...this.sessions].filter((s) => {
+          if (s.title.toLocaleLowerCase().includes(q)) return true
+          return s.messages.some((m) => m.content.toLocaleLowerCase().includes(q))
+        })
+      : [...this.sessions]
+    const sorted = matched.sort((a, b) => b.updatedAt - a.updatedAt)
+
+    if (this.searchCountEl) {
+      this.searchCountEl.textContent = q ? `${sorted.length} / ${this.sessions.length}` : ''
+    }
+    if (!sorted.length) {
+      this.selectEl.createEl('option', { value: '', text: '没有匹配的对话' })
+      return
+    }
     for (const s of sorted) {
       const d = new Date(s.updatedAt)
       const stamp = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      // 搜索命中正文而非标题时，给选项加个标记，便于用户看出为什么匹配
+      const hitBody =
+        q && !s.title.toLocaleLowerCase().includes(q)
+          ? '（正文命中）'
+          : ''
       const opt = this.selectEl.createEl('option', {
         value: s.id,
-        text: `${s.title} · ${stamp}`
+        text: `${s.title}${hitBody} · ${stamp}`
       })
       if (s.id === this.activeId) opt.selected = true
     }
