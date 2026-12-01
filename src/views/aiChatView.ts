@@ -9,21 +9,26 @@ const CONTEXT_MESSAGES = 20
 
 /**
  * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史 / 1.1.4 微信气泡 /
- * 1.1.5 复制图标 / 1.2.0 历史存库内 md）
+ * 1.1.5 复制图标 / 1.2.0 历史存库内 md / 1.2.1 搜索栏 / 1.2.2 话题列表可点击切换）
  *
  * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不改写小说笔记、不联网搜索。
  * 历史全量保存在库根「AI对话/」一会话一 md（**md 是唯一真源**），
  * data.json 只留当前会话指针 aiChatActiveId。
  * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
+ *
+ * 话题切换模型（1.2.2）：一段对话＝一个话题。搜索/列表里点一下话题即可切过去，
+ * 切过去后顶部显示「正在继续：<标题>」，之后输入就接续到该话题对应的 md。
  */
 export class AiChatView extends ItemView {
   private plugin: MaziPlugin
   private listEl!: HTMLElement
+  private topicListEl!: HTMLElement
+  private topicCountEl!: HTMLElement
   private inputEl!: HTMLTextAreaElement
   private sendBtn!: HTMLButtonElement
-  private selectEl!: HTMLSelectElement
   private searchEl!: HTMLInputElement
   private searchCountEl!: HTMLElement
+  private hintEl!: HTMLElement
   private busy = false
   /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
   private sessions: AiChatSession[] = []
@@ -64,55 +69,33 @@ export class AiChatView extends ItemView {
     setIcon(searchIcon, 'search')
     this.searchEl = searchBar.createEl('input', {
       cls: 'mazi-ai-search-input',
-      attr: { type: 'search', 'aria-label': '搜索历史对话' }
+      attr: { type: 'search', 'aria-label': '搜索历史话题' }
     }) as HTMLInputElement
-    this.searchEl.placeholder = '搜索历史对话（标题与对话内容）…'
-    this.searchEl.addEventListener('input', () => this.refreshSessionList())
+    this.searchEl.placeholder = '搜索历史话题（标题与对话内容）…'
+    this.searchEl.addEventListener('input', () => this.renderTopicList())
     this.searchCountEl = searchBar.createSpan({ cls: 'mazi-ai-search-count' })
 
-    // 会话工具条：历史下拉 + 新对话 + 删除
-    const tools = root.createDiv()
-    tools.style.cssText =
-      'display:flex;gap:6px;align-items:center;padding:7px 10px;' +
-      'border-bottom:1px solid var(--background-modifier-border);'
+    // 话题列表（v1.2.2）：可点击切换；无搜索词＝全部（按更新时间倒序）
+    const topicHead = root.createDiv({ cls: 'mazi-ai-topic-head' })
+    topicHead.createSpan({ text: '历史话题' })
+    this.topicCountEl = topicHead.createSpan({ cls: 'mazi-ai-topic-head-count' })
+    this.topicListEl = root.createDiv({ cls: 'mazi-ai-topic-list' })
 
-    this.selectEl = tools.createEl('select', {
-      cls: 'mazi-ai-session-select',
-      attr: { 'aria-label': '历史对话' }
-    }) as HTMLSelectElement
-    this.selectEl.style.cssText =
-      'flex:1;min-width:0;max-width:100%;height:28px;padding:2px 6px;' +
-      'font-size:12px;border:1px solid var(--background-modifier-border);' +
-      'border-radius:6px;background:var(--background-primary);color:var(--text-normal);'
-    this.selectEl.addEventListener('change', () => {
-      const id = this.selectEl.value
-      if (!id || !this.sessions.some((s) => s.id === id)) return
-      this.activeId = id
-      void this.plugin.savePluginData()
-      this.renderMessages()
-    })
-
-    const newBtn = tools.createEl('button', { text: '＋ 新对话', cls: 'mod-cta' })
-    newBtn.style.cssText = 'flex:none;height:28px;padding:2px 9px;font-size:12px;cursor:pointer;'
-    newBtn.title = '保留当前对话，另开一段空对话（库内新建 md）'
+    // 会话工具条：新对话 + 删除
+    const tools = root.createDiv({ cls: 'mazi-ai-tools' })
+    const newBtn = tools.createEl('button', { text: '＋ 新话题', cls: 'mod-cta' })
     newBtn.addEventListener('click', () => void this.newSession())
+    newBtn.title = '保留当前话题，另开一段空对话（库内新建 md）'
 
     const delBtn = tools.createEl('button', { text: '🗑', cls: 'mod-warning' })
-    delBtn.style.cssText = 'flex:none;height:28px;padding:2px 8px;font-size:12px;cursor:pointer;'
-    delBtn.title = '把当前对话 md 移入回收站'
     delBtn.addEventListener('click', () => void this.deleteCurrent())
+    delBtn.title = '把当前话题的 md 移入回收站'
 
-    // 顶部说明条
-    const hint = root.createDiv()
-    hint.style.cssText =
-      'padding:7px 12px;font-size:11px;color:var(--text-muted);' +
-      'border-bottom:1px solid var(--background-modifier-border);line-height:1.5;'
-    hint.textContent =
-      '用上方放大镜可搜索历史对话（标题与正文）；每段对话都是库内「AI对话/」里的一个 md 文件。纯对话，不检索小说、不改写笔记。'
+    // 当前话题指示条（v1.2.2）：明确「现在在哪个话题接着聊」
+    this.hintEl = root.createDiv({ cls: 'mazi-ai-current-hint' })
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
-    this.listEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
 
     // 输入区：底部留 52px 安全间距，输入框/发送按钮完整避开 Obsidian 全局状态栏
     const bar = root.createDiv()
@@ -154,41 +137,25 @@ export class AiChatView extends ItemView {
       this.activeId = sorted[0].id
       void this.plugin.savePluginData()
     }
-    this.refreshSessionList()
-    this.renderMessages()
+    this.renderAll()
   }
 
-  private async newSession(): Promise<void> {
-    const created = await this.plugin.aiChatStore.create()
-    this.sessions.unshift(created)
-    this.activeId = created.id
-    void this.plugin.savePluginData()
-    this.refreshSessionList()
+  /** 一次性刷新列表 + 当前话题条 + 消息，避免多处状态不一致 */
+  private renderAll(): void {
+    this.renderTopicList()
+    this.renderCurrentHint()
     this.renderMessages()
-    this.inputEl.focus()
-    new Notice('已开启新对话，旧对话仍在「AI对话/」文件夹里')
-  }
-
-  private async deleteCurrent(): Promise<void> {
-    const cur = this.current()
-    if (!cur) return
-    if (!window.confirm(`删除这段对话「${cur.title}」？对应的 md 将移入回收站。`)) return
-    const ok = await this.plugin.aiChatStore.trash(cur.id)
-    if (!ok) {
-      new Notice('没有找到对应的对话文件，可能已被手动删除')
-    }
-    await this.reloadSessions()
   }
 
   /**
-   * 会话下拉：按更新时间倒序，附时间标记；有关键词时按「标题 + 消息正文」过滤。
-   * 数据来自 aiChatStore.list()（已把库内 md 全量读入内存），因此是真实的文字搜索。
+   * 话题列表（v1.2.2）：可点击切换。
+   * 有关键词时按「标题 + 消息正文」过滤并显示命中片段；无关键词列出全部。
    */
-  private refreshSessionList(): void {
-    this.selectEl.empty()
+  private renderTopicList(): void {
+    this.topicListEl.empty()
     const q = (this.searchEl?.value ?? '').trim().toLocaleLowerCase()
     const matched = q
-      ? [...this.sessions].filter((s) => {
+      ? this.sessions.filter((s) => {
           if (s.title.toLocaleLowerCase().includes(q)) return true
           return s.messages.some((m) => m.content.toLocaleLowerCase().includes(q))
         })
@@ -198,27 +165,103 @@ export class AiChatView extends ItemView {
     if (this.searchCountEl) {
       this.searchCountEl.textContent = q ? `${sorted.length} / ${this.sessions.length}` : ''
     }
+    if (this.topicCountEl) {
+      this.topicCountEl.textContent = `${this.sessions.length}`
+    }
     if (!sorted.length) {
-      this.selectEl.createEl('option', { value: '', text: '没有匹配的对话' })
+      this.topicListEl.createDiv({
+        cls: 'mazi-ai-topic-empty',
+        text: '没有匹配的话题'
+      })
       return
     }
+
     for (const s of sorted) {
+      const active = s.id === this.activeId
+      const item = this.topicListEl.createDiv({
+        cls: `mazi-ai-topic${active ? ' is-active' : ''}`
+      })
+      item.setAttribute('role', 'button')
+      item.setAttribute('tabindex', '0')
+      item.setAttribute('aria-label', `切换到话题：${s.title}`)
+      const line = item.createDiv({ cls: 'mazi-ai-topic-line' })
+      line.createSpan({ cls: 'mazi-ai-topic-title', text: s.title || '新话题' })
       const d = new Date(s.updatedAt)
       const stamp = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-      // 搜索命中正文而非标题时，给选项加个标记，便于用户看出为什么匹配
-      const hitBody =
-        q && !s.title.toLocaleLowerCase().includes(q)
-          ? '（正文命中）'
-          : ''
-      const opt = this.selectEl.createEl('option', {
-        value: s.id,
-        text: `${s.title}${hitBody} · ${stamp}`
+      line.createSpan({ cls: 'mazi-ai-topic-time', text: stamp })
+
+      const meta = item.createDiv({ cls: 'mazi-ai-topic-meta' })
+      meta.createSpan({ text: `${s.messages.length} 条消息` })
+      // 命中正文而非标题时，截取命中片段让用户看清为什么匹配
+      if (q && !s.title.toLocaleLowerCase().includes(q)) {
+        const hit = s.messages.find((m) => m.content.toLocaleLowerCase().includes(q))
+        if (hit) {
+          const pos = hit.content.toLocaleLowerCase().indexOf(q)
+          const start = Math.max(0, pos - 12)
+          const snippet = `${start > 0 ? '…' : ''}${hit.content.slice(start, pos + q.length + 20).replace(/\s+/g, ' ')}${pos + q.length + 20 < hit.content.length ? '…' : ''}`
+          meta.createSpan({ cls: 'mazi-ai-topic-hit', text: ` · 命中：${snippet}` })
+        }
+      }
+      // 点击或回车＝切换话题并接着聊
+      item.addEventListener('click', () => this.switchTo(s.id))
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          this.switchTo(s.id)
+        }
       })
-      if (s.id === this.activeId) opt.selected = true
     }
   }
 
-  /** 微信式消息列表：右侧用户气泡 / 左侧 AI 气泡，每条下方一个复制图标 */
+  /** 切换话题：改指针 + 重渲染 + 聚焦输入，让「回到旧话题接着聊」一步到位 */
+  private switchTo(id: string): void {
+    if (!id || !this.sessions.some((s) => s.id === id)) return
+    this.activeId = id
+    void this.plugin.savePluginData()
+    this.renderAll()
+    this.inputEl.focus()
+  }
+
+  /** 顶部当前话题指示：明确告诉用户接下来输入会接续到哪个话题 */
+  private renderCurrentHint(): void {
+    const cur = this.current()
+    this.hintEl.empty()
+    if (!cur) {
+      this.hintEl.textContent = '当前没有话题，点「＋ 新话题」开始。'
+      return
+    }
+    this.hintEl.createSpan({ cls: 'mazi-ai-current-label', text: '正在继续：' })
+    this.hintEl.createSpan({ cls: 'mazi-ai-current-title', text: cur.title || '新话题' })
+    this.hintEl.createSpan({
+      cls: 'mazi-ai-current-note',
+      text: ' · 直接输入即可接着这个话题聊'
+    })
+  }
+
+  private async newSession(): Promise<void> {
+    const created = await this.plugin.aiChatStore.create()
+    this.sessions.unshift(created)
+    this.activeId = created.id
+    void this.plugin.savePluginData()
+    this.renderAll()
+    this.inputEl.focus()
+    new Notice('已开启新话题，旧话题仍在「AI对话/」文件夹里')
+  }
+
+  private async deleteCurrent(): Promise<void> {
+    const cur = this.current()
+    if (!cur) return
+    if (!window.confirm(`删除话题「${cur.title}」？对应的 md 将移入回收站。`)) return
+    const ok = await this.plugin.aiChatStore.trash(cur.id)
+    if (!ok) {
+      new Notice('没有找到对应的对话文件，可能已被手动删除')
+    }
+    await this.reloadSessions()
+  }
+
+  /**
+   * 微信式消息列表：右侧用户气泡 / 左侧 AI 气泡，每条下方一个复制图标
+   */
   private renderMessages(): void {
     this.listEl.empty()
     const messages = this.current()?.messages ?? []
@@ -291,12 +334,13 @@ export class AiChatView extends ItemView {
     // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
     const newTitle =
-      session.title === '新对话'
-        ? text.replace(/\s+/g, ' ').slice(0, 18) || '新对话'
+      session.title === '新对话' || session.title === '新话题'
+        ? text.replace(/\s+/g, ' ').slice(0, 18) || '新话题'
         : undefined
     if (newTitle) session.title = newTitle
     session.updatedAt = Date.now()
-    this.refreshSessionList()
+    this.renderTopicList()
+    this.renderCurrentHint()
     this.renderMessages()
 
     try {
@@ -343,12 +387,13 @@ export class AiChatView extends ItemView {
       } else if (session.messages.length >= 2) {
         session.messages.splice(-2, 2)
       }
-      if (newTitle) session.title = '新对话'
+      if (newTitle) session.title = '新话题'
       this.inputEl.value = text
     } finally {
       this.busy = false
       this.sendBtn.disabled = false
-      this.refreshSessionList()
+      this.renderTopicList()
+      this.renderCurrentHint()
       this.renderMessages()
       this.inputEl.focus()
     }
