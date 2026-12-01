@@ -3801,7 +3801,10 @@ textarea.mazi-ai-input:focus {
   --mazi-ai-bubble-bg: #3b6b34; --mazi-ai-bubble-fg: #eaf6e6;
 }
 .mazi-ai-copy {
-  border: none; background: transparent; padding: 1px 4px; cursor: pointer;
-  font-size: 11px; color: var(--text-faint);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 18px; padding: 0; border: none;
+  background: transparent; cursor: pointer; opacity: 0.55;
+  color: var(--text-faint); border-radius: 4px;
 }
-.mazi-ai-copy:hover { color: var(--interactive-accent); }
+.mazi-ai-copy svg { width: 13px; height: 13px; }
+.mazi-ai-copy:hover { opacity: 1; color: var(--interactive-accent); background: var(--background-modifier-hover); }

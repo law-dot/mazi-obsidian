@@ -1,4 +1,4 @@
-import { ItemView, Notice, WorkspaceLeaf } from 'obsidian'
+import { ItemView, Notice, setIcon, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
 
@@ -232,8 +232,10 @@ export class AiChatView extends ItemView {
       const bubble = body.createDiv({ cls: 'mazi-ai-bubble' })
       // 复制的是原始文本（含换行/ Markdown 源码），不是渲染后的 DOM
       bubble.textContent = m.content
-      const copy = body.createEl('button', { cls: 'mazi-ai-copy', text: '复制' })
+      const copy = body.createEl('button', { cls: 'mazi-ai-copy' })
+      setIcon(copy, 'copy')
       copy.title = '复制这条消息的文字'
+      copy.setAttribute('aria-label', '复制这条消息的文字')
       copy.addEventListener('click', () => void this.copyText(m.content, copy))
     }
     this.listEl.scrollTop = this.listEl.scrollHeight
@@ -241,12 +243,9 @@ export class AiChatView extends ItemView {
 
   /** 复制消息文本；Electron 下优先 navigator.clipboard，失败回退 execCommand */
   private async copyText(text: string, btn: HTMLButtonElement): Promise<void> {
-    const flash = (label: string): void => {
-      const old = btn.textContent
-      btn.textContent = label
-      window.setTimeout(() => {
-        btn.textContent = old ?? '复制'
-      }, 1200)
+    const flash = (ok: boolean): void => {
+      setIcon(btn, ok ? 'check' : 'copy')
+      window.setTimeout(() => setIcon(btn, 'copy'), 1200)
     }
     try {
       if (navigator.clipboard?.writeText) {
@@ -261,8 +260,9 @@ export class AiChatView extends ItemView {
         ta.remove()
         if (!ok) throw new Error('execCommand 返回 false')
       }
-      flash('已复制')
+      flash(true)
     } catch {
+      setIcon(btn, 'copy')
       new Notice('复制失败，请手动选中文字复制')
     }
   }
