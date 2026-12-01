@@ -3744,3 +3744,64 @@ textarea.mazi-ai-input:focus {
   border-color: var(--interactive-accent);
   outline: none;
 }
+
+/* 1.1.4 微信式对话气泡：右侧用户 / 左侧 AI，文字可选可复制 */
+.mazi-ai-list { user-select: text; }
+.mazi-ai-empty {
+  color: var(--text-muted); font-size: 13px; padding: 16px 4px; line-height: 1.6;
+}
+.mazi-ai-msg {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px;
+}
+.mazi-ai-msg.is-user { flex-direction: row-reverse; }
+.mazi-ai-avatar {
+  flex: 0 0 28px; width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; line-height: 1; user-select: none;
+  background: var(--background-modifier-hover); color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
+.mazi-ai-msg.is-user .mazi-ai-avatar {
+  background: var(--interactive-accent); color: var(--text-on-accent);
+  border-color: transparent;
+}
+.mazi-ai-msg-body {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 4px; max-width: 82%; min-width: 0;
+}
+.mazi-ai-msg.is-user .mazi-ai-msg-body { align-items: flex-end; }
+.mazi-ai-bubble {
+  position: relative; max-width: 100%; box-sizing: border-box;
+  padding: 8px 12px; border-radius: 10px;
+  font-size: 13px; line-height: 1.65;
+  white-space: pre-wrap; word-break: break-word; user-select: text; cursor: text;
+  background: var(--mazi-ai-bubble-bg, var(--background-primary-alt));
+  color: var(--mazi-ai-bubble-fg, var(--text-normal));
+}
+.mazi-ai-bubble::after {
+  content: ''; position: absolute; top: 10px;
+  border: 6px solid transparent;
+  border-color: transparent var(--mazi-ai-bubble-bg, var(--background-primary-alt)) transparent transparent;
+  left: -11px;
+}
+.mazi-ai-msg.is-user .mazi-ai-bubble::after {
+  left: auto; right: -11px;
+  border-color: transparent transparent transparent var(--mazi-ai-bubble-bg, var(--background-primary-alt));
+}
+.theme-light .mazi-ai-msg.is-ai .mazi-ai-bubble {
+  --mazi-ai-bubble-bg: #ffffff; --mazi-ai-bubble-fg: #1f2329;
+}
+.theme-light .mazi-ai-msg.is-user .mazi-ai-bubble {
+  --mazi-ai-bubble-bg: #95ec69; --mazi-ai-bubble-fg: #1f2329;
+}
+.theme-dark .mazi-ai-msg.is-ai .mazi-ai-bubble {
+  --mazi-ai-bubble-bg: var(--background-primary-alt); --mazi-ai-bubble-fg: var(--text-normal);
+}
+.theme-dark .mazi-ai-msg.is-user .mazi-ai-bubble {
+  --mazi-ai-bubble-bg: #3b6b34; --mazi-ai-bubble-fg: #eaf6e6;
+}
+.mazi-ai-copy {
+  border: none; background: transparent; padding: 1px 4px; cursor: pointer;
+  font-size: 11px; color: var(--text-faint);
+}
+.mazi-ai-copy:hover { color: var(--interactive-accent); }

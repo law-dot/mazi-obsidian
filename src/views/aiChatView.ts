@@ -4,11 +4,15 @@ import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 
+/** 发给模型的滑动上下文条数（不含 system 与当前问题） */
+const CONTEXT_MESSAGES = 20
+
 /**
- * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史）
+ * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史 / 1.1.4 微信气泡 + 全量历史）
  *
  * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不读库文件、不写库、不联网搜索。
- * 上下文只保留最近 10 条消息；历史对话存插件 data.json，不写进小说库、不被 AI 索引。
+ * 历史全量保存在插件 data.json（1.1.4 起不再裁剪），列表可翻全部记录；
+ * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
  * 顶部会话下拉可切换/新建/删除历史对话。
  */
 export class AiChatView extends ItemView {
@@ -89,10 +93,10 @@ export class AiChatView extends ItemView {
       'padding:7px 12px;font-size:11px;color:var(--text-muted);' +
       'border-bottom:1px solid var(--background-modifier-border);line-height:1.5;'
     hint.textContent =
-      '接入验证阶段：纯对话，不检索小说、不改写笔记。历史对话保存在插件数据里。'
+      '接入验证阶段：纯对话，不检索小说、不改写笔记。历史全部保留，每条消息下方可复制文字。'
 
     // 消息列表
-    this.listEl = root.createDiv()
+    this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
     this.listEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
 
     // 输入区：底部留 52px 安全间距，输入框/发送按钮完整避开 Obsidian 全局状态栏
@@ -208,32 +212,59 @@ export class AiChatView extends ItemView {
     void this.plugin.savePluginData()
   }
 
+  /** 微信式消息列表：右侧用户气泡 / 左侧 AI 气泡，每条下方一个复制按钮 */
   private renderMessages(): void {
     this.listEl.empty()
     const messages = this.current()?.messages ?? []
     if (messages.length === 0) {
-      const empty = this.listEl.createDiv()
-      empty.style.cssText =
-        'color:var(--text-muted);font-size:13px;padding:16px 4px;line-height:1.6;'
+      const empty = this.listEl.createDiv({ cls: 'mazi-ai-empty' })
       empty.textContent = '还没有消息。发一句「你好」试试是否跑通。'
       return
     }
     for (const m of messages) {
-      const bubble = this.listEl.createDiv()
       const isUser = m.role === 'user'
-      bubble.style.cssText =
-        `margin:0 0 12px;padding:8px 12px;border-radius:8px;white-space:pre-wrap;` +
-        `word-break:break-word;font-size:14px;line-height:1.6;` +
-        (isUser
-          ? 'background:var(--background-secondary);margin-left:32px;'
-          : 'background:var(--background-primary-alt);margin-right:32px;')
-      const label = bubble.createDiv()
-      label.style.cssText =
-        'font-size:11px;color:var(--text-muted);margin-bottom:4px;'
-      label.textContent = isUser ? '我' : 'AI'
-      bubble.createSpan({ text: m.content })
+      const row = this.listEl.createDiv({
+        cls: `mazi-ai-msg ${isUser ? 'is-user' : 'is-ai'}`
+      })
+      const avatar = row.createDiv({ cls: 'mazi-ai-avatar' })
+      avatar.textContent = isUser ? '我' : 'AI'
+      const body = row.createDiv({ cls: 'mazi-ai-msg-body' })
+      const bubble = body.createDiv({ cls: 'mazi-ai-bubble' })
+      // 复制的是原始文本（含换行/ Markdown 源码），不是渲染后的 DOM
+      bubble.textContent = m.content
+      const copy = body.createEl('button', { cls: 'mazi-ai-copy', text: '复制' })
+      copy.title = '复制这条消息的文字'
+      copy.addEventListener('click', () => void this.copyText(m.content, copy))
     }
     this.listEl.scrollTop = this.listEl.scrollHeight
+  }
+
+  /** 复制消息文本；Electron 下优先 navigator.clipboard，失败回退 execCommand */
+  private async copyText(text: string, btn: HTMLButtonElement): Promise<void> {
+    const flash = (label: string): void => {
+      const old = btn.textContent
+      btn.textContent = label
+      window.setTimeout(() => {
+        btn.textContent = old ?? '复制'
+      }, 1200)
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.cssText = 'position:fixed;left:-9999px;opacity:0;'
+        document.body.appendChild(ta)
+        ta.select()
+        const ok = document.execCommand('copy')
+        ta.remove()
+        if (!ok) throw new Error('execCommand 返回 false')
+      }
+      flash('已复制')
+    } catch {
+      new Notice('复制失败，请手动选中文字复制')
+    }
   }
 
   private async send(): Promise<void> {
@@ -262,7 +293,8 @@ export class AiChatView extends ItemView {
     try {
       const key =
         this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
-      const history = session.messages.slice(-11, -1) // 最近 10 条，含 system 由下面补
+      // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 data.json
+      const history = session.messages.slice(-(CONTEXT_MESSAGES + 1), -1)
       const messages: ChatMessage[] = [
         {
           role: 'system',
@@ -291,8 +323,7 @@ export class AiChatView extends ItemView {
       }
       this.inputEl.value = text
     } finally {
-      // 每段只保留最近 12 条，避免无限增长
-      if (session.messages.length > 12) session.messages = session.messages.slice(-12)
+      // v1.1.4：历史不再裁剪，全部保留；只在发送时限滑动上下文
       this.busy = false
       this.sendBtn.disabled = false
       this.persist()
