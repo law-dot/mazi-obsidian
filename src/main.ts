@@ -101,6 +101,7 @@ import { normalizeVaultPath, systemFilePaths, systemReadmePath } from './project
 import { WritingContextBar } from './utils/writingContextBar'
 import { setEmptyGuideCompactProvider } from './utils/emptyGuide'
 import { chapterTitle, formatChapterName, parseName } from './utils/chapterNaming'
+import { AiChatView, VIEW_TYPE_AI_CHAT } from './views/aiChatView'
 
 /** 视图 type → 中文名，用于导航面包屑与返回按钮 */
 const VIEW_LABELS: Record<string, string> = {
@@ -126,7 +127,8 @@ const VIEW_LABELS: Record<string, string> = {
   [VIEW_TYPE_CONSISTENCY]: '一致性检查',
   [VIEW_TYPE_BEAT_SHEET]: '故事节拍',
   [VIEW_TYPE_RECYCLE_BIN]: '回收站',
-  [VIEW_TYPE_MAP]: '地图'
+  [VIEW_TYPE_MAP]: '地图',
+  [VIEW_TYPE_AI_CHAT]: 'AI 助手'
 }
 
 /** 这些设置项都是 vault 内路径，读写时统一规范化，避免尾部斜杠导致匹配失效 */
@@ -532,6 +534,7 @@ export default class MaziPlugin extends Plugin {
       (leaf) => new RecycleBinView(leaf, this)
     )
     this.registerView(VIEW_TYPE_MAP, (leaf) => new MapView(leaf, this))
+    this.registerView(VIEW_TYPE_AI_CHAT, (leaf) => new AiChatView(leaf, this))
 
     // 右键菜单：选中正文文字 → 加入伏笔
     ForeshadowingView.registerEditorMenu(this, this.foreshadowingStore)
@@ -758,6 +761,13 @@ export default class MaziPlugin extends Plugin {
       id: 'open-recycle-bin',
       name: '打开章节回收站',
       callback: () => void this.activateView(VIEW_TYPE_RECYCLE_BIN, 'right')
+    })
+
+    // AI 助手（1.1.0 接入验证）：打开纯对话面板
+    this.addCommand({
+      id: 'open-ai-chat',
+      name: '打开 AI 助手',
+      callback: () => void this.activateView(VIEW_TYPE_AI_CHAT, 'right')
     })
 
     // 导出当前卷（基于当前激活的章节文件所在卷）

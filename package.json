@@ -1,7 +1,7 @@
 {
   "name": "mazi-obsidian",
-  "version": "1.0.0",
-  "description": "小说角色卡片、属性筛选与白板式关系图谱",
+  "version": "1.1.0",
+  "description": "长篇小说结构化写作助手：章节树、大纲、设定卡片与 AI 对话",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

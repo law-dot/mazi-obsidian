@@ -3662,3 +3662,21 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   border-radius: 6px;
   cursor: pointer;
 }
+
+/* ========== AI 助手（1.1.0 接入验证） ========== */
+textarea.mazi-ai-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+textarea.mazi-ai-input:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+}

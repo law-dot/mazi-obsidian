@@ -1,6 +1,7 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
+import { chatComplete, isLocalEndpoint } from './aiClient'
 import { ProjectWizardModal } from './ui/projectWizardModal'
 import { ResetProjectModal } from './ui/resetProjectModal'
 import {
@@ -93,6 +94,20 @@ export interface MaziSettings {
   warnOnSystemFileOpen: boolean
   /** 在左侧文件管理器里隐藏系统数据目录节点（默认关闭，避免找不到数据） */
   hideSystemFolder: boolean
+
+  // ===== AI 接入（1.1.0 第一步：最小可验证闭环）=====
+  /** AI 面板是否启用。关闭时侧栏不发起任何网络请求 */
+  aiEnabled: boolean
+  /** OpenAI 兼容端点的 base URL（不带 /chat/completions 也可，内部自动拼） */
+  aiBaseUrl: string
+  /** 模型名称，如 glm-4.5-flash */
+  aiModel: string
+  /** Key 在 Obsidian SecretStorage 里的 id（小写字母数字+连字符）；Key 本身不落 data.json */
+  aiSecretName: string
+  /** 采样温度 */
+  aiTemperature: number
+  /** 单次最大输出 token */
+  aiMaxOutputTokens: number
 }
 
 export const DEFAULT_SETTINGS: MaziSettings = {
@@ -139,7 +154,13 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   projectMode: 'trial',
   projectInitialized: false,
   warnOnSystemFileOpen: true,
-  hideSystemFolder: false
+  hideSystemFolder: false,
+  aiEnabled: false,
+  aiBaseUrl: '',
+  aiModel: '',
+  aiSecretName: 'mazi-ai-key',
+  aiTemperature: 0.3,
+  aiMaxOutputTokens: 1800
 }
 
 export class MaziSettingTab extends PluginSettingTab {
@@ -837,6 +858,162 @@ export class MaziSettingTab extends PluginSettingTab {
             this.plugin.data.settings.openHomeOnStartup = value
             this.save()
           })
+      )
+
+    containerEl.createEl('h3', { text: 'AI 接入（实验性 · 默认关闭）' })
+    containerEl.createEl('div', {
+      cls: 'mazi-settings-intro',
+      text:
+        '第一步只做「接入验证」：填好地址、模型、Key，点「测试连接」能收到回答即成功。' +
+        '此阶段 AI 面板只做纯对话，不检索你的小说、不读写任何笔记。' +
+        'API Key 存在 Obsidian 的 SecretStorage 中，不会写进插件的 data.json；' +
+        '只有你显式启用并填了地址才会发起网络请求，关闭开关即完全不联网。'
+    })
+
+    new Setting(containerEl)
+      .setName('启用 AI 接入')
+      .setDesc('关闭时 AI 面板不会发起任何请求。默认关闭。')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.data.settings.aiEnabled === true)
+          .onChange((value) => {
+            this.plugin.data.settings.aiEnabled = value
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('API 地址')
+      .setDesc('OpenAI 兼容端点，例如 https://open.bigmodel.cn/api/paas/v4（可不带 /chat/completions）。')
+      .addText((text) => {
+        text.inputEl.style.width = '320px'
+        text
+          .setPlaceholder('https://open.bigmodel.cn/api/paas/v4')
+          .setValue(this.plugin.data.settings.aiBaseUrl)
+          .onChange(async (value) => {
+            this.plugin.data.settings.aiBaseUrl = value.trim()
+            this.save()
+          })
+      })
+
+    new Setting(containerEl)
+      .setName('模型名称')
+      .setDesc('例如 glm-4.5-flash。填错会返回空回答或模型不存在的错误。')
+      .addText((text) =>
+        text
+          .setPlaceholder('glm-4.5-flash')
+          .setValue(this.plugin.data.settings.aiModel)
+          .onChange(async (value) => {
+            this.plugin.data.settings.aiModel = value.trim()
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('API Key')
+      .setDesc(
+        'Key 存进 Obsidian SecretStorage，不写进 data.json。先填 Key 再点「保存 Key」；' +
+          '本地端点（localhost / 127.0.0.1）可留空。'
+      )
+      .addText((text) => {
+        text.inputEl.type = 'password'
+        text.inputEl.style.width = '260px'
+        text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
+        text.inputEl.dataset.maziAiKey = '1'
+      })
+      .addButton((btn) =>
+        btn.setButtonText('保存 Key').onClick(async () => {
+          const input = containerEl.querySelector<HTMLInputElement>(
+            'input[data-mazi-ai-key="1"]'
+          )
+          const key = input?.value.trim() ?? ''
+          if (!key) {
+            new Notice('请先粘贴 Key')
+            return
+          }
+          const id = this.plugin.data.settings.aiSecretName || 'mazi-ai-key'
+          try {
+            this.app.secretStorage.setSecret(id, key)
+            if (input) input.value = ''
+            new Notice('API Key 已存入 Obsidian SecretStorage（未写进 data.json）')
+          } catch (err) {
+            new Notice(`保存 Key 失败：${(err as Error).message}`)
+          }
+        })
+      )
+
+    new Setting(containerEl)
+      .setName('温度 / 最大输出')
+      .setDesc('温度越低回答越稳定；长回答可调大最大输出。')
+      .addText((text) => {
+        text.inputEl.type = 'number'
+        text.setPlaceholder('0.3')
+        text.setValue(String(this.plugin.data.settings.aiTemperature))
+        text.onChange(async (value) => {
+          const n = Number(value)
+          this.plugin.data.settings.aiTemperature =
+            Number.isFinite(n) ? Math.min(2, Math.max(0, n)) : 0.3
+          this.save()
+        })
+      })
+      .addText((text) => {
+        text.inputEl.type = 'number'
+        text.inputEl.style.width = '90px'
+        text.setPlaceholder('1800')
+        text.setValue(String(this.plugin.data.settings.aiMaxOutputTokens))
+        text.onChange(async (value) => {
+          const n = Number(value)
+          this.plugin.data.settings.aiMaxOutputTokens =
+            Number.isFinite(n) && n >= 256 ? Math.floor(n) : 1800
+          this.save()
+        })
+      })
+
+    new Setting(containerEl)
+      .setName('测试连接')
+      .setDesc(
+        '发送一句「只回答 OK」验证地址 / 模型 / Key 是否配置正确。不写入任何笔记。'
+      )
+      .addButton((btn) =>
+        btn.setButtonText('测试').onClick(async () => {
+          const s = this.plugin.data.settings
+          if (!s.aiBaseUrl.trim()) {
+            new Notice('请先填写 API 地址')
+            return
+          }
+          if (!s.aiModel.trim()) {
+            new Notice('请先填写模型名称')
+            return
+          }
+          const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
+          if (!key && !isLocalEndpoint(s.aiBaseUrl)) {
+            new Notice('请先保存 API Key（本地端点可留空）')
+            return
+          }
+          btn.setDisabled(true)
+          btn.setButtonText('测试中…')
+          try {
+            const reply = await chatComplete(
+              {
+                apiBaseUrl: s.aiBaseUrl,
+                model: s.aiModel,
+                temperature: s.aiTemperature,
+                maxOutputTokens: 64
+              },
+              key,
+              [
+                { role: 'system', content: '只回答 OK。' },
+                { role: 'user', content: '连接测试' }
+              ]
+            )
+            new Notice(`连接成功：${reply.slice(0, 60)}`)
+          } catch (err) {
+            new Notice(`连接失败：${(err as Error).message}`, 8000)
+          } finally {
+            btn.setDisabled(false)
+            btn.setButtonText('测试')
+          }
+        })
       )
   }
 }
