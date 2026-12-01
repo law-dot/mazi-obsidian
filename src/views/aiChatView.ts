@@ -9,27 +9,33 @@ const CONTEXT_MESSAGES = 20
 
 /**
  * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史 / 1.1.4 微信气泡 /
- * 1.1.5 复制图标 / 1.2.0 历史存库内 md / 1.2.1 搜索栏 / 1.2.2 话题列表可点击切换）
+ * 1.1.5 复制图标 / 1.2.0 历史存库内 md / 1.2.1 搜索栏 / 1.2.2 话题列表 /
+ * 1.2.3 可折叠话题选择器）
  *
  * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不改写小说笔记、不联网搜索。
  * 历史全量保存在库根「AI对话/」一会话一 md（**md 是唯一真源**），
  * data.json 只留当前会话指针 aiChatActiveId。
  * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
  *
- * 话题切换模型（1.2.2）：一段对话＝一个话题。搜索/列表里点一下话题即可切过去，
- * 切过去后顶部显示「正在继续：<标题>」，之后输入就接续到该话题对应的 md。
+ * 话题切换模型：一段对话＝一个话题。顶部一行「正在继续：<标题>」既是当前话题指示，
+ * 也是开关；点开后是搜索框 + 可滚动话题列表，点某话题即切过去并自动收起。
+ * 话题再多也不占常驻空间（列表限高、内部滚动）。
  */
 export class AiChatView extends ItemView {
   private plugin: MaziPlugin
   private listEl!: HTMLElement
+  private topicToggleEl!: HTMLElement
+  private topicToggleTitleEl!: HTMLElement
+  private topicToggleCountEl!: HTMLElement
+  private topicToggleChevronEl!: HTMLElement
+  private topicPanelEl!: HTMLElement
   private topicListEl!: HTMLElement
-  private topicCountEl!: HTMLElement
   private inputEl!: HTMLTextAreaElement
   private sendBtn!: HTMLButtonElement
   private searchEl!: HTMLInputElement
   private searchCountEl!: HTMLElement
-  private hintEl!: HTMLElement
   private busy = false
+  private topicPanelOpen = false
   /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
   private sessions: AiChatSession[] = []
 
@@ -63,8 +69,35 @@ export class AiChatView extends ItemView {
     root.empty()
     root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
 
-    // 历史搜索栏（v1.2.1）：按标题 + 消息正文过滤库内 md 对话记录
-    const searchBar = root.createDiv({ cls: 'mazi-ai-search-bar' })
+    // 当前话题开关栏（v1.2.3）：一行两用——既指示当前话题，也点开/收起选择器
+    this.topicToggleEl = root.createDiv({ cls: 'mazi-ai-topic-toggle' })
+    this.topicToggleEl.setAttribute('role', 'button')
+    this.topicToggleEl.setAttribute('tabindex', '0')
+    this.topicToggleEl.setAttribute('aria-label', '切换话题')
+    this.topicToggleEl.createSpan({ cls: 'mazi-ai-toggle-label', text: '正在继续：' })
+    this.topicToggleTitleEl = this.topicToggleEl.createSpan({
+      cls: 'mazi-ai-toggle-title', text: '新话题'
+    })
+    this.topicToggleCountEl = this.topicToggleEl.createSpan({
+      cls: 'mazi-ai-toggle-count'
+    })
+    this.topicToggleChevronEl = this.topicToggleEl.createSpan({
+      cls: 'mazi-ai-toggle-chevron'
+    })
+    setIcon(this.topicToggleChevronEl, 'chevron-down')
+    this.topicToggleEl.addEventListener('click', () => this.toggleTopicPanel())
+    this.topicToggleEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        this.toggleTopicPanel()
+      }
+    })
+
+    // 可折叠面板：搜索栏 + 话题列表（默认收起）
+    this.topicPanelEl = root.createDiv({ cls: 'mazi-ai-topic-panel' })
+    this.topicPanelEl.style.display = 'none'
+
+    const searchBar = this.topicPanelEl.createDiv({ cls: 'mazi-ai-search-bar' })
     const searchIcon = searchBar.createSpan({ cls: 'mazi-ai-search-icon' })
     setIcon(searchIcon, 'search')
     this.searchEl = searchBar.createEl('input', {
@@ -75,11 +108,7 @@ export class AiChatView extends ItemView {
     this.searchEl.addEventListener('input', () => this.renderTopicList())
     this.searchCountEl = searchBar.createSpan({ cls: 'mazi-ai-search-count' })
 
-    // 话题列表（v1.2.2）：可点击切换；无搜索词＝全部（按更新时间倒序）
-    const topicHead = root.createDiv({ cls: 'mazi-ai-topic-head' })
-    topicHead.createSpan({ text: '历史话题' })
-    this.topicCountEl = topicHead.createSpan({ cls: 'mazi-ai-topic-head-count' })
-    this.topicListEl = root.createDiv({ cls: 'mazi-ai-topic-list' })
+    this.topicListEl = this.topicPanelEl.createDiv({ cls: 'mazi-ai-topic-list' })
 
     // 会话工具条：新对话 + 删除
     const tools = root.createDiv({ cls: 'mazi-ai-tools' })
@@ -90,9 +119,6 @@ export class AiChatView extends ItemView {
     const delBtn = tools.createEl('button', { text: '🗑', cls: 'mod-warning' })
     delBtn.addEventListener('click', () => void this.deleteCurrent())
     delBtn.title = '把当前话题的 md 移入回收站'
-
-    // 当前话题指示条（v1.2.2）：明确「现在在哪个话题接着聊」
-    this.hintEl = root.createDiv({ cls: 'mazi-ai-current-hint' })
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
@@ -125,6 +151,26 @@ export class AiChatView extends ItemView {
     this.contentEl.empty()
   }
 
+  /** 展开/收起话题选择器 */
+  private toggleTopicPanel(): void {
+    this.topicPanelOpen = !this.topicPanelOpen
+    this.topicPanelEl.style.display = this.topicPanelOpen ? '' : 'none'
+    setIcon(this.topicToggleChevronEl, this.topicPanelOpen ? 'chevron-up' : 'chevron-down')
+    if (this.topicPanelOpen) {
+      this.renderTopicList()
+      // 搜索框保留上次关键词，聚焦便于直接输入
+      this.searchEl.focus()
+    }
+  }
+
+  /** 收起话题选择器（切换/新建后调用） */
+  private collapseTopicPanel(): void {
+    if (!this.topicPanelOpen) return
+    this.topicPanelOpen = false
+    this.topicPanelEl.style.display = 'none'
+    setIcon(this.topicToggleChevronEl, 'chevron-down')
+  }
+
   /** 从 md 存储重载会话列表；无会话时建一个空 md */
   private async reloadSessions(): Promise<void> {
     this.sessions = await this.plugin.aiChatStore.list()
@@ -140,15 +186,22 @@ export class AiChatView extends ItemView {
     this.renderAll()
   }
 
-  /** 一次性刷新列表 + 当前话题条 + 消息，避免多处状态不一致 */
+  /** 一次性刷新开关栏 + 列表 + 消息，避免多处状态不一致 */
   private renderAll(): void {
+    this.renderTopicToggle()
     this.renderTopicList()
-    this.renderCurrentHint()
     this.renderMessages()
   }
 
+  /** 刷新开关栏：当前话题标题 + 话题总数 */
+  private renderTopicToggle(): void {
+    const cur = this.current()
+    this.topicToggleTitleEl.textContent = cur?.title || '新话题'
+    this.topicToggleCountEl.textContent = `（${this.sessions.length} 个话题）`
+  }
+
   /**
-   * 话题列表（v1.2.2）：可点击切换。
+   * 话题列表：可点击切换。
    * 有关键词时按「标题 + 消息正文」过滤并显示命中片段；无关键词列出全部。
    */
   private renderTopicList(): void {
@@ -164,9 +217,6 @@ export class AiChatView extends ItemView {
 
     if (this.searchCountEl) {
       this.searchCountEl.textContent = q ? `${sorted.length} / ${this.sessions.length}` : ''
-    }
-    if (this.topicCountEl) {
-      this.topicCountEl.textContent = `${this.sessions.length}`
     }
     if (!sorted.length) {
       this.topicListEl.createDiv({
@@ -202,7 +252,7 @@ export class AiChatView extends ItemView {
           meta.createSpan({ cls: 'mazi-ai-topic-hit', text: ` · 命中：${snippet}` })
         }
       }
-      // 点击或回车＝切换话题并接着聊
+      // 点击或回车＝切换话题并接着聊（随后自动收起面板）
       item.addEventListener('click', () => this.switchTo(s.id))
       item.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -213,29 +263,14 @@ export class AiChatView extends ItemView {
     }
   }
 
-  /** 切换话题：改指针 + 重渲染 + 聚焦输入，让「回到旧话题接着聊」一步到位 */
+  /** 切换话题：改指针 + 重渲染 + 收起面板 + 聚焦输入，一步到位接着聊 */
   private switchTo(id: string): void {
     if (!id || !this.sessions.some((s) => s.id === id)) return
     this.activeId = id
     void this.plugin.savePluginData()
+    this.collapseTopicPanel()
     this.renderAll()
     this.inputEl.focus()
-  }
-
-  /** 顶部当前话题指示：明确告诉用户接下来输入会接续到哪个话题 */
-  private renderCurrentHint(): void {
-    const cur = this.current()
-    this.hintEl.empty()
-    if (!cur) {
-      this.hintEl.textContent = '当前没有话题，点「＋ 新话题」开始。'
-      return
-    }
-    this.hintEl.createSpan({ cls: 'mazi-ai-current-label', text: '正在继续：' })
-    this.hintEl.createSpan({ cls: 'mazi-ai-current-title', text: cur.title || '新话题' })
-    this.hintEl.createSpan({
-      cls: 'mazi-ai-current-note',
-      text: ' · 直接输入即可接着这个话题聊'
-    })
   }
 
   private async newSession(): Promise<void> {
@@ -243,6 +278,7 @@ export class AiChatView extends ItemView {
     this.sessions.unshift(created)
     this.activeId = created.id
     void this.plugin.savePluginData()
+    this.collapseTopicPanel()
     this.renderAll()
     this.inputEl.focus()
     new Notice('已开启新话题，旧话题仍在「AI对话/」文件夹里')
@@ -339,8 +375,8 @@ export class AiChatView extends ItemView {
         : undefined
     if (newTitle) session.title = newTitle
     session.updatedAt = Date.now()
+    this.renderTopicToggle()
     this.renderTopicList()
-    this.renderCurrentHint()
     this.renderMessages()
 
     try {
@@ -392,8 +428,8 @@ export class AiChatView extends ItemView {
     } finally {
       this.busy = false
       this.sendBtn.disabled = false
+      this.renderTopicToggle()
       this.renderTopicList()
-      this.renderCurrentHint()
       this.renderMessages()
       this.inputEl.focus()
     }
