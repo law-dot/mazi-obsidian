@@ -25,6 +25,18 @@ export interface ChatMessage {
   content: string
 }
 
+/** 一段保留的 AI 对话（存插件 data.json，不落小说库） */
+export interface AiChatSession {
+  /** 唯一 id，用创建时间戳字符串 */
+  id: string
+  /** 会话标题：取首条用户消息前若干字 */
+  title: string
+  createdAt: number
+  updatedAt: number
+  /** 只存 user / assistant 消息；system 每次请求时重建，不入库 */
+  messages: ChatMessage[]
+}
+
 /** 把 base URL 归一到 chat/completions：去尾斜杠；已是完整路径则不重复拼 */
 export function normalizeChatUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '')

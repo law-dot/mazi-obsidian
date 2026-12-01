@@ -168,6 +168,10 @@ export interface PluginData {
   snowflakeBoardMigrated?: boolean
   /** 写作首页「待补全清单」里用户选择「不再提醒」的任务 id */
   dismissedCompletionTasks?: string[]
+  /** AI 助手保留的历史对话（存 data.json，不写小说库、不被 AI 索引） */
+  aiChatSessions?: import('./aiClient').AiChatSession[]
+  /** AI 助手当前会话 id */
+  aiChatActiveId?: string
 }
 
 export default class MaziPlugin extends Plugin {
@@ -182,7 +186,9 @@ export default class MaziPlugin extends Plugin {
     outlineMigratedV3: false,
     outlineRelocatedV4: false,
     snowflakeBoardMigrated: false,
-    dismissedCompletionTasks: []
+    dismissedCompletionTasks: [],
+    aiChatSessions: [],
+    aiChatActiveId: ''
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -1380,7 +1386,9 @@ export default class MaziPlugin extends Plugin {
       outlineMigratedV3: saved?.outlineMigratedV3 === true,
       outlineRelocatedV4: saved?.outlineRelocatedV4 === true,
       snowflakeBoardMigrated: saved?.snowflakeBoardMigrated === true,
-      dismissedCompletionTasks: saved?.dismissedCompletionTasks ?? []
+      dismissedCompletionTasks: saved?.dismissedCompletionTasks ?? [],
+      aiChatSessions: saved?.aiChatSessions ?? [],
+      aiChatActiveId: saved?.aiChatActiveId ?? ''
     }
     this.cleanSettings()
   }

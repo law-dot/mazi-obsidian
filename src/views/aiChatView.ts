@@ -1,22 +1,22 @@
 import { ItemView, Notice, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
-import { chatComplete, type ChatMessage } from '../aiClient'
+import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 
 /**
- * AI 对话侧栏（1.1.0 第一步：最小可验证闭环）
+ * AI 对话侧栏（1.1.0 接入验证 / 1.1.3 加历史）
  *
- * 只做纯对话：输入 → 发请求 → 显示回答。
- * 不检索小说、不读任何库文件、不写库、不联网搜索。
- * 上下文只保留最近 10 条消息，避免 token 越滚越大。
+ * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不读库文件、不写库、不联网搜索。
+ * 上下文只保留最近 10 条消息；历史对话存插件 data.json，不写进小说库、不被 AI 索引。
+ * 顶部会话下拉可切换/新建/删除历史对话。
  */
 export class AiChatView extends ItemView {
   private plugin: MaziPlugin
-  private messages: ChatMessage[] = []
   private listEl!: HTMLElement
   private inputEl!: HTMLTextAreaElement
   private sendBtn!: HTMLButtonElement
+  private selectEl!: HTMLSelectElement
   private busy = false
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
@@ -34,30 +34,71 @@ export class AiChatView extends ItemView {
     return 'bot-message-square'
   }
 
+  /** 会话列表与当前 id 都直接引用 plugin.data，改动后统一 persist() 落盘 */
+  private get sessions(): AiChatSession[] {
+    return this.plugin.data.aiChatSessions ?? (this.plugin.data.aiChatSessions = [])
+  }
+  private get activeId(): string {
+    return this.plugin.data.aiChatActiveId ?? ''
+  }
+  private set activeId(v: string) {
+    this.plugin.data.aiChatActiveId = v
+  }
+  private current(): AiChatSession | undefined {
+    return this.sessions.find((s) => s.id === this.activeId)
+  }
+
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
     root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
 
+    // 会话工具条：历史下拉 + 新对话 + 删除
+    const tools = root.createDiv()
+    tools.style.cssText =
+      'display:flex;gap:6px;align-items:center;padding:7px 10px;' +
+      'border-bottom:1px solid var(--background-modifier-border);'
+
+    this.selectEl = tools.createEl('select', {
+      cls: 'mazi-ai-session-select',
+      attr: { 'aria-label': '历史对话' }
+    }) as HTMLSelectElement
+    this.selectEl.style.cssText =
+      'flex:1;min-width:0;max-width:100%;height:28px;padding:2px 6px;' +
+      'font-size:12px;border:1px solid var(--background-modifier-border);' +
+      'border-radius:6px;background:var(--background-primary);color:var(--text-normal);'
+    this.selectEl.addEventListener('change', () => {
+      this.activeId = this.selectEl.value
+      this.persist()
+      this.renderMessages()
+    })
+
+    const newBtn = tools.createEl('button', { text: '＋ 新对话', cls: 'mod-cta' })
+    newBtn.style.cssText = 'flex:none;height:28px;padding:2px 9px;font-size:12px;cursor:pointer;'
+    newBtn.title = '保留当前对话，另开一段空对话'
+    newBtn.addEventListener('click', () => this.newSession())
+
+    const delBtn = tools.createEl('button', { text: '🗑', cls: 'mod-warning' })
+    delBtn.style.cssText = 'flex:none;height:28px;padding:2px 8px;font-size:12px;cursor:pointer;'
+    delBtn.title = '删除当前这段对话'
+    delBtn.addEventListener('click', () => this.deleteCurrent())
+
     // 顶部说明条
     const hint = root.createDiv()
     hint.style.cssText =
-      'padding:8px 12px;font-size:12px;color:var(--text-muted);' +
+      'padding:7px 12px;font-size:11px;color:var(--text-muted);' +
       'border-bottom:1px solid var(--background-modifier-border);line-height:1.5;'
     hint.textContent =
-      '接入验证阶段：纯对话，不检索小说、不改写笔记。响应快慢取决于你填的模型端点。'
+      '接入验证阶段：纯对话，不检索小说、不改写笔记。历史对话保存在插件数据里。'
 
     // 消息列表
     this.listEl = root.createDiv()
     this.listEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
-    this.renderMessages()
 
-    // 输入区
+    // 输入区：底部留 52px 安全间距，输入框/发送按钮完整避开 Obsidian 全局状态栏
     const bar = root.createDiv()
-    // 底部留出安全间距：Obsidian 全局状态栏（写作上下文条）浮在视图最底部，
-    // 输入区贴底会被它压住，抬高 32px 保证输入框与发送按钮完整可见可点。
     bar.style.cssText =
-      'display:flex;gap:8px;align-items:flex-end;padding:10px 12px 32px;' +
+      'display:flex;gap:8px;align-items:flex-end;padding:10px 12px 52px;' +
       'border-top:1px solid var(--background-modifier-border);'
 
     this.inputEl = bar.createEl('textarea', { cls: 'mazi-ai-input' }) as HTMLTextAreaElement
@@ -72,22 +113,112 @@ export class AiChatView extends ItemView {
 
     this.sendBtn = bar.createEl('button', { text: '发送', cls: 'mod-cta' })
     this.sendBtn.addEventListener('click', () => void this.send())
+
+    this.ensureSession()
+    this.refreshSessionList()
+    this.renderMessages()
   }
 
   async onClose(): Promise<void> {
     this.contentEl.empty()
   }
 
+  /** 确保至少有一段会话：无历史 / id 失效时新建空对话 */
+  private ensureSession(): void {
+    if (this.current()) return
+    if (this.sessions.length > 0) {
+      // 有历史但 id 为空/失效 → 取最近一段
+      const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+      this.activeId = sorted[0].id
+      return
+    }
+    const now = Date.now()
+    const s: AiChatSession = {
+      id: String(now),
+      title: '新对话',
+      createdAt: now,
+      updatedAt: now,
+      messages: []
+    }
+    this.sessions.push(s)
+    this.activeId = s.id
+    this.persist()
+  }
+
+  private newSession(): void {
+    const now = Date.now()
+    const s: AiChatSession = {
+      id: String(now),
+      title: '新对话',
+      createdAt: now,
+      updatedAt: now,
+      messages: []
+    }
+    this.sessions.push(s)
+    this.activeId = s.id
+    this.persist()
+    this.refreshSessionList()
+    this.renderMessages()
+    this.inputEl.focus()
+    new Notice('已开启新对话，历史仍可从下拉框切换查看')
+  }
+
+  private deleteCurrent(): void {
+    const cur = this.current()
+    if (!cur) return
+    if (!window.confirm(`删除这段对话「${cur.title}」？此操作不可撤销。`)) return
+    this.sessions.remove(cur)
+    if (!this.sessions.length) {
+      const now = Date.now()
+      const empty: AiChatSession = {
+        id: String(now),
+        title: '新对话',
+        createdAt: now,
+        updatedAt: now,
+        messages: []
+      }
+      this.sessions.push(empty)
+      this.activeId = empty.id
+    } else {
+      const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+      this.activeId = sorted[0].id
+    }
+    this.persist()
+    this.refreshSessionList()
+    this.renderMessages()
+  }
+
+  /** 会话下拉：按更新时间倒序，附时间标记 */
+  private refreshSessionList(): void {
+    this.selectEl.empty()
+    const sorted = [...this.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+    for (const s of sorted) {
+      const d = new Date(s.updatedAt)
+      const stamp = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      const opt = this.selectEl.createEl('option', {
+        value: s.id,
+        text: `${s.title} · ${stamp}`
+      })
+      if (s.id === this.activeId) opt.selected = true
+    }
+  }
+
+  /** 消息变化后统一落盘；避免把 system 临时消息写进历史 */
+  private persist(): void {
+    void this.plugin.savePluginData()
+  }
+
   private renderMessages(): void {
     this.listEl.empty()
-    if (this.messages.length === 0) {
+    const messages = this.current()?.messages ?? []
+    if (messages.length === 0) {
       const empty = this.listEl.createDiv()
       empty.style.cssText =
         'color:var(--text-muted);font-size:13px;padding:16px 4px;line-height:1.6;'
       empty.textContent = '还没有消息。发一句「你好」试试是否跑通。'
       return
     }
-    for (const m of this.messages) {
+    for (const m of messages) {
       const bubble = this.listEl.createDiv()
       const isUser = m.role === 'user'
       bubble.style.cssText =
@@ -114,17 +245,24 @@ export class AiChatView extends ItemView {
     }
     const text = this.inputEl.value.trim()
     if (!text) return
+    const session = this.current()
+    if (!session) return
 
     this.busy = true
     this.sendBtn.disabled = true
     this.inputEl.value = ''
-    this.messages.push({ role: 'user', content: text })
+    session.messages.push({ role: 'user', content: text })
+    if (session.title === '新对话') {
+      session.title = text.replace(/\s+/g, ' ').slice(0, 18) || '新对话'
+    }
+    session.updatedAt = Date.now()
+    this.refreshSessionList()
     this.renderMessages()
 
     try {
       const key =
         this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
-      const history = this.messages.slice(-11, -1) // 最近 10 条，含 system 由下面补
+      const history = session.messages.slice(-11, -1) // 最近 10 条，含 system 由下面补
       const messages: ChatMessage[] = [
         {
           role: 'system',
@@ -143,19 +281,22 @@ export class AiChatView extends ItemView {
         key,
         messages
       )
-      this.messages.push({ role: 'assistant', content: reply })
+      session.messages.push({ role: 'assistant', content: reply })
+      session.updatedAt = Date.now()
     } catch (err) {
       new Notice(`请求失败：${(err as Error).message}`, 8000)
-      // 第 119 行已 push 过这条 user，失败时撤回它并恢复输入框，避免重复显示
-      if (this.messages[this.messages.length - 1]?.content === text) {
-        this.messages.pop()
+      // 已 push 过这条 user，失败时撤回它并恢复输入框，避免重复显示
+      if (session.messages[session.messages.length - 1]?.content === text) {
+        session.messages.pop()
       }
       this.inputEl.value = text
     } finally {
-      // 只保留最近 12 条，避免无限增长
-      if (this.messages.length > 12) this.messages = this.messages.slice(-12)
+      // 每段只保留最近 12 条，避免无限增长
+      if (session.messages.length > 12) session.messages = session.messages.slice(-12)
       this.busy = false
       this.sendBtn.disabled = false
+      this.persist()
+      this.refreshSessionList()
       this.renderMessages()
       this.inputEl.focus()
     }
