@@ -54,8 +54,10 @@ export class AiChatView extends ItemView {
 
     // 输入区
     const bar = root.createDiv()
+    // 底部留出安全间距：Obsidian 全局状态栏（写作上下文条）浮在视图最底部，
+    // 输入区贴底会被它压住，抬高 32px 保证输入框与发送按钮完整可见可点。
     bar.style.cssText =
-      'display:flex;gap:8px;align-items:flex-end;padding:10px 12px;' +
+      'display:flex;gap:8px;align-items:flex-end;padding:10px 12px 32px;' +
       'border-top:1px solid var(--background-modifier-border);'
 
     this.inputEl = bar.createEl('textarea', { cls: 'mazi-ai-input' }) as HTMLTextAreaElement
