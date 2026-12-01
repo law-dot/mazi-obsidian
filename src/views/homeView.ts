@@ -6,6 +6,7 @@ import { todayKey } from '../writingStatsStore'
 import type { TodoItem } from '../todoStore'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 import { VIEW_TYPE_FORESHADOWING } from './foreshadowingView'
+import { VIEW_TYPE_AI_CHAT } from './aiChatView'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { ResetProjectModal } from '../ui/resetProjectModal'
 import { CharacterModal } from '../ui/characterModal'
@@ -153,6 +154,41 @@ export class HomeView extends ItemView {
     })
   }
 
+  /** AI 助手入口卡片：整块可点击，打开右栏对话面板；未启用时给出引导 */
+  private renderAiEntry(): void {
+    const enabled = this.plugin.data.settings.aiEnabled === true
+    const card = this.bodyEl.createDiv({ cls: 'mazi-home-ai-entry' })
+    card.setAttribute('role', 'button')
+    card.tabIndex = 0
+    card.title = enabled ? '打开 AI 助手对话面板' : '尚未启用 AI 接入，点此查看设置位置'
+
+    const icon = card.createEl('div', { cls: 'mazi-home-ai-entry-icon', text: '🤖' })
+    icon.setAttribute('aria-hidden', 'true')
+
+    const text = card.createDiv({ cls: 'mazi-home-ai-entry-text' })
+    text.createEl('div', {
+      cls: 'mazi-home-ai-entry-title',
+      text: enabled ? 'AI 助手' : 'AI 助手（未启用）'
+    })
+    text.createEl('div', {
+      cls: 'mazi-home-ai-entry-sub',
+      text: enabled
+        ? '聊天问答 · 检索资料 · 排查写作闭环 —— 点此打开对话面板'
+        : '请到 设置 → 码字助手 → AI 接入 填地址、模型与 Key 并启用'
+    })
+
+    card.createEl('span', { cls: 'mazi-home-ai-entry-arrow', text: '›' })
+
+    const open = () => void this.plugin.activateView(VIEW_TYPE_AI_CHAT, 'right')
+    card.addEventListener('click', open)
+    card.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault()
+        open()
+      }
+    })
+  }
+
   private async renderBody(): Promise<void> {
     if (!this.bodyEl) return
     this.bodyEl.empty()
@@ -164,6 +200,9 @@ export class HomeView extends ItemView {
     if (this.plugin.data.settings.projectMode !== 'formal') {
       this.renderTrialBanner()
     }
+
+    // ===== AI 助手入口（常驻，全书级）：点此打开右栏对话面板 =====
+    this.renderAiEntry()
 
     const chapter = this.currentChapter()
 
