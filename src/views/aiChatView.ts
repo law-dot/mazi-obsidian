@@ -1,6 +1,7 @@
 import { ItemView, Notice, setIcon, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
+import { buildAlwaysRules, buildSkillsText, buildGlobalIndex } from '../aiSkills'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 
@@ -38,6 +39,8 @@ export class AiChatView extends ItemView {
   private topicPanelOpen = false
   /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
   private sessions: AiChatSession[] = []
+  /** 常驻规则 + 全局索引，打开视图时构建一次并缓存（库结构不常变） */
+  private systemBase = ''
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
     super(leaf)
@@ -145,6 +148,15 @@ export class AiChatView extends ItemView {
     // 打开视图前确保历史已从 data.json 迁移（幂等：标记为真直接返回）
     await this.plugin.migrateAiChatToMd()
     await this.reloadSessions()
+    // 构建常驻规则 + 全局索引（只读库结构，失败也不影响对话）
+    await this.rebuildSystemBase()
+  }
+
+  /** 构建 system prompt 的固定部分：常驻规则 + 全局索引；可手动重建刷新 */
+  private async rebuildSystemBase(): Promise<void> {
+    const rules = buildAlwaysRules()
+    const index = await buildGlobalIndex(this.plugin)
+    this.systemBase = `${rules}\n\n${index}`
   }
 
   async onClose(): Promise<void> {
@@ -384,11 +396,16 @@ export class AiChatView extends ItemView {
         this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
       // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 md
       const history = session.messages.slice(-(CONTEXT_MESSAGES + 1), -1)
+      // 兜底：若打开时索引未构建成功，发送前再试一次
+      if (!this.systemBase) await this.rebuildSystemBase()
+      const matchedSkills = buildSkillsText(text)
+      const systemContent = [
+        this.systemBase,
+        matchedSkills,
+        '请用中文、简短准确地回答；不确定就说不知道，不要臆造情节。'
+      ].filter(Boolean).join('\n\n')
       const messages: ChatMessage[] = [
-        {
-          role: 'system',
-          content: '你是「码字助手」的 AI 助手。本项目当前只做接入验证，请简短、用中文回答。'
-        },
+        { role: 'system', content: systemContent },
         ...history,
         { role: 'user', content: text }
       ]
