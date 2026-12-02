@@ -1,9 +1,28 @@
-import { ItemView, Notice, setIcon, WorkspaceLeaf } from 'obsidian'
+import {
+  App, FuzzySuggestModal, ItemView, Notice, setIcon, TFile, WorkspaceLeaf
+} from 'obsidian'
 import type MaziPlugin from '../main'
 import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
-import { buildAlwaysRules, buildSkillsText, buildGlobalIndex } from '../aiSkills'
+import {
+  buildAlwaysRules, buildSkillsText, buildGlobalIndex, buildScopeRules,
+  buildDocumentContext, buildRetrievalContext, SCOPE_LABELS, type AiScope
+} from '../aiSkills'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
+
+/** 「换文档」用的文件选择器：列出库内非系统、非 AI 对话的 md */
+class AiDocPickerModal extends FuzzySuggestModal<TFile> {
+  constructor(
+    app: App,
+    private readonly files: TFile[],
+    private readonly onPick: (file: TFile) => void
+  ) {
+    super(app)
+  }
+  getItems(): TFile[] { return this.files }
+  getItemText(file: TFile): string { return file.path }
+  onChooseItem(file: TFile): void { this.onPick(file) }
+}
 
 /** 发给模型的滑动上下文条数（不含 system 与当前问题） */
 const CONTEXT_MESSAGES = 20
@@ -39,8 +58,11 @@ export class AiChatView extends ItemView {
   private topicPanelOpen = false
   /** md 会话列表的内存镜像；每次增删改后从 store 重载 */
   private sessions: AiChatSession[] = []
-  /** 常驻规则 + 全局索引，打开视图时构建一次并缓存（库结构不常变） */
-  private systemBase = ''
+  /** 全局索引，打开视图时构建一次并缓存（库结构不常变）；常驻规则每轮独立取 */
+  private indexBase = ''
+  /** 范围切换器与「当前文档」行 */
+  private scopeBarEl!: HTMLElement
+  private scopeDocRowEl!: HTMLElement
   /** AI 思考中的提示节点（发送后显示，回复到达后移除） */
   private thinkingEl: HTMLElement | null = null
 
@@ -73,6 +95,24 @@ export class AiChatView extends ItemView {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
     root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
+
+    // 资料范围切换器（v1.4.0）：当前文档 / 全库 / 互联网（未开放置灰）
+    this.scopeBarEl = root.createDiv({ cls: 'mazi-ai-scope-bar' })
+    this.scopeBarEl.createSpan({ cls: 'mazi-ai-scope-label', text: '资料范围：' })
+    for (const key of ['document', 'vault', 'web'] as AiScope[]) {
+      const btn = this.scopeBarEl.createEl('button', {
+        cls: 'mazi-ai-scope-btn', text: SCOPE_LABELS[key]
+      })
+      btn.dataset.scope = key
+      if (key === 'web') {
+        btn.disabled = true
+        btn.title = '联网检索尚未开放'
+      } else {
+        btn.addEventListener('click', () => this.setScope(key))
+      }
+    }
+    // 「当前文档」档显示锁定项 + 换文档按钮（仅该档可见）
+    this.scopeDocRowEl = root.createDiv({ cls: 'mazi-ai-scope-doc' })
 
     // 当前话题开关栏（v1.2.3）：一行两用——既指示当前话题，也点开/收起选择器
     this.topicToggleEl = root.createDiv({ cls: 'mazi-ai-topic-toggle' })
@@ -153,15 +193,77 @@ export class AiChatView extends ItemView {
     // 打开视图前确保历史已从 data.json 迁移（幂等：标记为真直接返回）
     await this.plugin.migrateAiChatToMd()
     await this.reloadSessions()
-    // 构建常驻规则 + 全局索引（只读库结构，失败也不影响对话）
-    await this.rebuildSystemBase()
+    // 首次锁定当前正在编辑的笔记（若是正文 md），之后沿用用户手动指定的路径
+    this.ensureLockedDoc()
+    this.renderScope()
+    // 构建全局索引（只读库结构，失败也不影响对话）
+    await this.rebuildIndex()
   }
 
-  /** 构建 system prompt 的固定部分：常驻规则 + 全局索引；可手动重建刷新 */
-  private async rebuildSystemBase(): Promise<void> {
-    const rules = buildAlwaysRules()
-    const index = await buildGlobalIndex(this.plugin)
-    this.systemBase = `${rules}\n\n${index}`
+  /** 构建全局索引缓存（只索引，常驻规则每轮独立取，保证任何档都带铁律） */
+  private async rebuildIndex(): Promise<void> {
+    this.indexBase = await buildGlobalIndex(this.plugin)
+  }
+
+  private get activeScope(): AiScope {
+    return this.plugin.data.aiScope ?? 'vault'
+  }
+
+  /** 首次进入时锁定当前正在编辑的笔记；已是内部路径/无锁定时不动 */
+  private ensureLockedDoc(): void {
+    if (this.plugin.data.aiScopeDocPath) return
+    const active = this.app.workspace.getActiveFile()
+    if (!active) return
+    if (this.plugin.isInternalPath(active.path)) return
+    if (active.extension !== 'md') return
+    this.plugin.data.aiScopeDocPath = active.path
+    void this.plugin.savePluginData()
+  }
+
+  /** 切换资料范围：全库 / 当前文档（互联网置灰不触发） */
+  private setScope(scope: AiScope): void {
+    if (scope === 'web') return
+    this.plugin.data.aiScope = scope
+    void this.plugin.savePluginData()
+    this.renderScope()
+    new Notice(`资料范围已切换为「${SCOPE_LABELS[scope]}」`)
+  }
+
+  /** 刷新范围栏高亮 + 「当前文档」行 */
+  private renderScope(): void {
+    for (const btn of Array.from(this.scopeBarEl.querySelectorAll('button'))) {
+      btn.classList.toggle('is-active', btn.dataset.scope === this.activeScope)
+    }
+    const isDoc = this.activeScope === 'document'
+    this.scopeDocRowEl.empty()
+    this.scopeDocRowEl.style.display = isDoc ? '' : 'none'
+    if (!isDoc) return
+    const path = this.plugin.data.aiScopeDocPath ?? ''
+    const file = path ? this.app.vault.getAbstractFileByPath(path) : null
+    const name = file instanceof TFile ? file.basename : '未锁定文档'
+    this.scopeDocRowEl.createSpan({
+      cls: 'mazi-ai-scope-doc-name',
+      text: `已锁定：${name}`
+    })
+    const change = this.scopeDocRowEl.createEl('button', {
+      cls: 'mazi-ai-scope-change', text: '换文档'
+    })
+    change.addEventListener('click', () => this.pickDoc())
+  }
+
+  /** 弹出文件选择器，手动指定「当前文档」 */
+  private pickDoc(): void {
+    const files = this.app.vault.getMarkdownFiles().filter(
+      (f) => !this.plugin.isInternalPath(f.path) && !f.path.startsWith('AI对话/')
+    )
+    const modal = new AiDocPickerModal(this.app, files, (file) => {
+      this.plugin.data.aiScopeDocPath = file.path
+      void this.plugin.savePluginData()
+      this.renderScope()
+      new Notice(`已锁定文档：${file.basename}`)
+    })
+    modal.setPlaceholder('搜索要锁定的文档…')
+    modal.open()
   }
 
   async onClose(): Promise<void> {
@@ -421,10 +523,36 @@ export class AiChatView extends ItemView {
       // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 md
       const history = session.messages.slice(-(CONTEXT_MESSAGES + 1), -1)
       // 兜底：若打开时索引未构建成功，发送前再试一次
-      if (!this.systemBase) await this.rebuildSystemBase()
+      if (!this.indexBase) await this.rebuildIndex()
       const matchedSkills = buildSkillsText(text)
+      // 常驻规则（含分级契约与铁律）任何范围都带；资料部分按范围装配
+      const rules = buildAlwaysRules()
+      const scope = this.activeScope
+      const lockedPath = this.plugin.data.aiScopeDocPath ?? ''
+      const lockedFile = lockedPath ? this.app.vault.getAbstractFileByPath(lockedPath) : null
+      const lockedName = lockedFile instanceof TFile ? lockedFile.basename : ''
+      let dataBlock = ''
+      if (scope === 'vault') {
+        // 全库：全局索引（缓存）+ 本轮问题的命中片段（实时）
+        let retrieval = ''
+        try {
+          retrieval = await buildRetrievalContext(this.plugin, text)
+        } catch {
+          retrieval = ''
+        }
+        dataBlock = [this.indexBase, retrieval].filter(Boolean).join('\n\n')
+      } else if (scope === 'document') {
+        // 当前文档：只带锁定笔记正文，不带全局索引
+        try {
+          dataBlock = await buildDocumentContext(this.plugin, lockedPath)
+        } catch {
+          dataBlock = '=== 当前文档 ===\n（读取失败，请点「换文档」重试。）'
+        }
+      }
       const systemContent = [
-        this.systemBase,
+        rules,
+        buildScopeRules(scope, lockedName),
+        dataBlock,
         matchedSkills,
         '请用中文、简短准确地回答；不确定就说不知道，不要臆造情节。'
       ].filter(Boolean).join('\n\n')

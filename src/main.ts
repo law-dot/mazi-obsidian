@@ -176,6 +176,10 @@ export interface PluginData {
   aiChatActiveId?: string
   /** AI 对话历史是否已从 data.json 迁到库内「AI对话/」md（v1.2.0，只做一次） */
   aiChatMigratedToMd?: boolean
+  /** AI 取用资料的范围：当前文档 / 全库 / 互联网（v1.4.0，默认全库） */
+  aiScope?: 'document' | 'vault' | 'web'
+  /** 「当前文档」档锁定的笔记路径（进入面板时记录、可手动换） */
+  aiScopeDocPath?: string
 }
 
 export default class MaziPlugin extends Plugin {
@@ -193,7 +197,9 @@ export default class MaziPlugin extends Plugin {
     dismissedCompletionTasks: [],
     aiChatSessions: [],
     aiChatActiveId: '',
-    aiChatMigratedToMd: false
+    aiChatMigratedToMd: false,
+    aiScope: 'vault',
+    aiScopeDocPath: ''
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -1401,7 +1407,9 @@ export default class MaziPlugin extends Plugin {
       dismissedCompletionTasks: saved?.dismissedCompletionTasks ?? [],
       aiChatSessions: saved?.aiChatSessions ?? [],
       aiChatActiveId: saved?.aiChatActiveId ?? '',
-      aiChatMigratedToMd: saved?.aiChatMigratedToMd === true
+      aiChatMigratedToMd: saved?.aiChatMigratedToMd === true,
+      aiScope: saved?.aiScope ?? 'vault',
+      aiScopeDocPath: saved?.aiScopeDocPath ?? ''
     }
     this.cleanSettings()
   }
@@ -1456,6 +1464,15 @@ export default class MaziPlugin extends Plugin {
   }
 
   async activateView(type: string, location: 'tab' | 'right' = 'tab'): Promise<void> {
+    // v1.4.0：打开 AI 面板前先锁定「当前文档」。打开后 getActiveFile() 会变成面板本身，
+    // 所以必须在激活 leaf 之前抓取此刻正在编辑的笔记（覆盖命令 / 首页卡片等所有入口）。
+    if (type === VIEW_TYPE_AI_CHAT) {
+      const active = this.app.workspace.getActiveFile()
+      if (active && !this.isInternalPath(active.path) && active.extension === 'md') {
+        this.data.aiScopeDocPath = active.path
+        void this.savePluginData()
+      }
+    }
     // 记录来路。goBack/goForward 触发的激活由 suppressNavPush 抑制，避免栈错乱。
     if (!this.suppressNavPush) {
       this.navHistory.push({ type, label: VIEW_LABELS[type] ?? type })

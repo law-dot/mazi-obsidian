@@ -1,4 +1,5 @@
 import type MaziPlugin from './main'
+import { TFile } from 'obsidian'
 import { configuredOutlineRootPath, readVolumeOutlineMap } from './utils/volumeOutline'
 import { listVolumes } from './utils/chapterOutlineSync'
 import { buildCompletionIndex, type CompletionKind } from './utils/completionIndex'
@@ -235,4 +236,138 @@ export async function buildGlobalIndex(plugin: MaziPlugin): Promise<string> {
     return `${text.slice(0, MAX)}\n…（索引过长已截断，后面章节请用检索或点名方式获取）`
   }
   return text
+}
+
+/* ==================== v1.4.0 三档范围 ==================== */
+
+/** AI 取用资料的范围：当前文档 / 全库 / 互联网（本期未开放） */
+export type AiScope = 'document' | 'vault' | 'web'
+
+export const SCOPE_LABELS: Record<AiScope, string> = {
+  document: '当前文档', vault: '全库', web: '互联网'
+}
+
+/** 范围规则：告诉 AI 这一轮允许依据什么回答、拿不准时如何提示作者 */
+export function buildScopeRules(scope: AiScope, docName = ''): string {
+  if (scope === 'document') {
+    return `【当前工作范围：当前文档】这一轮你只能依据下面注入的「当前文档」内容回答，不要引用全书其他章节或设定。
+- 若作者的问题明显与锁定的文档无关（例如问全书结构、别的角色/章节、伏笔总表），请明确提示作者：「这属于全书范围，请切换到『全库』，或点『换文档』手动指定那一篇」——不要凭空猜测，也不要假装读到了没给你的内容。
+- 若锁定的文档就是作者想要的，直接基于它回答。
+${docName ? `【本轮锁定文档】${docName}` : ''}`
+  }
+  if (scope === 'vault') {
+    return `【当前工作范围：全库】你可以依据下面的「全局索引」与本轮「检索片段」回答；检索片段只是命中处的节选，不是全文。
+- 需要某章完整上下文而片段不足时，请说明并请作者点名该章；不要据节选臆断整章情节。
+- 涉及库外信息时如实说明不知道。`
+  }
+  return '【当前工作范围：互联网】联网检索尚未开放，请如实告知作者并使用已有资料回答。'
+}
+
+/** 读取当前锁定文档的正文，作为「当前文档」档的上下文（只读，限量） */
+export async function buildDocumentContext(
+  plugin: MaziPlugin, path: string, limit = 16000
+): Promise<string> {
+  const f = path ? plugin.app.vault.getAbstractFileByPath(path) : null
+  if (!(f instanceof TFile)) {
+    return '=== 当前文档 ===\n（未找到锁定文档，请点「换文档」手动指定一篇。）'
+  }
+  let body = await plugin.app.vault.cachedRead(f)
+  if (body.length > limit) body = `${body.slice(0, limit)}\n…（文档过长已截断）`
+  return `=== 当前文档：${f.basename}（${f.path}）===\n${body}`
+}
+
+/** 从问题里提取检索关键词：短中文词 + 长词滑窗 + 英文词，去停用词/虚字碎片 */
+export function extractKeywords(question: string): string[] {
+  const raw = question.match(/[\u4e00-\u9fa5]{2,}|[a-zA-Z][a-zA-Z0-9]{1,}/g) ?? []
+  const stop = new Set([
+    '目前', '这个', '那个', '可以', '怎么', '什么', '如何', '是否', '一下',
+    '我们', '你们', '他们', '作者', '小说', '帮我', '请', '章节', '内容',
+    '问题', '分析', '看看', '说说', '讲讲', '哪些', '有没有', '一个',
+    '一下', '告诉', '回答', '根据', '对于', '现在', '这些', '那些'
+  ])
+  // 虚字：含这些字的二字滑窗碎片（的雨/笔怎/么收）大概率不是有效检索词
+  const particles = new Set([...'的了着过吗呢啊吧么怎哪这那个些把和被让给对从在是有不也很就都还'])
+  const out = new Set<string>()
+  for (const t of raw) {
+    if (/^[a-zA-Z]/.test(t)) {
+      if (t.length >= 2) out.add(t)
+      continue
+    }
+    if (t.length < 2 || stop.has(t)) continue
+    if (t.length <= 4) {
+      // 短词整体有效（伏笔 / 雨夜 / 角色）
+      out.add(t)
+    } else {
+      // 长串：只取不含虚字的二字滑窗词，避免整句（几乎不会在正文里出现）
+      for (let i = 0; i + 2 <= t.length; i++) {
+        const sub = t.slice(i, i + 2)
+        if (stop.has(sub) || [...sub].some((ch) => particles.has(ch))) continue
+        out.add(sub)
+      }
+    }
+  }
+  return [...out].slice(0, 40)
+}
+
+interface RetrievalHit { name: string; excerpt: string; score: number }
+
+/**
+ * 全库检索：按本轮问题关键词扫描章节正文，取命中片段（非整章）。
+ * 纯读、无网络；片段总量封顶，避免撑爆上下文。
+ */
+export async function buildRetrievalContext(
+  plugin: MaziPlugin, question: string, opts: { top?: number; maxChars?: number } = {}
+): Promise<string> {
+  const top = opts.top ?? 6
+  const maxChars = opts.maxChars ?? 6000
+  const keywords = extractKeywords(question)
+  if (!keywords.length) return ''
+  const metas = await plugin.chapterMetaStore.scan()
+  const hits: RetrievalHit[] = []
+
+  for (const m of metas) {
+    let body = ''
+    try {
+      body = await plugin.app.vault.cachedRead(m.file)
+    } catch {
+      continue
+    }
+    const lower = body.toLocaleLowerCase()
+    let distinct = 0
+    let total = 0
+    let bestKey = ''
+    let bestCount = 0
+    for (const k of keywords) {
+      const kl = k.toLocaleLowerCase()
+      let idx = lower.indexOf(kl)
+      let c = 0
+      while (idx !== -1 && c < 20) {
+        c++
+        idx = lower.indexOf(kl, idx + kl.length)
+      }
+      if (c > 0) {
+        distinct++
+        total += c
+        if (c > bestCount) { bestCount = c; bestKey = k }
+      }
+    }
+    if (!distinct || !bestKey) continue
+    const pos = lower.indexOf(bestKey.toLocaleLowerCase())
+    const start = Math.max(0, pos - 120)
+    const end = Math.min(body.length, pos + bestKey.length + 280)
+    const excerpt = body.slice(start, end).replace(/\s+/g, ' ').trim()
+    hits.push({ name: m.chapter, excerpt, score: distinct * 10 + total })
+  }
+
+  hits.sort((a, b) => b.score - a.score)
+  const chosen = hits.slice(0, top)
+  if (!chosen.length) return ''
+  let text = chosen
+    .map((h) => `- 《${h.name}》：…${h.excerpt}…`)
+    .join('\n')
+  const header = '=== 全库检索片段（按本轮问题匹配，仅节选）===\n'
+  if (header.length + text.length > maxChars) {
+    text = text.slice(0, maxChars - header.length)
+  }
+  return `${header}${text}\n（片段仅取命中处前后若干字，非整章全文）`
 }
