@@ -41,6 +41,8 @@ export class AiChatView extends ItemView {
   private sessions: AiChatSession[] = []
   /** 常驻规则 + 全局索引，打开视图时构建一次并缓存（库结构不常变） */
   private systemBase = ''
+  /** AI 思考中的提示节点（发送后显示，回复到达后移除） */
+  private thinkingEl: HTMLElement | null = null
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
     super(leaf)
@@ -119,9 +121,12 @@ export class AiChatView extends ItemView {
     newBtn.addEventListener('click', () => void this.newSession())
     newBtn.title = '保留当前话题，另开一段空对话（库内新建 md）'
 
-    const delBtn = tools.createEl('button', { text: '🗑', cls: 'mod-warning' })
+    const delBtn = tools.createEl('button', { cls: 'mazi-ai-del' })
+    const delIcon = delBtn.createSpan({ cls: 'mazi-ai-del-icon' })
+    setIcon(delIcon, 'trash-2')
     delBtn.addEventListener('click', () => void this.deleteCurrent())
     delBtn.title = '把当前话题的 md 移入回收站'
+    delBtn.setAttribute('aria-label', '删除当前话题')
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
@@ -312,6 +317,7 @@ export class AiChatView extends ItemView {
    */
   private renderMessages(): void {
     this.listEl.empty()
+    this.thinkingEl = null
     const messages = this.current()?.messages ?? []
     if (messages.length === 0) {
       const empty = this.listEl.createDiv({ cls: 'mazi-ai-empty' })
@@ -335,6 +341,22 @@ export class AiChatView extends ItemView {
       copy.setAttribute('aria-label', '复制这条消息的文字')
       copy.addEventListener('click', () => void this.copyText(m.content, copy))
     }
+    this.listEl.scrollTop = this.listEl.scrollHeight
+  }
+
+  /** 在消息列表底部显示「AI 正在思考…」气泡（三个跳动圆点），收到回复/render 时自动消失 */
+  private showThinking(): void {
+    if (this.thinkingEl) return
+    const row = this.listEl.createDiv({ cls: 'mazi-ai-msg is-ai mazi-ai-thinking' })
+    row.createDiv({ cls: 'mazi-ai-avatar', text: 'AI' })
+    const body = row.createDiv({ cls: 'mazi-ai-msg-body' })
+    const bubble = body.createDiv({ cls: 'mazi-ai-bubble' })
+    const dots = bubble.createSpan({ cls: 'mazi-ai-dots' })
+    dots.createSpan({ cls: 'mazi-ai-dot' })
+    dots.createSpan({ cls: 'mazi-ai-dot' })
+    dots.createSpan({ cls: 'mazi-ai-dot' })
+    bubble.createSpan({ cls: 'mazi-ai-thinking-label', text: '正在思考…' })
+    this.thinkingEl = row
     this.listEl.scrollTop = this.listEl.scrollHeight
   }
 
@@ -378,6 +400,7 @@ export class AiChatView extends ItemView {
 
     this.busy = true
     this.sendBtn.disabled = true
+    this.sendBtn.textContent = '思考中…'
     this.inputEl.value = ''
     // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
@@ -390,6 +413,7 @@ export class AiChatView extends ItemView {
     this.renderTopicToggle()
     this.renderTopicList()
     this.renderMessages()
+    this.showThinking()
 
     try {
       const key =
@@ -445,6 +469,7 @@ export class AiChatView extends ItemView {
     } finally {
       this.busy = false
       this.sendBtn.disabled = false
+      this.sendBtn.textContent = '发送'
       this.renderTopicToggle()
       this.renderTopicList()
       this.renderMessages()

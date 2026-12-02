@@ -3829,6 +3829,17 @@ input.mazi-ai-search-input:focus {
   border-bottom: 1px solid var(--background-modifier-border);
 }
 .mazi-ai-tools button { height: 26px; padding: 2px 9px; font-size: 12px; cursor: pointer; }
+/* v1.3.1 删除按钮：浅灰底 + 红色矢量垃圾桶（不再用红底 emoji） */
+.mazi-ai-del {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; padding: 0;
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-error);
+}
+.mazi-ai-del:hover { background: var(--background-modifier-hover); border-color: var(--text-error); }
+.mazi-ai-del-icon { display: inline-flex; }
+.mazi-ai-del-icon svg { width: 15px; height: 15px; }
 
 /* 1.1.4 微信式对话气泡：右侧用户 / 左侧 AI，文字可选可复制 */
 .mazi-ai-list { user-select: text; }
@@ -3893,3 +3904,19 @@ input.mazi-ai-search-input:focus {
 }
 .mazi-ai-copy svg { width: 13px; height: 13px; }
 .mazi-ai-copy:hover { opacity: 1; color: var(--interactive-accent); background: var(--background-modifier-hover); }
+
+/* v1.3.1 AI 思考中的等待提示：三个跳动圆点 + 文案 */
+.mazi-ai-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.mazi-ai-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-muted);
+  animation: mazi-ai-dot-pulse 1.2s infinite ease-in-out;
+}
+.mazi-ai-dot:nth-child(2) { animation-delay: .18s; }
+.mazi-ai-dot:nth-child(3) { animation-delay: .36s; }
+@keyframes mazi-ai-dot-pulse {
+  0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-4px); }
+}
+.mazi-ai-thinking-label { margin-left: 6px; font-size: 12px; color: var(--text-faint); }
+.mazi-ai-thinking .mazi-ai-bubble { display: inline-flex; align-items: center; }
