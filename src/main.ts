@@ -178,8 +178,10 @@ export interface PluginData {
   aiChatMigratedToMd?: boolean
   /** AI 取用资料的范围：当前文档 / 全库 / 互联网（v1.4.0，默认全库） */
   aiScope?: 'document' | 'vault' | 'web'
-  /** 「当前文档」档锁定的笔记路径（进入面板时记录、可手动换） */
+  /** 「当前文档」档用户手动指定的笔记路径（空＝自动跟随最近打开的笔记） */
   aiScopeDocPath?: string
+  /** 是否手动指定过；true 时不再自动跟随。点「恢复自动跟随」会清掉 */
+  aiScopeDocManual?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -199,7 +201,8 @@ export default class MaziPlugin extends Plugin {
     aiChatActiveId: '',
     aiChatMigratedToMd: false,
     aiScope: 'vault',
-    aiScopeDocPath: ''
+    aiScopeDocPath: '',
+    aiScopeDocManual: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -236,6 +239,12 @@ export default class MaziPlugin extends Plugin {
   private readonly warnedSystemFiles = new Set<string>()
   /** AI 对话历史迁移的 in-flight 去重：定时器与视图打开可能同时触发 */
   private aiChatMigration: Promise<void> | null = null
+  /**
+   * v1.4.1：用户最近一次打开的库内正文笔记路径（运行期内存，不落 data.json）。
+   * AI「当前文档」档靠它自动定位——打开 AI 面板时 getActiveFile() 往往已是面板本身，
+   * 因此由 file-open / active-leaf-change 持续记录，而非进入面板那一刻抓一次。
+   */
+  lastOpenedNotePath = ''
   /**
    * 本次会话已就「首次打开无元数据章节」弹过补填窗的章节路径。
    * 用户取消后不再反复骚扰；保存成功后章节自带元数据，后续自然不会再命中。
@@ -351,6 +360,24 @@ export default class MaziPlugin extends Plugin {
 
     // 空状态引导卡按项目模式分级：正式写作→精简占位，体验模式→完整教学引导
     setEmptyGuideCompactProvider(() => this.data.settings.projectMode === 'formal')
+
+    // v1.4.1：持续记录用户最近打开的库内笔记，供 AI「当前文档」档自动定位。
+    // 只认「非内部路径的 md」；AI 面板打开时 activeFile 已变成面板本身，这里不会被污染。
+    const trackOpenedNote = (file: { path?: string; extension?: string } | null): void => {
+      if (this._unloaded || !file?.path) return
+      if (file.extension && file.extension !== 'md') return
+      if (this.isInternalPath(file.path)) return
+      if (file.path.startsWith('AI对话/')) return
+      this.lastOpenedNotePath = file.path
+    }
+    this.registerEvent(
+      this.app.workspace.on('file-open', (file) => trackOpenedNote(file))
+    )
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', () => {
+        trackOpenedNote(this.app.workspace.getActiveFile())
+      })
+    )
 
     // 底部状态栏「本章上下文」：写作时就近看到当前章节的角色/场景/物品
     this.writingContextBar = new WritingContextBar(this)
@@ -1409,7 +1436,8 @@ export default class MaziPlugin extends Plugin {
       aiChatActiveId: saved?.aiChatActiveId ?? '',
       aiChatMigratedToMd: saved?.aiChatMigratedToMd === true,
       aiScope: saved?.aiScope ?? 'vault',
-      aiScopeDocPath: saved?.aiScopeDocPath ?? ''
+      aiScopeDocPath: saved?.aiScopeDocPath ?? '',
+      aiScopeDocManual: saved?.aiScopeDocManual === true
     }
     this.cleanSettings()
   }
@@ -1464,13 +1492,13 @@ export default class MaziPlugin extends Plugin {
   }
 
   async activateView(type: string, location: 'tab' | 'right' = 'tab'): Promise<void> {
-    // v1.4.0：打开 AI 面板前先锁定「当前文档」。打开后 getActiveFile() 会变成面板本身，
-    // 所以必须在激活 leaf 之前抓取此刻正在编辑的笔记（覆盖命令 / 首页卡片等所有入口）。
+    // v1.4.1：打开 AI 面板前补记一次当前笔记到 lastOpenedNotePath（内存追踪）。
+    // 不再直接写 aiScopeDocPath —— 那个字段只保存用户「手动指定」的覆盖值，
+    // 自动跟随由视图每次解析 lastOpenedNotePath / getActiveFile() 得到。
     if (type === VIEW_TYPE_AI_CHAT) {
       const active = this.app.workspace.getActiveFile()
       if (active && !this.isInternalPath(active.path) && active.extension === 'md') {
-        this.data.aiScopeDocPath = active.path
-        void this.savePluginData()
+        this.lastOpenedNotePath = active.path
       }
     }
     // 记录来路。goBack/goForward 触发的激活由 suppressNavPush 抑制，避免栈错乱。

@@ -193,9 +193,17 @@ export class AiChatView extends ItemView {
     // 打开视图前确保历史已从 data.json 迁移（幂等：标记为真直接返回）
     await this.plugin.migrateAiChatToMd()
     await this.reloadSessions()
-    // 首次锁定当前正在编辑的笔记（若是正文 md），之后沿用用户手动指定的路径
-    this.ensureLockedDoc()
+    this.refreshFromActive()
     this.renderScope()
+    // 面板开着时用户切到别的笔记 → 自动跟随模式下实时刷新「当前文档」显示
+    this.registerEvent(
+      this.app.workspace.on('file-open', () => {
+        if (this.plugin.data.aiScopeDocManual) return
+        if (this.activeScope !== 'document') return
+        this.refreshFromActive()
+        this.renderScope()
+      })
+    )
     // 构建全局索引（只读库结构，失败也不影响对话）
     await this.rebuildIndex()
   }
@@ -209,15 +217,37 @@ export class AiChatView extends ItemView {
     return this.plugin.data.aiScope ?? 'vault'
   }
 
-  /** 首次进入时锁定当前正在编辑的笔记；已是内部路径/无锁定时不动 */
-  private ensureLockedDoc(): void {
-    if (this.plugin.data.aiScopeDocPath) return
+  /**
+   * v1.4.1 解析「当前文档」路径：
+   * 手动指定 > 最近打开过的笔记 > 当前活动文件。
+   * 进入 AI 面板时 getActiveFile() 往往是面板本身，故以 lastOpenedNotePath 为主。
+   */
+  private resolveDocPath(): string {
+    const d = this.plugin.data
+    if (d.aiScopeDocManual && d.aiScopeDocPath) {
+      const f = this.app.vault.getAbstractFileByPath(d.aiScopeDocPath)
+      if (f instanceof TFile) return f.path
+    }
+    const candidates = [
+      this.plugin.lastOpenedNotePath,
+      this.app.workspace.getActiveFile()?.path ?? ''
+    ]
+    for (const p of candidates) {
+      if (!p) continue
+      if (this.plugin.isInternalPath(p) || p.startsWith('AI对话/')) continue
+      const f = this.app.vault.getAbstractFileByPath(p)
+      if (f instanceof TFile && f.extension === 'md') return f.path
+    }
+    return ''
+  }
+
+  /** 记录一次「用户打开过某篇笔记」，让自动跟随更贴近当前编辑对象 */
+  private refreshFromActive(): void {
+    if (this.plugin.data.aiScopeDocManual) return
     const active = this.app.workspace.getActiveFile()
-    if (!active) return
-    if (this.plugin.isInternalPath(active.path)) return
-    if (active.extension !== 'md') return
-    this.plugin.data.aiScopeDocPath = active.path
-    void this.plugin.savePluginData()
+    if (active && !this.plugin.isInternalPath(active.path) && active.extension === 'md') {
+      this.plugin.lastOpenedNotePath = active.path
+    }
   }
 
   /** 切换资料范围：全库 / 当前文档（互联网置灰不触发） */
@@ -225,6 +255,7 @@ export class AiChatView extends ItemView {
     if (scope === 'web') return
     this.plugin.data.aiScope = scope
     void this.plugin.savePluginData()
+    if (scope === 'document') this.refreshFromActive()
     this.renderScope()
     new Notice(`资料范围已切换为「${SCOPE_LABELS[scope]}」`)
   }
@@ -238,17 +269,34 @@ export class AiChatView extends ItemView {
     this.scopeDocRowEl.empty()
     this.scopeDocRowEl.style.display = isDoc ? '' : 'none'
     if (!isDoc) return
-    const path = this.plugin.data.aiScopeDocPath ?? ''
+    const path = this.resolveDocPath()
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null
-    const name = file instanceof TFile ? file.basename : '未锁定文档'
+    const name = file instanceof TFile ? file.basename : '（未定位到文档）'
+    const manual = this.plugin.data.aiScopeDocManual === true
     this.scopeDocRowEl.createSpan({
       cls: 'mazi-ai-scope-doc-name',
-      text: `已锁定：${name}`
+      text: `${manual ? '已指定' : '当前文档'}：${name}${manual ? '' : '（自动跟随）'}`
     })
+    this.scopeDocRowEl.title = manual
+      ? '手动指定，不再自动跟随；点「恢复自动」可回到跟随最近打开的笔记'
+      : '自动跟随你最近打开的笔记；也可点「换文档」手动指定'
     const change = this.scopeDocRowEl.createEl('button', {
       cls: 'mazi-ai-scope-change', text: '换文档'
     })
     change.addEventListener('click', () => this.pickDoc())
+    if (manual) {
+      const auto = this.scopeDocRowEl.createEl('button', {
+        cls: 'mazi-ai-scope-change', text: '恢复自动'
+      })
+      auto.addEventListener('click', () => {
+        this.plugin.data.aiScopeDocManual = false
+        this.plugin.data.aiScopeDocPath = ''
+        void this.plugin.savePluginData()
+        this.refreshFromActive()
+        this.renderScope()
+        new Notice('已恢复自动跟随最近打开的笔记')
+      })
+    }
   }
 
   /** 弹出文件选择器，手动指定「当前文档」 */
@@ -258,11 +306,12 @@ export class AiChatView extends ItemView {
     )
     const modal = new AiDocPickerModal(this.app, files, (file) => {
       this.plugin.data.aiScopeDocPath = file.path
+      this.plugin.data.aiScopeDocManual = true
       void this.plugin.savePluginData()
       this.renderScope()
-      new Notice(`已锁定文档：${file.basename}`)
+      new Notice(`已指定文档：${file.basename}`)
     })
-    modal.setPlaceholder('搜索要锁定的文档…')
+    modal.setPlaceholder('搜索要指定的文档…')
     modal.open()
   }
 
@@ -528,7 +577,9 @@ export class AiChatView extends ItemView {
       // 常驻规则（含分级契约与铁律）任何范围都带；资料部分按范围装配
       const rules = buildAlwaysRules()
       const scope = this.activeScope
-      const lockedPath = this.plugin.data.aiScopeDocPath ?? ''
+      // 发送前再刷新一次自动跟随，确保用户刚切到别的章节时能跟上
+      if (scope === 'document' && !this.plugin.data.aiScopeDocManual) this.refreshFromActive()
+      const lockedPath = scope === 'document' ? this.resolveDocPath() : ''
       const lockedFile = lockedPath ? this.app.vault.getAbstractFileByPath(lockedPath) : null
       const lockedName = lockedFile instanceof TFile ? lockedFile.basename : ''
       let dataBlock = ''
@@ -554,7 +605,7 @@ export class AiChatView extends ItemView {
         buildScopeRules(scope, lockedName),
         dataBlock,
         matchedSkills,
-        '请用中文、简短准确地回答；不确定就说不知道，不要臆造情节。'
+        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。不确定就说不知道，不要臆造情节。'
       ].filter(Boolean).join('\n\n')
       const messages: ChatMessage[] = [
         { role: 'system', content: systemContent },
