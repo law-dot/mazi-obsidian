@@ -105,7 +105,7 @@ export class AiChatView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
-    root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
+    root.style.cssText = 'display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding:0;'
 
     // 资料范围切换器（v1.4.0 / v1.5.0）：当前文档 / 全库 / 互联网（三档均可切换）
     this.scopeBarEl = root.createDiv({ cls: 'mazi-ai-scope-bar' })
@@ -178,11 +178,12 @@ export class AiChatView extends ItemView {
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
 
-    // 输入区：底部留 52px 安全间距，输入框/发送按钮完整避开 Obsidian 全局状态栏
-    const bar = root.createDiv()
+    // 输入区：固定高度常驻底部；底部留白按状态栏实际高度计算，避免输入框/按钮被遮挡
+    const bar = root.createDiv({ cls: 'mazi-ai-compose' })
+    const statusBarEl = document.querySelector('.status-bar') as HTMLElement | null
+    const statusBarH = statusBarEl ? statusBarEl.offsetHeight : 0
     bar.style.cssText =
-      'display:flex;gap:8px;align-items:flex-end;padding:10px 12px 52px;' +
-      'border-top:1px solid var(--background-modifier-border);'
+      `display:flex;gap:8px;align-items:flex-end;padding:10px 12px ${12 + statusBarH}px;`
 
     this.inputEl = bar.createEl('textarea', { cls: 'mazi-ai-input' }) as HTMLTextAreaElement
     this.inputEl.placeholder = '输入问题…（Enter 发送，Shift+Enter 换行）'
@@ -540,7 +541,24 @@ export class AiChatView extends ItemView {
         })
       }
     }
-    this.listEl.scrollTop = this.listEl.scrollHeight
+    this.scrollToBottom()
+  }
+
+  /**
+   * 滚动到底：载入/恢复视图时布局还没完成，scrollHeight 会偏小，
+   * 所以立即滚一次，再延后两帧和 60ms 各补一次，确保输入栏露出。
+   */
+  private scrollToBottom(): void {
+    if (!this.listEl) return
+    const apply = () => {
+      this.listEl.scrollTop = this.listEl.scrollHeight
+    }
+    apply()
+    window.requestAnimationFrame(() => {
+      apply()
+      window.requestAnimationFrame(apply)
+    })
+    window.setTimeout(apply, 60)
   }
 
   /** 在消息列表底部显示「AI 正在思考…」气泡（三个跳动圆点），收到回复/render 时自动消失 */
@@ -556,7 +574,7 @@ export class AiChatView extends ItemView {
     dots.createSpan({ cls: 'mazi-ai-dot' })
     bubble.createSpan({ cls: 'mazi-ai-thinking-label', text: '正在思考…' })
     this.thinkingEl = row
-    this.listEl.scrollTop = this.listEl.scrollHeight
+    this.scrollToBottom()
   }
 
   /**

@@ -3728,6 +3728,13 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
 }
 
 /* ========== AI 助手（1.1.0 接入验证） ========== */
+/* 输入栏：固定高度、常驻底部；底部留白由 JS 按状态栏实际高度计算，避免被遮挡 */
+.mazi-ai-compose {
+  flex: 0 0 auto;
+  background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
 textarea.mazi-ai-input {
   flex: 1;
   min-width: 0;
@@ -3884,7 +3891,12 @@ input.mazi-ai-search-input:focus {
 .mazi-ai-interrupt:disabled { opacity: .4; cursor: not-allowed; }
 
 /* 1.1.4 微信式对话气泡：右侧用户 / 左侧 AI，文字可选可复制 */
-.mazi-ai-list { user-select: text; }
+.mazi-ai-list {
+  user-select: text;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .mazi-ai-empty {
   color: var(--text-muted); font-size: 13px; padding: 16px 4px; line-height: 1.6;
 }
