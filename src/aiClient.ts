@@ -13,11 +13,12 @@ import { requestUrl } from 'obsidian'
  * 安全约定：Key 由调用方从 SecretStorage 取出传入，本模块不落盘、不记录 Key。
  *
  * v1.5.0：
- * - 可选启用智谱「Web Search in Chat」工具（tools: [{type:'web_search',...}]），
- *   仅互联网档且设置开关打开时才加；不联网的档位请求体与旧版完全一致。
  * - 可选 AbortSignal：Obsidian 的 requestUrl 本身不支持 AbortSignal，
  *   故用 Promise.race 做「逻辑中断」——abort 后本轮 Promise 立即结束、结果被丢弃，
  *   底层请求仍会自行跑完，但不会写入历史、不会显示给用户。
+ *
+ * v1.5.3：联网改为插件侧检索（searchClient.ts），本模块不再拼 tools/web_search，
+ * 也不解析服务端 web_search 结果。只负责对话补全。
  */
 
 export interface AiClientConfig {
@@ -56,12 +57,6 @@ export class AiRequestAbortedError extends Error {
 export interface AiRequestOptions {
   /** 中断信号：调用方持有 AbortController，abort() 后本轮立即以 AiRequestAbortedError 结束 */
   signal?: AbortSignal
-  /** 启用智谱 Web Search in Chat（仅智谱端点支持；其它端点会返回 400，错误信息原样透出） */
-  webSearch?: boolean
-  /** 搜索引擎编码，默认 search_std（0.01 元/次） */
-  webSearchEngine?: string
-  /** 联网时覆盖模型（留空＝用 config.model）；某些轻量模型可能不支持 web_search 工具 */
-  webSearchModel?: string
 }
 
 /** 把 base URL 归一到 chat/completions：去尾斜杠；已是完整路径则不重复拼 */
@@ -110,54 +105,14 @@ function extractContent(resp: unknown): string {
 export const WEB_SOURCES_HEADING = '**联网参考来源**'
 
 /**
- * 从联网响应里提取参考来源（字段随平台演进，取不到的场合安静返回空串）。
- * 智谱「对话补全」响应顶层是 web_search[]，元素含 link/title/media/refer；
- * 正文里用 [来源：ref_1] 引用，因此清单要带 refer 编号才能对得上。
- * 部分版本把结果放在 search_result[] 或 choices[0].web_search，逐层兜底。
- */
-function extractWebSources(data: unknown): string {
-  const d = data as {
-    web_search?: unknown
-    search_result?: unknown
-    choices?: { web_search?: unknown }[]
-  }
-  const pick = (...candidates: unknown[]): unknown[] => {
-    for (const c of candidates) if (Array.isArray(c)) return c as unknown[]
-    return []
-  }
-  const raw = pick(
-    d?.web_search,
-    d?.search_result,
-    d?.choices?.[0]?.web_search
-  )
-  const lines = (raw as Record<string, unknown>[])
-    .slice(0, 8)
-    .map((r) => {
-      const title = typeof r.title === 'string' ? r.title.trim() : ''
-      const link = typeof r.link === 'string' && r.link.trim()
-        ? r.link.trim()
-        : typeof r.url === 'string' && r.url.trim() ? r.url.trim() : ''
-      const media = typeof r.media === 'string' ? r.media.trim() : ''
-      const refer = typeof r.refer === 'string' ? r.refer.trim() : ''
-      // 没链接就不算可核验来源，宁可不列也不要给一个无法打开的「来源」
-      if (!link) return ''
-      const label = title || refer || media || '网页'
-      const refTag = refer ? `[${refer}] ` : ''
-      return `- ${refTag}${label}${media && title ? `（${media}）` : ''}：${link}`
-    })
-    .filter(Boolean)
-  return lines.length ? `\n\n---\n${WEB_SOURCES_HEADING}\n${lines.join('\n')}` : ''
-}
-
-/**
- * 视图判断「这轮回答有没有可核验来源」：有清单标题、有引用编号或有 http 链接都算。
- * 用于在联网档却没有来源时，给气泡加一个「未经核验」的小标注。
+ * 视图判断「这轮回答有没有可核验来源」。
+ * v1.5.3 起来源清单由插件在检索成功后追加，所以只认清单标题或检索编号；
+ * 不再把正文里任意 http 链接当来源——模型自编链接正是旧版误判的根源。
  */
 export function hasVerifiableSources(text: string): boolean {
   if (!text) return false
   if (text.includes(WEB_SOURCES_HEADING)) return true
-  if (/\[来源：\s*ref[_-]?\d+\]/i.test(text)) return true
-  return /https?:\/\/[^\s)）」』]+/i.test(text)
+  return /\[来源：\s*ref[_-]?\d+\]/i.test(text)
 }
 
 /**
@@ -204,36 +159,12 @@ export async function chatComplete(
   const headers: Record<string, string> = {}
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`
 
-  const web = options.webSearch === true
   const body: Record<string, unknown> = {
-    model: web && options.webSearchModel?.trim()
-      ? options.webSearchModel.trim()
-      : config.model.trim(),
+    model: config.model.trim(),
     messages,
     temperature: config.temperature,
     max_tokens: config.maxOutputTokens,
     stream: false
-  }
-  if (web) {
-    // 智谱「Web Search in Chat」：服务端检索后把结果融入生成，回答带来源标注。
-    // 官方字段见 https://docs.bigmodel.cn/cn/guide/tools/web-search
-    // 只用官方 SDK 示例明示的字段；tool_choice 官方仅支持 auto（等于允许模型自行跳过），
-    // 故不靠它强制检索，改由 search_prompt + 常驻规则约束「无来源就说没有」。
-    body.tools = [
-      {
-        type: 'web_search',
-        web_search: {
-          enable: true,
-          search_engine: options.webSearchEngine?.trim() || 'search_std',
-          search_result: true,
-          count: 5,
-          search_prompt:
-            '请严格依据检索到的网页结果回答，每条外部事实标注 [来源：ref_x] 或给出可点击链接；' +
-            '若没有检索到结果或结果不足，直接说明「本轮没有检索到可核验的资料」，' +
-            '不要凭记忆编造数据、报告名称、机构名或出处。'
-        }
-      }
-    ]
   }
 
   const resp = await raceAbort(
@@ -260,5 +191,5 @@ export async function chatComplete(
   }
   const text = extractContent(data)
   if (!text) throw new Error('模型返回了空回答，请检查模型名或端点是否正确')
-  return web ? text + extractWebSources(data) : text
+  return text
 }

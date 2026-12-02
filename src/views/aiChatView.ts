@@ -3,7 +3,7 @@ import {
 } from 'obsidian'
 import type MaziPlugin from '../main'
 import {
-  chatComplete, AiRequestAbortedError, hasVerifiableSources,
+  chatComplete, AiRequestAbortedError,
   type ChatMessage, type AiChatSession
 } from '../aiClient'
 import {
@@ -11,6 +11,9 @@ import {
   buildSkillsText, buildGlobalIndex, buildScopeRules,
   buildDocumentContext, buildRetrievalContext, SCOPE_LABELS, type AiScope
 } from '../aiSkills'
+import {
+  searchWeb, buildSearchContext, buildSourcesList, providerLabel, type SearchHit
+} from '../searchClient'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 
@@ -298,7 +301,7 @@ export class AiChatView extends ItemView {
       this.scopeDocRowEl.createSpan({
         cls: 'mazi-ai-scope-doc-name',
         text: on
-          ? `联网搜索已开启 · 引擎 ${s.aiWebEngine || 'search_std'} · 按次计费（约 0.01 元/次）`
+          ? `联网搜索已开启 · 引擎 ${providerLabel(s.aiWebProvider)} · 由插件检索后注入`
           : '联网搜索未开启：请到 设置 → AI 接入 → 联网搜索 打开开关'
       })
       this.scopeDocRowEl.title = on
@@ -682,8 +685,43 @@ export class AiChatView extends ItemView {
           dataBlock = '=== 当前文档 ===\n（读取失败，请点「换文档」重试。）'
         }
       } else if (scope === 'web') {
-        // 互联网：全局索引只作对照背景，外部资料由服务端联网工具检索
+        // 互联网：全局索引只作对照背景，外部资料由插件检索后注入
         dataBlock = this.indexBase
+      }
+      // v1.5.3：插件侧检索——先拿网页结果再拼 system。
+      // 检索失败或空结果都不阻断本轮，只把情况写进资料块，让模型如实说明。
+      let searchHits: SearchHit[] = []
+      let searchProvider = s.aiWebProvider
+      let searchError = ''
+      if (webEnabled) {
+        try {
+          const outcome = await searchWeb(
+            text,
+            s.aiWebProvider,
+            {
+              tavily:
+                this.app.secretStorage.getSecret(s.aiTavilySecretName || 'mazi-tavily-key') ?? '',
+              bocha:
+                this.app.secretStorage.getSecret(s.aiBochaSecretName || 'mazi-bocha-key') ?? ''
+            },
+            this.abortController.signal
+          )
+          searchHits = outcome.hits
+          searchProvider = outcome.provider
+          if (outcome.fallbackFrom) {
+            new Notice(
+              `${providerLabel(outcome.fallbackFrom)}不可用，已自动改用 ${providerLabel(outcome.provider)}`,
+              5000
+            )
+          }
+        } catch (err) {
+          if (err instanceof AiRequestAbortedError) throw err
+          searchError = (err as Error).message
+        }
+        dataBlock = [
+          this.indexBase,
+          buildSearchContext(searchHits, searchProvider, searchError)
+        ].filter(Boolean).join('\n\n')
       }
       // v1.5.1：资料一律包在 <<<DATA>>> 里并前置边界声明，防止正文里形似指令的句子被当命令执行
       const dataSection = dataBlock
@@ -713,19 +751,21 @@ export class AiChatView extends ItemView {
         key,
         messages,
         {
-          signal: this.abortController.signal,
-          webSearch: webEnabled,
-          webSearchEngine: s.aiWebEngine,
-          webSearchModel: s.aiWebModel
+          signal: this.abortController.signal
         }
       )
       // 极短竞态：回复刚到达时用户点了中断 → 丢弃回复，不写 md
       if (this.abortController?.signal.aborted) {
         throw new AiRequestAbortedError()
       }
-      const assistantMsg: ChatMessage = { role: 'assistant', content: reply }
-      // v1.5.1：联网档却没拿到任何可核验来源时，给这条回复挂一个运行期标注（不写入 md）
-      if (webEnabled && !hasVerifiableSources(reply)) this.noSourceMsg = assistantMsg
+      // 来源清单由插件追加，模型无权编写；检索为空/失败时挂「未核验」标注
+      const assistantMsg: ChatMessage = {
+        role: 'assistant',
+        content: webEnabled && searchHits.length
+          ? reply + buildSourcesList(searchHits)
+          : reply
+      }
+      if (webEnabled && !searchHits.length) this.noSourceMsg = assistantMsg
       session.messages.push(assistantMsg)
       session.updatedAt = Date.now()
       // 一次事务把 user + assistant 写进 md，避免失败时留下半截对话

@@ -108,13 +108,15 @@ export interface MaziSettings {
   aiTemperature: number
   /** 单次最大输出 token */
   aiMaxOutputTokens: number
-  // ===== 联网搜索（v1.5.0，互联网档）=====
+  // ===== 联网搜索（v1.5.0 → v1.5.3 插件侧检索）=====
   /** 是否允许互联网档启用联网搜索。默认关闭，关闭时任何档位都不联网 */
   aiWebEnabled: boolean
-  /** 智谱搜索引擎编码：search_std / search_pro / search_pro_sogou / search_pro_quark */
-  aiWebEngine: string
-  /** 联网时覆盖模型（留空＝用 aiModel）；某些轻量模型可能不支持 web_search 工具 */
-  aiWebModel: string
+  /** 检索引擎：sogou（免费默认）/ so / duckduckgo / tavily / bocha */
+  aiWebProvider: string
+  /** Tavily Key 在 SecretStorage 里的 id */
+  aiTavilySecretName: string
+  /** 博查 Key 在 SecretStorage 里的 id */
+  aiBochaSecretName: string
 }
 
 export const DEFAULT_SETTINGS: MaziSettings = {
@@ -169,8 +171,9 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   aiTemperature: 0.3,
   aiMaxOutputTokens: 1800,
   aiWebEnabled: false,
-  aiWebEngine: 'search_std',
-  aiWebModel: ''
+  aiWebProvider: 'sogou',
+  aiTavilySecretName: 'mazi-tavily-key',
+  aiBochaSecretName: 'mazi-bocha-key'
 }
 
 export class MaziSettingTab extends PluginSettingTab {
@@ -1027,15 +1030,17 @@ export class MaziSettingTab extends PluginSettingTab {
         })
       )
 
-    // ===== v1.5.0 联网搜索（互联网档）=====
+    // ===== 联网搜索（v1.5.3 插件侧检索）=====
     containerEl.createEl('h3', { text: '联网搜索（互联网档）' })
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
-        '互联网档使用智谱「Web Search in Chat」工具实时检索外部资料，' +
-        '需要 API 地址为智谱端点（open.bigmodel.cn/api/paas/v4），沿用上方同一个 Key。' +
-        '搜索引擎按次计费：search_std 0.01 元 / 次、search_pro 0.03 元 / 次（模型 token 另计）。' +
-        '默认关闭；只有切到「互联网」档且打开此开关才联网，其余档位完全不发起联网请求。'
+        '插件先自己检索网页，把标题、链接、摘要注入本轮上下文，回答末尾的来源清单也由插件生成，' +
+        '不再依赖模型自带的联网能力（免费模型也能用）。' +
+        '搜狗免费、国内可直连且相关性最好，默认选它；360 搜索作为备选；' +
+        'DuckDuckGo 免费但多数国内网络需要代理；' +
+        'Tavily / 博查需要单独 Key（Key 存 SecretStorage，不写进 data.json）。' +
+        '默认关闭；只有切到「互联网」档且打开此开关才会发起检索。'
     })
 
     new Setting(containerEl)
@@ -1051,36 +1056,87 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     new Setting(containerEl)
-      .setName('搜索引擎')
-      .setDesc('search_std 最便宜（0.01 元/次）；search_pro 召回更全、空结果更少。')
+      .setName('检索引擎')
+      .setDesc(
+        '搜狗免 Key、国内可用且相关性最好；360 搜索作备选；DuckDuckGo 需海外网络。' +
+          '搜狗触发验证码或返回空结果时会自动改用 360，并在面板里提示。'
+      )
       .addDropdown((dd) =>
         dd
-          .addOption('search_std', 'search_std · 标准（0.01 元/次）')
-          .addOption('search_pro', 'search_pro · 高级（0.03 元/次）')
-          .addOption('search_pro_sogou', 'search_pro_sogou · 搜狗（0.05 元/次）')
-          .addOption('search_pro_quark', 'search_pro_quark · 夸克（0.05 元/次）')
-          .setValue(this.plugin.data.settings.aiWebEngine || 'search_std')
+          .addOption('sogou', '搜狗 · 免费（推荐）')
+          .addOption('so', '360 搜索 · 免费')
+          .addOption('duckduckgo', 'DuckDuckGo · 免费（需海外网络）')
+          .addOption('tavily', 'Tavily · 需 Key（有免费额度）')
+          .addOption('bocha', '博查 · 需 Key')
+          .setValue(this.plugin.data.settings.aiWebProvider || 'sogou')
           .onChange((value) => {
-            this.plugin.data.settings.aiWebEngine = value
+            this.plugin.data.settings.aiWebProvider = value
             this.save()
           })
       )
 
     new Setting(containerEl)
-      .setName('联网专用模型（可选）')
-      .setDesc(
-        '留空＝沿用上面的模型。若联网档报「工具不支持 / 模型不存在」，' +
-          '可在这里填一个支持 web_search 的模型（如 glm-4-air），仅联网档生效。'
-      )
+      .setName('Tavily API Key')
+      .setDesc('只在引擎选 Tavily 时需要。Key 存 SecretStorage，不写进 data.json；已保存则留空。')
       .addText((text) => {
-        text.inputEl.style.width = '240px'
-        text
-          .setPlaceholder('留空即使用上方模型')
-          .setValue(this.plugin.data.settings.aiWebModel)
-          .onChange(async (value) => {
-            this.plugin.data.settings.aiWebModel = value.trim()
-            this.save()
-          })
+        text.inputEl.type = 'password'
+        text.inputEl.style.width = '260px'
+        text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
+        text.inputEl.dataset.maziTavilyKey = '1'
       })
+      .addButton((btn) =>
+        btn.setButtonText('保存 Key').onClick(() => {
+          const input = containerEl.querySelector<HTMLInputElement>(
+            'input[data-mazi-tavily-key="1"]'
+          )
+          const key = input?.value.trim() ?? ''
+          if (!key) {
+            new Notice('请先粘贴 Tavily Key')
+            return
+          }
+          try {
+            this.app.secretStorage.setSecret(
+              this.plugin.data.settings.aiTavilySecretName || 'mazi-tavily-key',
+              key
+            )
+            if (input) input.value = ''
+            new Notice('Tavily Key 已存入 SecretStorage')
+          } catch (err) {
+            new Notice(`保存 Key 失败：${(err as Error).message}`)
+          }
+        })
+      )
+
+    new Setting(containerEl)
+      .setName('博查 API Key')
+      .setDesc('只在引擎选博查时需要。Key 存 SecretStorage，不写进 data.json；已保存则留空。')
+      .addText((text) => {
+        text.inputEl.type = 'password'
+        text.inputEl.style.width = '260px'
+        text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
+        text.inputEl.dataset.maziBochaKey = '1'
+      })
+      .addButton((btn) =>
+        btn.setButtonText('保存 Key').onClick(() => {
+          const input = containerEl.querySelector<HTMLInputElement>(
+            'input[data-mazi-bocha-key="1"]'
+          )
+          const key = input?.value.trim() ?? ''
+          if (!key) {
+            new Notice('请先粘贴博查 Key')
+            return
+          }
+          try {
+            this.app.secretStorage.setSecret(
+              this.plugin.data.settings.aiBochaSecretName || 'mazi-bocha-key',
+              key
+            )
+            if (input) input.value = ''
+            new Notice('博查 Key 已存入 SecretStorage')
+          } catch (err) {
+            new Notice(`保存 Key 失败：${(err as Error).message}`)
+          }
+        })
+      )
   }
 }
