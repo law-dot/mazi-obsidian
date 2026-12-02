@@ -3871,6 +3871,18 @@ input.mazi-ai-search-input:focus {
 .mazi-ai-del-icon { display: inline-flex; }
 .mazi-ai-del-icon svg { width: 15px; height: 15px; }
 
+/* v1.5.0 中断按键：思考期间可用，低调灰底，hover 转红提示 */
+.mazi-ai-interrupt {
+  flex: 0 0 auto; height: 30px; padding: 0 10px; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary-alt); color: var(--text-muted);
+  border-radius: 6px;
+}
+.mazi-ai-interrupt:hover:not(:disabled) {
+  color: var(--text-error); border-color: var(--text-error);
+}
+.mazi-ai-interrupt:disabled { opacity: .4; cursor: not-allowed; }
+
 /* 1.1.4 微信式对话气泡：右侧用户 / 左侧 AI，文字可选可复制 */
 .mazi-ai-list { user-select: text; }
 .mazi-ai-empty {

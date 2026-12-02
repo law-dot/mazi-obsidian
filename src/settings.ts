@@ -108,6 +108,13 @@ export interface MaziSettings {
   aiTemperature: number
   /** 单次最大输出 token */
   aiMaxOutputTokens: number
+  // ===== 联网搜索（v1.5.0，互联网档）=====
+  /** 是否允许互联网档启用联网搜索。默认关闭，关闭时任何档位都不联网 */
+  aiWebEnabled: boolean
+  /** 智谱搜索引擎编码：search_std / search_pro / search_pro_sogou / search_pro_quark */
+  aiWebEngine: string
+  /** 联网时覆盖模型（留空＝用 aiModel）；某些轻量模型可能不支持 web_search 工具 */
+  aiWebModel: string
 }
 
 export const DEFAULT_SETTINGS: MaziSettings = {
@@ -160,7 +167,10 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   aiModel: '',
   aiSecretName: 'mazi-ai-key',
   aiTemperature: 0.3,
-  aiMaxOutputTokens: 1800
+  aiMaxOutputTokens: 1800,
+  aiWebEnabled: false,
+  aiWebEngine: 'search_std',
+  aiWebModel: ''
 }
 
 export class MaziSettingTab extends PluginSettingTab {
@@ -1015,5 +1025,61 @@ export class MaziSettingTab extends PluginSettingTab {
           }
         })
       )
+
+    // ===== v1.5.0 联网搜索（互联网档）=====
+    containerEl.createEl('h3', { text: '联网搜索（互联网档）' })
+    containerEl.createEl('div', {
+      cls: 'mazi-settings-intro',
+      text:
+        '互联网档使用智谱「Web Search in Chat」工具实时检索外部资料，' +
+        '需要 API 地址为智谱端点（open.bigmodel.cn/api/paas/v4），沿用上方同一个 Key。' +
+        '搜索引擎按次计费：search_std 0.01 元 / 次、search_pro 0.03 元 / 次（模型 token 另计）。' +
+        '默认关闭；只有切到「互联网」档且打开此开关才联网，其余档位完全不发起联网请求。'
+    })
+
+    new Setting(containerEl)
+      .setName('启用联网搜索')
+      .setDesc('关闭时互联网档也不会联网，AI 会提示你先开启。默认关闭。')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.data.settings.aiWebEnabled === true)
+          .onChange((value) => {
+            this.plugin.data.settings.aiWebEnabled = value
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('搜索引擎')
+      .setDesc('search_std 最便宜（0.01 元/次）；search_pro 召回更全、空结果更少。')
+      .addDropdown((dd) =>
+        dd
+          .addOption('search_std', 'search_std · 标准（0.01 元/次）')
+          .addOption('search_pro', 'search_pro · 高级（0.03 元/次）')
+          .addOption('search_pro_sogou', 'search_pro_sogou · 搜狗（0.05 元/次）')
+          .addOption('search_pro_quark', 'search_pro_quark · 夸克（0.05 元/次）')
+          .setValue(this.plugin.data.settings.aiWebEngine || 'search_std')
+          .onChange((value) => {
+            this.plugin.data.settings.aiWebEngine = value
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('联网专用模型（可选）')
+      .setDesc(
+        '留空＝沿用上面的模型。若联网档报「工具不支持 / 模型不存在」，' +
+          '可在这里填一个支持 web_search 的模型（如 glm-4-air），仅联网档生效。'
+      )
+      .addText((text) => {
+        text.inputEl.style.width = '240px'
+        text
+          .setPlaceholder('留空即使用上方模型')
+          .setValue(this.plugin.data.settings.aiWebModel)
+          .onChange(async (value) => {
+            this.plugin.data.settings.aiWebModel = value.trim()
+            this.save()
+          })
+      })
   }
 }

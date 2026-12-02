@@ -2,7 +2,9 @@ import {
   App, FuzzySuggestModal, ItemView, Notice, setIcon, TFile, WorkspaceLeaf
 } from 'obsidian'
 import type MaziPlugin from '../main'
-import { chatComplete, type ChatMessage, type AiChatSession } from '../aiClient'
+import {
+  chatComplete, AiRequestAbortedError, type ChatMessage, type AiChatSession
+} from '../aiClient'
 import {
   buildAlwaysRules, buildSkillsText, buildGlobalIndex, buildScopeRules,
   buildDocumentContext, buildRetrievalContext, SCOPE_LABELS, type AiScope
@@ -32,7 +34,8 @@ const CONTEXT_MESSAGES = 20
  * 1.1.5 复制图标 / 1.2.0 历史存库内 md / 1.2.1 搜索栏 / 1.2.2 话题列表 /
  * 1.2.3 可折叠话题选择器）
  *
- * 纯对话：输入 → 发请求 → 显示回答。不检索小说、不改写小说笔记、不联网搜索。
+ * 纯对话：输入 → 发请求 → 显示回答。不改写小说笔记；
+ * v1.4.0 起按范围读库（当前文档 / 全库），v1.5.0 起互联网档可启用联网搜索、发送后可手动中断。
  * 历史全量保存在库根「AI对话/」一会话一 md（**md 是唯一真源**），
  * data.json 只留当前会话指针 aiChatActiveId。
  * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
@@ -52,6 +55,10 @@ export class AiChatView extends ItemView {
   private topicListEl!: HTMLElement
   private inputEl!: HTMLTextAreaElement
   private sendBtn!: HTMLButtonElement
+  /** v1.5.0：发送后的中断按钮，思考期间可用 */
+  private interruptBtn!: HTMLButtonElement
+  /** v1.5.0：本轮请求的中断控制器；发送时新建，结束/中断后清空 */
+  private abortController: AbortController | null = null
   private searchEl!: HTMLInputElement
   private searchCountEl!: HTMLElement
   private busy = false
@@ -96,7 +103,7 @@ export class AiChatView extends ItemView {
     root.empty()
     root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
 
-    // 资料范围切换器（v1.4.0）：当前文档 / 全库 / 互联网（未开放置灰）
+    // 资料范围切换器（v1.4.0 / v1.5.0）：当前文档 / 全库 / 互联网（三档均可切换）
     this.scopeBarEl = root.createDiv({ cls: 'mazi-ai-scope-bar' })
     this.scopeBarEl.createSpan({ cls: 'mazi-ai-scope-label', text: '资料范围：' })
     for (const key of ['document', 'vault', 'web'] as AiScope[]) {
@@ -104,12 +111,8 @@ export class AiChatView extends ItemView {
         cls: 'mazi-ai-scope-btn', text: SCOPE_LABELS[key]
       })
       btn.dataset.scope = key
-      if (key === 'web') {
-        btn.disabled = true
-        btn.title = '联网检索尚未开放'
-      } else {
-        btn.addEventListener('click', () => this.setScope(key))
-      }
+      btn.addEventListener('click', () => this.setScope(key))
+      if (key === 'web') btn.title = '联网查资料（需在设置里启用联网搜索）'
     }
     // 「当前文档」档显示锁定项 + 换文档按钮（仅该档可见）
     this.scopeDocRowEl = root.createDiv({ cls: 'mazi-ai-scope-doc' })
@@ -190,6 +193,15 @@ export class AiChatView extends ItemView {
     this.sendBtn = bar.createEl('button', { text: '发送', cls: 'mod-cta' })
     this.sendBtn.addEventListener('click', () => void this.send())
 
+    // v1.5.0 中断按键：仅在 AI 思考期间可用，点了就丢弃本轮回复、恢复输入
+    this.interruptBtn = bar.createEl('button', {
+      text: '中断', cls: 'mazi-ai-interrupt'
+    })
+    this.interruptBtn.title = '中止本轮回答，回复不会显示或保存'
+    this.interruptBtn.setAttribute('aria-label', '中断本轮回答')
+    this.interruptBtn.disabled = true
+    this.interruptBtn.addEventListener('click', () => this.interrupt())
+
     // 打开视图前确保历史已从 data.json 迁移（幂等：标记为真直接返回）
     await this.plugin.migrateAiChatToMd()
     await this.reloadSessions()
@@ -250,23 +262,47 @@ export class AiChatView extends ItemView {
     }
   }
 
-  /** 切换资料范围：全库 / 当前文档（互联网置灰不触发） */
+  /** 切换资料范围：当前文档 / 全库 / 互联网（三档都可切） */
   private setScope(scope: AiScope): void {
-    if (scope === 'web') return
     this.plugin.data.aiScope = scope
     void this.plugin.savePluginData()
     if (scope === 'document') this.refreshFromActive()
     this.renderScope()
-    new Notice(`资料范围已切换为「${SCOPE_LABELS[scope]}」`)
+    if (scope === 'web' && this.plugin.data.settings.aiWebEnabled !== true) {
+      new Notice(
+        '已切到互联网档，但联网搜索在设置里仍关闭；请到 设置 → AI 接入 → 联网搜索 打开开关',
+        6000
+      )
+    } else {
+      new Notice(`资料范围已切换为「${SCOPE_LABELS[scope]}」`)
+    }
   }
 
-  /** 刷新范围栏高亮 + 「当前文档」行 */
+  /** 刷新范围栏高亮 + 状态行（当前文档档显示锁定文档；互联网档显示联网开关状态） */
   private renderScope(): void {
     for (const btn of Array.from(this.scopeBarEl.querySelectorAll('button'))) {
       btn.classList.toggle('is-active', btn.dataset.scope === this.activeScope)
     }
-    const isDoc = this.activeScope === 'document'
     this.scopeDocRowEl.empty()
+    const scope = this.activeScope
+
+    if (scope === 'web') {
+      this.scopeDocRowEl.style.display = ''
+      const s = this.plugin.data.settings
+      const on = s.aiWebEnabled === true
+      this.scopeDocRowEl.createSpan({
+        cls: 'mazi-ai-scope-doc-name',
+        text: on
+          ? `联网搜索已开启 · 引擎 ${s.aiWebEngine || 'search_std'} · 按次计费（约 0.01 元/次）`
+          : '联网搜索未开启：请到 设置 → AI 接入 → 联网搜索 打开开关'
+      })
+      this.scopeDocRowEl.title = on
+        ? '互联网档会实时检索外部资料；其余档位完全不联网'
+        : '关闭状态下本档不会联网，AI 会提示你先开启'
+      return
+    }
+
+    const isDoc = scope === 'document'
     this.scopeDocRowEl.style.display = isDoc ? '' : 'none'
     if (!isDoc) return
     const path = this.resolveDocPath()
@@ -511,6 +547,16 @@ export class AiChatView extends ItemView {
     this.listEl.scrollTop = this.listEl.scrollHeight
   }
 
+  /**
+   * v1.5.0 手动中断本轮请求：abort 让 send() 的 raceAbort 立即结束，
+   * catch/finally 负责撤回乐观消息、清掉思考气泡、恢复输入；回复不显示、不写 md。
+   */
+  private interrupt(): void {
+    if (!this.busy || !this.abortController) return
+    this.abortController.abort()
+    new Notice('已中断本轮回答，可重新输入')
+  }
+
   /** 复制消息文本；Electron 下优先 navigator.clipboard，失败回退 execCommand */
   private async copyText(text: string, btn: HTMLButtonElement): Promise<void> {
     const flash = (ok: boolean): void => {
@@ -550,8 +596,10 @@ export class AiChatView extends ItemView {
     if (!session) return
 
     this.busy = true
+    this.abortController = new AbortController()
     this.sendBtn.disabled = true
     this.sendBtn.textContent = '思考中…'
+    this.interruptBtn.disabled = false
     this.inputEl.value = ''
     // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
@@ -577,6 +625,8 @@ export class AiChatView extends ItemView {
       // 常驻规则（含分级契约与铁律）任何范围都带；资料部分按范围装配
       const rules = buildAlwaysRules()
       const scope = this.activeScope
+      // 互联网档只有设置开关打开时才真正联网（关闭时范围规则会提示作者去开启）
+      const webEnabled = scope === 'web' && s.aiWebEnabled === true
       // 发送前再刷新一次自动跟随，确保用户刚切到别的章节时能跟上
       if (scope === 'document' && !this.plugin.data.aiScopeDocManual) this.refreshFromActive()
       const lockedPath = scope === 'document' ? this.resolveDocPath() : ''
@@ -599,13 +649,16 @@ export class AiChatView extends ItemView {
         } catch {
           dataBlock = '=== 当前文档 ===\n（读取失败，请点「换文档」重试。）'
         }
+      } else if (scope === 'web') {
+        // 互联网：全局索引只作对照背景，外部资料由服务端联网工具检索
+        dataBlock = this.indexBase
       }
       const systemContent = [
         rules,
-        buildScopeRules(scope, lockedName),
+        buildScopeRules(scope, lockedName, webEnabled),
         dataBlock,
         matchedSkills,
-        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。不确定就说不知道，不要臆造情节。'
+        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。联网档请标注资料来源；不确定就说不知道，不要臆造情节。'
       ].filter(Boolean).join('\n\n')
       const messages: ChatMessage[] = [
         { role: 'system', content: systemContent },
@@ -620,8 +673,18 @@ export class AiChatView extends ItemView {
           maxOutputTokens: s.aiMaxOutputTokens
         },
         key,
-        messages
+        messages,
+        {
+          signal: this.abortController.signal,
+          webSearch: webEnabled,
+          webSearchEngine: s.aiWebEngine,
+          webSearchModel: s.aiWebModel
+        }
       )
+      // 极短竞态：回复刚到达时用户点了中断 → 丢弃回复，不写 md
+      if (this.abortController?.signal.aborted) {
+        throw new AiRequestAbortedError()
+      }
       const assistantMsg: ChatMessage = { role: 'assistant', content: reply }
       session.messages.push(assistantMsg)
       session.updatedAt = Date.now()
@@ -636,7 +699,8 @@ export class AiChatView extends ItemView {
         newTitle
       )
     } catch (err) {
-      new Notice(`请求失败：${(err as Error).message}`, 8000)
+      const aborted = err instanceof AiRequestAbortedError
+      if (!aborted) new Notice(`请求失败：${(err as Error).message}`, 8000)
       // 撤回乐观显示的用户消息（md 未写入，无需回滚文件）
       if (session.messages[session.messages.length - 1]?.role === 'user') {
         session.messages.pop()
@@ -646,9 +710,11 @@ export class AiChatView extends ItemView {
       if (newTitle) session.title = '新话题'
       this.inputEl.value = text
     } finally {
+      this.abortController = null
       this.busy = false
       this.sendBtn.disabled = false
       this.sendBtn.textContent = '发送'
+      this.interruptBtn.disabled = true
       this.renderTopicToggle()
       this.renderTopicList()
       this.renderMessages()

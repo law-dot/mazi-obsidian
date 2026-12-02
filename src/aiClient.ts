@@ -1,9 +1,9 @@
 import { requestUrl } from 'obsidian'
 
 /**
- * AI 接入层（1.1.0 第一步：最小可验证闭环）
+ * AI 接入层（1.1.0 最小闭环 → 1.5.0 联网搜索 + 可中断）
  *
- * 只负责「发请求 → 收回答」，不含任何小说数据装配、联网、写库逻辑。
+ * 只负责「发请求 → 收回答」，不含任何小说数据装配、写库逻辑。
  * 参照 AI LLM Search（MIT）的 requestUrl 请求封装，但只借鉴通用部分：
  * - 端点拼接：把 base URL 归一到 /chat/completions
  * - 本地端点（localhost/127.0.0.1/0.0.0.0）可免 Key
@@ -11,6 +11,13 @@ import { requestUrl } from 'obsidian'
  * - 解析 choices[0].message.content，兼容 reasoning_content
  *
  * 安全约定：Key 由调用方从 SecretStorage 取出传入，本模块不落盘、不记录 Key。
+ *
+ * v1.5.0：
+ * - 可选启用智谱「Web Search in Chat」工具（tools: [{type:'web_search',...}]），
+ *   仅互联网档且设置开关打开时才加；不联网的档位请求体与旧版完全一致。
+ * - 可选 AbortSignal：Obsidian 的 requestUrl 本身不支持 AbortSignal，
+ *   故用 Promise.race 做「逻辑中断」——abort 后本轮 Promise 立即结束、结果被丢弃，
+ *   底层请求仍会自行跑完，但不会写入历史、不会显示给用户。
  */
 
 export interface AiClientConfig {
@@ -35,6 +42,26 @@ export interface AiChatSession {
   updatedAt: number
   /** 只存 user / assistant 消息；system 每次请求时重建，不入库 */
   messages: ChatMessage[]
+}
+
+/** 本轮请求被用户手动中断。视图层据此跳过「请求失败」提示、丢弃回复、不写 md */
+export class AiRequestAbortedError extends Error {
+  constructor() {
+    super('已中断')
+    this.name = 'AiRequestAbortedError'
+  }
+}
+
+/** 每轮请求的可选行为（第 4 参数，向后兼容旧的 3 参数调用） */
+export interface AiRequestOptions {
+  /** 中断信号：调用方持有 AbortController，abort() 后本轮立即以 AiRequestAbortedError 结束 */
+  signal?: AbortSignal
+  /** 启用智谱 Web Search in Chat（仅智谱端点支持；其它端点会返回 400，错误信息原样透出） */
+  webSearch?: boolean
+  /** 搜索引擎编码，默认 search_std（0.01 元/次） */
+  webSearchEngine?: string
+  /** 联网时覆盖模型（留空＝用 config.model）；某些轻量模型可能不支持 web_search 工具 */
+  webSearchModel?: string
 }
 
 /** 把 base URL 归一到 chat/completions：去尾斜杠；已是完整路径则不重复拼 */
@@ -80,13 +107,63 @@ function extractContent(resp: unknown): string {
 }
 
 /**
+ * 从联网响应里提取参考来源（字段随平台演进，取不到的场合安静返回空串）。
+ * 智谱 Web Search in Chat 的回答正文里已带 [来源：ref_x] 标注，这里尽量补全 URL。
+ */
+function extractWebSources(data: unknown): string {
+  const d = data as { web_search?: unknown; search_result?: unknown }
+  const raw = Array.isArray(d?.web_search)
+    ? d.web_search
+    : Array.isArray(d?.search_result)
+      ? d.search_result
+      : []
+  const lines = (raw as Record<string, unknown>[])
+    .slice(0, 6)
+    .map((r) => {
+      const title = typeof r.title === 'string' ? r.title : ''
+      const link = typeof r.link === 'string'
+        ? r.link
+        : typeof r.url === 'string' ? r.url : ''
+      const media = typeof r.media === 'string' ? r.media : ''
+      return title && link ? `- ${title}${media ? `（${media}）` : ''}：${link}` : ''
+    })
+    .filter(Boolean)
+  return lines.length ? `\n\n---\n**联网参考来源**\n${lines.join('\n')}` : ''
+}
+
+/**
+ * requestUrl 不支持 AbortSignal，用 Promise.race 做逻辑中断：
+ * abort 一到立刻 reject（AiRequestAbortedError），底层请求的结果随后被丢弃。
+ */
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(new AiRequestAbortedError())
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new AiRequestAbortedError())
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      }
+    )
+  })
+}
+
+/**
  * 发一次 OpenAI 兼容的 chat/completions 请求。
  * @param apiKey 已解密的 Key（从 SecretStorage 取），本地端点可传空串
+ * @param options 可选的中断信号与联网工具配置；不传时行为与旧版完全一致
  */
 export async function chatComplete(
   config: AiClientConfig,
   apiKey: string,
-  messages: ChatMessage[]
+  messages: ChatMessage[],
+  options: AiRequestOptions = {}
 ): Promise<string> {
   const url = normalizeChatUrl(config.apiBaseUrl)
   if (!url) throw new Error('请先填写 API 地址')
@@ -98,20 +175,43 @@ export async function chatComplete(
   const headers: Record<string, string> = {}
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`
 
-  const resp = await requestUrl({
-    url,
-    method: 'POST',
-    contentType: 'application/json',
-    headers,
-    body: JSON.stringify({
-      model: config.model.trim(),
-      messages,
-      temperature: config.temperature,
-      max_tokens: config.maxOutputTokens,
-      stream: false
+  const web = options.webSearch === true
+  const body: Record<string, unknown> = {
+    model: web && options.webSearchModel?.trim()
+      ? options.webSearchModel.trim()
+      : config.model.trim(),
+    messages,
+    temperature: config.temperature,
+    max_tokens: config.maxOutputTokens,
+    stream: false
+  }
+  if (web) {
+    // 智谱「Web Search in Chat」：服务端检索后把结果融入生成，回答带来源标注。
+    // 官方字段见 https://docs.bigmodel.cn/cn/guide/tools/web-search
+    body.tools = [
+      {
+        type: 'web_search',
+        web_search: {
+          enable: true,
+          search_engine: options.webSearchEngine?.trim() || 'search_std',
+          search_result: true,
+          count: 5
+        }
+      }
+    ]
+  }
+
+  const resp = await raceAbort(
+    requestUrl({
+      url,
+      method: 'POST',
+      contentType: 'application/json',
+      headers,
+      body: JSON.stringify(body),
+      throw: false
     }),
-    throw: false
-  })
+    options.signal
+  )
 
   let data: unknown
   try {
@@ -125,5 +225,5 @@ export async function chatComplete(
   }
   const text = extractContent(data)
   if (!text) throw new Error('模型返回了空回答，请检查模型名或端点是否正确')
-  return text
+  return web ? text + extractWebSources(data) : text
 }
