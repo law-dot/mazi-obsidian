@@ -106,29 +106,58 @@ function extractContent(resp: unknown): string {
   return ''
 }
 
+/** 联网回答末尾的清单标题；视图用它判断本轮有没有附上可核验来源 */
+export const WEB_SOURCES_HEADING = '**联网参考来源**'
+
 /**
  * 从联网响应里提取参考来源（字段随平台演进，取不到的场合安静返回空串）。
- * 智谱 Web Search in Chat 的回答正文里已带 [来源：ref_x] 标注，这里尽量补全 URL。
+ * 智谱「对话补全」响应顶层是 web_search[]，元素含 link/title/media/refer；
+ * 正文里用 [来源：ref_1] 引用，因此清单要带 refer 编号才能对得上。
+ * 部分版本把结果放在 search_result[] 或 choices[0].web_search，逐层兜底。
  */
 function extractWebSources(data: unknown): string {
-  const d = data as { web_search?: unknown; search_result?: unknown }
-  const raw = Array.isArray(d?.web_search)
-    ? d.web_search
-    : Array.isArray(d?.search_result)
-      ? d.search_result
-      : []
+  const d = data as {
+    web_search?: unknown
+    search_result?: unknown
+    choices?: { web_search?: unknown }[]
+  }
+  const pick = (...candidates: unknown[]): unknown[] => {
+    for (const c of candidates) if (Array.isArray(c)) return c as unknown[]
+    return []
+  }
+  const raw = pick(
+    d?.web_search,
+    d?.search_result,
+    d?.choices?.[0]?.web_search
+  )
   const lines = (raw as Record<string, unknown>[])
-    .slice(0, 6)
+    .slice(0, 8)
     .map((r) => {
-      const title = typeof r.title === 'string' ? r.title : ''
-      const link = typeof r.link === 'string'
-        ? r.link
-        : typeof r.url === 'string' ? r.url : ''
-      const media = typeof r.media === 'string' ? r.media : ''
-      return title && link ? `- ${title}${media ? `（${media}）` : ''}：${link}` : ''
+      const title = typeof r.title === 'string' ? r.title.trim() : ''
+      const link = typeof r.link === 'string' && r.link.trim()
+        ? r.link.trim()
+        : typeof r.url === 'string' && r.url.trim() ? r.url.trim() : ''
+      const media = typeof r.media === 'string' ? r.media.trim() : ''
+      const refer = typeof r.refer === 'string' ? r.refer.trim() : ''
+      // 没链接就不算可核验来源，宁可不列也不要给一个无法打开的「来源」
+      if (!link) return ''
+      const label = title || refer || media || '网页'
+      const refTag = refer ? `[${refer}] ` : ''
+      return `- ${refTag}${label}${media && title ? `（${media}）` : ''}：${link}`
     })
     .filter(Boolean)
-  return lines.length ? `\n\n---\n**联网参考来源**\n${lines.join('\n')}` : ''
+  return lines.length ? `\n\n---\n${WEB_SOURCES_HEADING}\n${lines.join('\n')}` : ''
+}
+
+/**
+ * 视图判断「这轮回答有没有可核验来源」：有清单标题、有引用编号或有 http 链接都算。
+ * 用于在联网档却没有来源时，给气泡加一个「未经核验」的小标注。
+ */
+export function hasVerifiableSources(text: string): boolean {
+  if (!text) return false
+  if (text.includes(WEB_SOURCES_HEADING)) return true
+  if (/\[来源：\s*ref[_-]?\d+\]/i.test(text)) return true
+  return /https?:\/\/[^\s)）」』]+/i.test(text)
 }
 
 /**
@@ -188,6 +217,8 @@ export async function chatComplete(
   if (web) {
     // 智谱「Web Search in Chat」：服务端检索后把结果融入生成，回答带来源标注。
     // 官方字段见 https://docs.bigmodel.cn/cn/guide/tools/web-search
+    // 只用官方 SDK 示例明示的字段；tool_choice 官方仅支持 auto（等于允许模型自行跳过），
+    // 故不靠它强制检索，改由 search_prompt + 常驻规则约束「无来源就说没有」。
     body.tools = [
       {
         type: 'web_search',
@@ -195,7 +226,11 @@ export async function chatComplete(
           enable: true,
           search_engine: options.webSearchEngine?.trim() || 'search_std',
           search_result: true,
-          count: 5
+          count: 5,
+          search_prompt:
+            '请严格依据检索到的网页结果回答，每条外部事实标注 [来源：ref_x] 或给出可点击链接；' +
+            '若没有检索到结果或结果不足，直接说明「本轮没有检索到可核验的资料」，' +
+            '不要凭记忆编造数据、报告名称、机构名或出处。'
         }
       }
     ]

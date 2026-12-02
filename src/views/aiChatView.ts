@@ -3,10 +3,12 @@ import {
 } from 'obsidian'
 import type MaziPlugin from '../main'
 import {
-  chatComplete, AiRequestAbortedError, type ChatMessage, type AiChatSession
+  chatComplete, AiRequestAbortedError, hasVerifiableSources,
+  type ChatMessage, type AiChatSession
 } from '../aiClient'
 import {
-  buildAlwaysRules, buildSkillsText, buildGlobalIndex, buildScopeRules,
+  buildAlwaysRules, buildOutputRules, DATA_BOUNDARY_RULES,
+  buildSkillsText, buildGlobalIndex, buildScopeRules,
   buildDocumentContext, buildRetrievalContext, SCOPE_LABELS, type AiScope
 } from '../aiSkills'
 
@@ -72,6 +74,8 @@ export class AiChatView extends ItemView {
   private scopeDocRowEl!: HTMLElement
   /** AI 思考中的提示节点（发送后显示，回复到达后移除） */
   private thinkingEl: HTMLElement | null = null
+  /** v1.5.1：本轮联网回答未附可核验来源时，指向那条消息，供气泡加「未核验」标注（不写进 md） */
+  private noSourceMsg: ChatMessage | null = null
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
     super(leaf)
@@ -527,6 +531,14 @@ export class AiChatView extends ItemView {
       copy.title = '复制这条消息的文字'
       copy.setAttribute('aria-label', '复制这条消息的文字')
       copy.addEventListener('click', () => void this.copyText(m.content, copy))
+      // v1.5.1：联网档本轮回答没附可核验来源 → 加一个「未核验」小标注，提醒作者别当成查证过的事实
+      if (!isUser && m === this.noSourceMsg) {
+        const warn = body.createSpan({ cls: 'mazi-ai-no-source' })
+        setIcon(warn, 'alert-triangle')
+        warn.createSpan({
+          text: '本轮未附可核验来源，回答可能含模型推测，请自行核实'
+        })
+      }
     }
     this.listEl.scrollTop = this.listEl.scrollHeight
   }
@@ -596,6 +608,8 @@ export class AiChatView extends ItemView {
     if (!session) return
 
     this.busy = true
+    // 每轮重置，避免上一轮的「无来源」标注残留到新回复
+    this.noSourceMsg = null
     this.abortController = new AbortController()
     this.sendBtn.disabled = true
     this.sendBtn.textContent = '思考中…'
@@ -653,12 +667,18 @@ export class AiChatView extends ItemView {
         // 互联网：全局索引只作对照背景，外部资料由服务端联网工具检索
         dataBlock = this.indexBase
       }
+      // v1.5.1：资料一律包在 <<<DATA>>> 里并前置边界声明，防止正文里形似指令的句子被当命令执行
+      const dataSection = dataBlock
+        ? `${DATA_BOUNDARY_RULES}\n\n<<<DATA>>>\n${dataBlock}\n<<<END DATA>>>`
+        : ''
       const systemContent = [
         rules,
         buildScopeRules(scope, lockedName, webEnabled),
-        dataBlock,
+        dataSection,
         matchedSkills,
-        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。联网档请标注资料来源；不确定就说不知道，不要臆造情节。'
+        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。不确定就说不知道，不要臆造情节。',
+        // 输出准则放最末尾：长资料夹在中间会稀释它，末尾权重最高（v1.4.1 防回退约束仍然常驻）
+        buildOutputRules()
       ].filter(Boolean).join('\n\n')
       const messages: ChatMessage[] = [
         { role: 'system', content: systemContent },
@@ -686,6 +706,8 @@ export class AiChatView extends ItemView {
         throw new AiRequestAbortedError()
       }
       const assistantMsg: ChatMessage = { role: 'assistant', content: reply }
+      // v1.5.1：联网档却没拿到任何可核验来源时，给这条回复挂一个运行期标注（不写入 md）
+      if (webEnabled && !hasVerifiableSources(reply)) this.noSourceMsg = assistantMsg
       session.messages.push(assistantMsg)
       session.updatedAt = Date.now()
       // 一次事务把 user + assistant 写进 md，避免失败时留下半截对话

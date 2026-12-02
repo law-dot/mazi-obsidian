@@ -3947,6 +3947,16 @@ input.mazi-ai-search-input:focus {
 .mazi-ai-copy svg { width: 13px; height: 13px; }
 .mazi-ai-copy:hover { opacity: 1; color: var(--interactive-accent); background: var(--background-modifier-hover); }
 
+/* v1.5.1 联网回答未附可核验来源：低调的提醒条，不抢正文注意力 */
+.mazi-ai-no-source {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 100%; padding: 3px 7px; border-radius: 5px;
+  font-size: 11px; line-height: 1.5; color: var(--text-muted);
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--background-modifier-border);
+}
+.mazi-ai-no-source svg { width: 12px; height: 12px; flex: 0 0 12px; color: var(--text-warning, var(--text-muted)); }
+
 /* v1.3.1 AI 思考中的等待提示：三个跳动圆点 + 文案 */
 .mazi-ai-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .mazi-ai-dot {

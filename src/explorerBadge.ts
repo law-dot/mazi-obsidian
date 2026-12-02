@@ -71,7 +71,9 @@ export class ExplorerWordCountBadge {
     private readonly getSystemRoot: () => string = () => '',
     private readonly isHideEnabled: () => boolean = () => false,
     /** 点击系统数据目录文件夹时的警示回调（由插件提供 Notice） */
-    private readonly onSystemFolderClick: () => void = () => {}
+    private readonly onSystemFolderClick: () => void = () => {},
+    /** v1.5.1：随同一个开关一并隐藏的额外根目录（如库根「AI对话」）；只隐藏、不弹系统目录警示 */
+    private readonly getExtraHideRoots: () => string[] = () => []
   ) {}
   /** 已绑定警示点击的文件夹节点： WeakSet 随节点回收自动清理，不重复绑定 */
   private readonly warnedFolderNodes = new WeakSet<HTMLElement>()
@@ -305,18 +307,20 @@ export class ExplorerWordCountBadge {
         continue
       }
       for (const target of targets) {
-        // ① 系统数据目录：给整个 tree-item 打标记，由 CSS 隐藏（含子文件）
+        // ① 系统数据目录 + 随开关一并隐藏的额外根目录：给整个 tree-item 打标记，由 CSS 隐藏（含子文件）
+        const hideRoots = [systemRoot, ...this.getExtraHideRoots().map(normalizePath)]
+          .filter(Boolean)
         if (
           hideOn &&
-          systemRoot &&
           target.kind === 'folder' &&
-          target.path === systemRoot
+          hideRoots.includes(target.path)
         ) {
           const node = this.treeItemOf(target.el)
           if (node) node.setAttribute(SYS_ATTR, '1')
         }
 
         // ①-b 点击系统数据目录文件夹时弹警示（不依赖隐藏开关，绑在标题节点上）
+        // 额外的 AI 对话目录不弹「系统数据勿编辑」警示，它本来就是给人看的对话记录
         if (systemRoot && target.kind === 'folder' && target.path === systemRoot) {
           const titleEl = target.el
           if (!this.warnedFolderNodes.has(titleEl)) {

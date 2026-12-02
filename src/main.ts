@@ -1,7 +1,7 @@
 import { Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
-import { isAiChatPath } from './utils/aiChatPath'
+import { isAiChatPath, AI_CHAT_FOLDER } from './utils/aiChatPath'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
 import { DictionaryStore } from './dictionaryStore'
@@ -414,7 +414,9 @@ export default class MaziPlugin extends Plugin {
       () => this.chapterRootPath(),
       () => normalizeVaultPath(this.data.settings.systemRoot || ''),
       () => this.data.settings.hideSystemFolder === true,
-      () => this.warnSystemFolderClick()
+      () => this.warnSystemFolderClick(),
+      // v1.5.1：AI 对话历史目录跟随同一个开关隐藏（默认关闭，仍可在库内搜索）
+      () => [normalizeVaultPath(AI_CHAT_FOLDER)]
     )
 
     // 补全索引：启动后构建一次，卡片或常用语变化时延迟重建

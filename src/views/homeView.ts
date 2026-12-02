@@ -160,7 +160,9 @@ export class HomeView extends ItemView {
     const card = this.bodyEl.createDiv({ cls: 'mazi-home-ai-entry' })
     card.setAttribute('role', 'button')
     card.tabIndex = 0
-    card.title = enabled ? '打开 AI 助手对话面板' : '尚未启用 AI 接入，点此查看设置位置'
+    card.title = enabled
+      ? '打开 AI 助手对话面板'
+      : '尚未启用 AI 接入；点此仍可打开对话面板，启用请到 设置 → 码字助手 → AI 接入'
 
     const icon = card.createEl('div', { cls: 'mazi-home-ai-entry-icon', text: '🤖' })
     icon.setAttribute('aria-hidden', 'true')

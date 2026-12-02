@@ -307,8 +307,9 @@ export class MaziSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName('在文件管理器中隐藏系统数据目录')
       .setDesc(
-        '默认关闭（数据仍可同步、可查看）。开启后左侧文件树不再显示该系统目录节点，' +
-          '需要查看时关掉开关即可。此功能依赖 Obsidian 文件树结构，客户端升级后失效会自动跳过。'
+        '默认关闭（数据仍可同步、可查看）。开启后左侧文件树不再显示该系统目录，' +
+          '以及库根的「AI对话」历史目录；这些文件仍保留在库内、仍可被搜索，需要查看时关掉开关即可。' +
+          '此功能依赖 Obsidian 文件树结构，客户端升级后失效会自动跳过。'
       )
       .addToggle((toggle) =>
         toggle.setValue(s.hideSystemFolder === true).onChange((value) => {
