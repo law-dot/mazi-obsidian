@@ -1,9 +1,16 @@
-import { ItemView, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { ItemView, Notice, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { Character } from '../types'
 import { buildReverseIndex, chaptersForCharacter, type ReverseIndex } from '../utils/reverseIndex'
 import { renderChapterLinks } from '../utils/chapterLinks'
 import { renderEmptyGuide } from '../utils/emptyGuide'
+import { AiCharacterCandidateModal } from '../ui/aiCharacterCandidateModal'
+import { AiRequestAbortedError, type AiClientConfig } from '../aiClient'
+import {
+  buildCharacterActions,
+  extractCharactersFromChapter,
+  resolveCurrentChapter
+} from '../aiCharacterExtractor'
 
 export const VIEW_TYPE_CARDS = 'mazi-character-cards'
 
@@ -22,6 +29,10 @@ export class CardsView extends ItemView {
   private filters: CardFilters = { query: '', gender: '', role: '', tag: '' }
   private renderTimer: number | null = null
   private reverseIndex: ReverseIndex = { byCharacter: new Map(), byScene: new Map(), byItem: new Map() }
+  /** v1.10.0：当前章 AI 角色提取的运行状态，按钮兼作「停止」 */
+  private aiExtracting = false
+  private aiExtractAbort: AbortController | null = null
+  private aiExtractBtn: HTMLButtonElement | null = null
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
     super(leaf)
@@ -156,8 +167,96 @@ export class CardsView extends ItemView {
     refresh.setAttribute('aria-label', '刷新')
     refresh.addEventListener('click', () => this.render())
 
+    const aiExtract = actions.createEl('button', { cls: 'mazi-ai-extract-button' })
+    this.aiExtractBtn = aiExtract
+    aiExtract.setAttribute('aria-label', 'AI 提取当前章角色')
+    aiExtract.setAttribute('title', '从当前打开的正文章节提取角色；再次点击可停止')
+    aiExtract.addEventListener('click', () => void this.runAiCharacterExtract())
+    this.updateAiExtractButton()
+
     const create = actions.createEl('button', { cls: 'mod-cta', text: '新建角色' })
     create.addEventListener('click', () => this.plugin.openCharacter(null))
+  }
+
+  private updateAiExtractButton(): void {
+    if (!this.aiExtractBtn) return
+    this.aiExtractBtn.textContent = this.aiExtracting ? '■ 停止' : '✦ AI 提取角色'
+    this.aiExtractBtn.classList.toggle('is-busy', this.aiExtracting)
+  }
+
+  /** v1.10.0：当前文档单章提取 → 候选清单 → 用户确认 → 新建/补充角色卡 */
+  private async runAiCharacterExtract(): Promise<void> {
+    if (this.aiExtracting) {
+      this.aiExtractAbort?.abort()
+      return
+    }
+    const s = this.plugin.data.settings
+    if (!s.aiEnabled) {
+      new Notice('请先在设置里启用 AI 接入并配置好模型')
+      return
+    }
+    if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) {
+      new Notice('请先填写 AI 接口地址与模型名')
+      return
+    }
+    const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
+    if (!key) {
+      new Notice('请先填写 AI API Key')
+      return
+    }
+
+    const controller = new AbortController()
+    this.aiExtracting = true
+    this.aiExtractAbort = controller
+    this.updateAiExtractButton()
+    try {
+      const chapter = await resolveCurrentChapter(this.plugin)
+      if (!chapter) {
+        new Notice('请先打开一个正文章节，再使用「AI 提取角色」')
+        return
+      }
+      const config: AiClientConfig = {
+        apiBaseUrl: s.aiBaseUrl,
+        model: s.aiModel,
+        temperature: Math.min(s.aiTemperature, 0.3),
+        maxOutputTokens: s.aiMaxOutputTokens
+      }
+      const result = await extractCharactersFromChapter(
+        this.plugin,
+        config,
+        key,
+        chapter,
+        { signal: controller.signal }
+      )
+      if (result.truncated) {
+        new Notice('本章正文较长，已按段落截断供 AI 读取；可分段核对候选')
+      }
+      const { actions, skipped } = buildCharacterActions(
+        result.candidates,
+        this.plugin.store.list()
+      )
+      if (actions.length === 0) {
+        new Notice(`未提取到可新建或补充的角色候选${skipped ? `；已略过 ${skipped} 条无新信息的已登记角色` : ''}`)
+        return
+      }
+      new AiCharacterCandidateModal(
+        this.plugin,
+        chapter.chapter,
+        actions,
+        skipped
+      ).open()
+    } catch (err) {
+      if (err instanceof AiRequestAbortedError) {
+        new Notice('已停止 AI 角色提取')
+      } else {
+        new Notice(`AI 角色提取失败：${(err as Error).message}`)
+        console.error('[mazi] AI 角色提取失败', err)
+      }
+    } finally {
+      this.aiExtracting = false
+      this.aiExtractAbort = null
+      this.updateAiExtractButton()
+    }
   }
 
   private renderFacetSelect(

@@ -1,10 +1,13 @@
 import { App, normalizePath, TFile } from 'obsidian'
 import type { Character, CharacterDraft, Relation } from './types'
 import type { MaziSettings } from './settings'
+import { SerialQueue } from './utils/serialQueue'
 
 const TYPE_KEY = 'mazi-type'
 const TYPE_VALUE = 'character'
 const DEFAULT_COLOR = '#5B8FF9'
+/** v1.10.0：角色卡新建/补充与手工保存共用一条队列，避免读改写互相覆盖 */
+const characterWriteQueue = new SerialQueue()
 
 /** 角色笔记读写层：所有数据都落在 Markdown 的 frontmatter 上 */
 export class CharacterStore {
@@ -65,6 +68,10 @@ export class CharacterStore {
   }
 
   async create(draft: CharacterDraft): Promise<TFile> {
+    return characterWriteQueue.run(() => this.createNow(draft))
+  }
+
+  private async createNow(draft: CharacterDraft): Promise<TFile> {
     const folder = this.folder()
     await this.ensureFolder(folder)
 
@@ -86,6 +93,13 @@ export class CharacterStore {
   }
 
   async update(existing: Character, draft: CharacterDraft): Promise<TFile> {
+    return characterWriteQueue.run(async () => {
+      const fresh = this.parse(existing.file) ?? existing
+      return this.updateNow(fresh, draft)
+    })
+  }
+
+  private async updateNow(existing: Character, draft: CharacterDraft): Promise<TFile> {
     let file = existing.file
 
     if (draft.name.trim() && draft.name !== existing.name) {

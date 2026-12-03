@@ -4079,3 +4079,134 @@ input.mazi-ai-search-input:focus {
   border-radius: 4px;
   color: var(--text-normal);
 }
+
+/* ===== v1.10.0 AI 角色提取候选清单 ===== */
+.mazi-ai-extract-button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mazi-ai-extract-button.is-busy {
+  color: var(--text-accent);
+}
+.mazi-ai-character-extract .mazi-ai-extract-summary {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.mazi-ai-extract-hint {
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+.mazi-ai-extract-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.mazi-ai-extract-tools button {
+  font-size: 11px;
+}
+.mazi-ai-extract-list {
+  max-height: 58vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+.mazi-ai-extract-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.mazi-ai-extract-row {
+  padding: 10px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+.mazi-ai-extract-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.mazi-ai-extract-head input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.mazi-ai-extract-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.mazi-ai-extract-badge.is-update {
+  color: var(--text-accent);
+}
+.mazi-ai-extract-badge.is-warning {
+  color: var(--text-error);
+}
+.mazi-ai-extract-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.mazi-ai-extract-field {
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.mazi-ai-extract-field.is-wide {
+  grid-column: 1 / -1;
+}
+.mazi-ai-extract-field-label {
+  flex: 0 0 56px;
+  color: var(--text-faint);
+}
+.mazi-ai-extract-field-value {
+  min-width: 0;
+  color: var(--text-normal);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.mazi-ai-extract-inferred,
+.mazi-ai-extract-evidence,
+.mazi-ai-extract-source,
+.mazi-ai-extract-changes {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.mazi-ai-extract-inferred {
+  color: var(--text-accent);
+}
+.mazi-ai-extract-evidence,
+.mazi-ai-extract-source {
+  color: var(--text-muted);
+}
+.mazi-ai-extract-changes {
+  color: var(--text-normal);
+}
+@media (max-width: 600px) {
+  .mazi-ai-extract-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mazi-ai-extract-field.is-wide {
+    grid-column: auto;
+  }
+}
