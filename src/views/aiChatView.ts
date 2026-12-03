@@ -21,6 +21,7 @@ import {
   readMemory, buildMemorySection, summarizeSession,
   generateMemorySuggestion, applyMemorySuggestions,
   generateMemoryCompression, applyMemoryCompression,
+  memoryFallbackFromReply,
   type MemorySuggestion
 } from '../aiMemoryStore'
 
@@ -682,9 +683,30 @@ export class AiChatView extends ItemView {
     return Promise.resolve()
   }
 
+  /**
+   * 是否为用户「明确要求写进记忆」的指令。
+   * 命中后提案阶段切到 explicit 模式：不再让模型判断「值不值得」，而是直接提炼要点。
+   */
+  private isExplicitMemoryRequest(text: string): boolean {
+    return /(?:记住|写进记忆|写入记忆|记录进记忆|记录到记忆|记进记忆|记入记忆|存进记忆|存到记忆|存入记忆|加到记忆|收进记忆|记下来|记一笔|存一下|记到\s*AI\s*记忆|保存一下|记一下|记录一下|存一下笔记)/.test(text)
+  }
+
+  /**
+   * 显式指令兜底的提炼来源：优先用「这个」所指的上一轮 AI 长回复，
+   * 再拼上本轮回复，避免只拿到「好的，已记录」这类空壳回复。
+   */
+  private explicitFallbackSource(before: ChatMessage[], currentReply: string): string {
+    const prevAi = [...before].reverse().find((m) => m.role === 'assistant')?.content || ''
+    // 取更长的那段作为主体；两段都保留时拼接，便于提炼多点
+    if (prevAi.trim().length >= 60 && currentReply.trim().length >= 60) {
+      return `${prevAi}\n\n${currentReply}`
+    }
+    return prevAi.trim().length >= currentReply.trim().length ? prevAi : currentReply
+  }
+
   /** v1.6.1：关键词 fallback —— 用户明确说要记住时，即使模型没返回也让用户手动触发 */
   private keywordHintForMemory(text: string): MemorySuggestion | null {
-    const match = text.match(/(?:记住|写进记忆|写入记忆|记下来|记一笔|存一下|记到\s*AI记忆|保存一下|记一下)([^，。！？,.!?；;\n]{2,40})/)
+    const match = text.match(/(?:记住|写进记忆|写入记忆|记录进记忆|记录到记忆|记进记忆|记入记忆|存进记忆|存到记忆|存入记忆|加到记忆|收进记忆|记下来|记一笔|存一下|记到\s*AI\s*记忆|保存一下|记一下|记录一下)([^，。！？,.!?；;\n]{2,40})/)
     if (!match) return null
     const hint = match[1].trim()
     if (!hint) return null
@@ -985,13 +1007,14 @@ export class AiChatView extends ItemView {
       this.memorySuggestionStatus = null
       this.memorySuggestionNote = ''
       if (s.aiMemoryEnabled && s.aiMemoryAutoSuggest) {
-        // 关键词 fallback：用户明确说要记住，先挂一个兜底条目
+        const explicit = this.isExplicitMemoryRequest(text)
+        // 关键词 fallback：用户点名要记住的内容
         const keyword = this.keywordHintForMemory(text)
+        const before = session.messages.slice(
+          Math.max(0, session.messages.length - 4),
+          -1
+        )
         try {
-          const before = session.messages.slice(
-            Math.max(0, session.messages.length - 4),
-            -1
-          )
           const suggestions = await generateMemorySuggestion(
             this.plugin,
             {
@@ -1004,11 +1027,17 @@ export class AiChatView extends ItemView {
             text,
             assistantMsg.content,
             before,
-            this.abortController.signal
+            this.abortController.signal,
+            explicit
           )
           const merged = [...suggestions]
+          // 显式指令但模型仍返回空 → 从本轮回复 + 被指代的上一轮 AI 消息提炼，保证「有反应」
+          if (explicit && !merged.length) {
+            const fromReply = memoryFallbackFromReply(this.explicitFallbackSource(before, assistantMsg.content))
+            if (fromReply) merged.push(fromReply)
+          }
           // 关键词命中但模型没覆盖 → 额外加一条兜底（让用户至少能手动触发确认）
-          if (keyword && !suggestions.some((s) => s.item.includes(keyword.item.replace('用户要求记住：', '').slice(0, 4)))) {
+          if (keyword && !merged.some((s) => s.item.includes(keyword.item.replace('用户要求记住：', '').slice(0, 4)))) {
             merged.push(keyword)
           }
           if (merged.length) {
@@ -1018,8 +1047,14 @@ export class AiChatView extends ItemView {
             this.memorySuggestionStatus = 'empty'
           }
         } catch (err) {
-          // 模型层失败：用关键词兜底 + 显示失败提示
-          if (keyword) {
+          // 模型层失败：显式指令先从回复提炼，其次关键词兜底，最后才显示失败
+          const fromReply = explicit
+            ? memoryFallbackFromReply(this.explicitFallbackSource(before, assistantMsg.content))
+            : null
+          if (fromReply) {
+            this.memorySuggestions = [fromReply]
+            this.memorySuggestionStatus = 'ok'
+          } else if (keyword) {
             this.memorySuggestions = [keyword]
             this.memorySuggestionStatus = 'ok'
           } else {

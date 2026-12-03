@@ -240,8 +240,43 @@ const SUGGESTION_SYSTEM_PROMPT =
   'item 要简明、可直接当 Markdown 列表项，不写解释性句子，不超过 40 字。' +
   '不要重复已有记忆里已经明确写过的内容；不确定就跳过，不要编造。'
 
+/**
+ * 显式记录指令专用 prompt：作者已经说「把这个记进记忆」，这是明确指令。
+ * 此时模型不再判断「值不值得」，而是从它自己的上一轮回复里提炼要点落条目——
+ * 否则章节梳理/人物关系这类长内容会被保守 prompt 判成「无新内容」而丢弃。
+ */
+const EXPLICIT_SUGGESTION_SYSTEM_PROMPT =
+  '你是长篇小说写作助手的记忆助手。作者刚刚明确说了「把这个记录进记忆」，这是明确的落库指令：请从下面的对话内容里提取要点，整理成记忆条目。' +
+  '不要判断「值不值得记」——作者已经拍板要记；也不要因为内容长或看起来像正文就返回空数组。' +
+  '最多输出 6 条，每条不超过 70 字，可直接当 Markdown 列表项，不要解释性句子。' +
+  'section 四选一：情节梗概、人物关系、道具设定、伏笔、世界观等一律「既定设定」；写作习惯与喜好「作者偏好」；禁忌「文风与禁忌」；被推翻的决定「已否决方案」。' +
+  '只提取内容里确实写到的信息，压缩成要点，不要整段照抄，也不要编造。' +
+  '严格输出 JSON 数组，每个元素形如 {"section":"既定设定","item":"..."}；确实没有任何可记内容才输出 []。'
+
 /** 单条消息在提案请求里保留的最大长度 */
 const SUGGESTION_MSG_CHARS = 400
+
+/** 显式记录时放宽到能容纳上一轮 AI 的结构化长回复 */
+const EXPLICIT_MSG_CHARS = 1600
+
+/**
+ * 显式记录指令的兜底：模型没给出条目时，从上一轮 AI 回复里提炼前几行要点。
+ * 这样「把这个记录进记忆里」至少能挂出一条可确认的提案，而不是显示「无新内容」。
+ */
+export function memoryFallbackFromReply(reply: string): MemorySuggestion | null {
+  const raw = (reply || '').trim()
+  // 太短的整体回复视为确认性空壳（如「好的，已记录」），不造条目
+  if (raw.length < 40) return null
+  const lines = raw
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => s.replace(/^[#*>\-\d.\s]+/, '').trim())
+    .filter((s) => s.length >= 6 && !/(?:^好的|^收到|^明白|^已记录|^以下是|记忆记录$)/.test(s))
+  if (!lines.length) return null
+  const item = lines.slice(0, 3).join('；').slice(0, 70).trim()
+  return item.length >= 8 ? { section: '既定设定', item } : null
+}
 
 /**
  * 根据本轮对话 + 现有记忆，生成最多 3 条记忆提案。
@@ -254,39 +289,53 @@ export async function generateMemorySuggestion(
   lastUserMsg: string,
   lastAssistantMsg: string,
   earlierMessages: ChatMessage[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  explicit = false
 ): Promise<MemorySuggestion[]> {
   const currentMem = await readMemory(plugin)
+  const cap = explicit ? EXPLICIT_MSG_CHARS : SUGGESTION_MSG_CHARS
   const earlier = earlierMessages
     .slice(-6)
-    .map((m) => `${m.role === 'user' ? '我' : 'AI'}：${m.content.slice(0, SUGGESTION_MSG_CHARS)}`)
+    .map((m) => `${m.role === 'user' ? '我' : 'AI'}：${m.content.slice(0, cap)}`)
     .join('\n\n')
   const userContent =
     `【已有记忆】\n${currentMem || '(当前为空)'}\n\n` +
     `【本轮对话】\n` +
     (earlier ? `${earlier}\n\n` : '') +
-    `我：${lastUserMsg.slice(0, SUGGESTION_MSG_CHARS)}\n\n` +
-    `AI：${lastAssistantMsg.slice(0, SUGGESTION_MSG_CHARS)}\n\n` +
-    `请输出 JSON 数组，无新发现就输出 []。`
+    `我：${lastUserMsg.slice(0, cap)}\n\n` +
+    `AI：${lastAssistantMsg.slice(0, cap)}\n\n` +
+    (explicit
+      ? '作者已明确要求把上面的内容记进记忆，请提取要点输出 JSON 数组，不要返回空数组。'
+      : '请输出 JSON 数组，无新发现就输出 []。')
   try {
     const text = await chatComplete(
-      { ...config, temperature: 0.1, maxOutputTokens: 300 },
+      {
+        ...config,
+        temperature: 0.1,
+        maxOutputTokens: explicit ? 900 : 300
+      },
       apiKey,
       [
-        { role: 'system', content: SUGGESTION_SYSTEM_PROMPT },
+        {
+          role: 'system',
+          content: explicit ? EXPLICIT_SUGGESTION_SYSTEM_PROMPT : SUGGESTION_SYSTEM_PROMPT
+        },
         { role: 'user', content: userContent }
       ],
       { signal }
     )
     const parsed = parseSuggestionJson(text)
+    // 显式记录放宽到 100 字/6 条，普通自动提案仍 80 字/3 条
+    const maxLen = explicit ? 100 : 80
+    const maxItems = explicit ? 6 : 3
     const clean = parsed.filter(
       (s): s is MemorySuggestion =>
         MEMORY_SECTIONS.includes(s.section as MemorySection) &&
         typeof s.item === 'string' &&
         s.item.trim().length > 0 &&
-        s.item.trim().length <= 80
+        s.item.trim().length <= maxLen
     )
-    // 同一分区内按 item 去重
+    // 按 item 去重
     const seen = new Set<string>()
     const deduped: MemorySuggestion[] = []
     for (const s of clean) {
@@ -294,7 +343,7 @@ export async function generateMemorySuggestion(
       if (seen.has(key)) continue
       seen.add(key)
       deduped.push({ section: s.section as MemorySection, item: s.item.trim() })
-      if (deduped.length >= 3) break
+      if (deduped.length >= maxItems) break
     }
     return deduped
   } catch {
