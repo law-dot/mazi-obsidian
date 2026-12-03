@@ -3,7 +3,7 @@ import {
 } from 'obsidian'
 import type MaziPlugin from '../main'
 import {
-  chatComplete, AiRequestAbortedError,
+  chatCompleteStream, AiRequestAbortedError,
   type ChatMessage, type AiChatSession
 } from '../aiClient'
 import {
@@ -87,6 +87,8 @@ export class AiChatView extends ItemView {
   private scopeDocRowEl!: HTMLElement
   /** AI 思考中的提示节点（发送后显示，回复到达后移除） */
   private thinkingEl: HTMLElement | null = null
+  /** v1.8.0：流式正文气泡（首个 token 到达后由思考气泡转正，逐字追加文本） */
+  private streamingBubbleEl: HTMLElement | null = null
   /** v1.5.1：本轮联网回答未附可核验来源时，指向那条消息，供气泡加「未核验」标注（不写进 md） */
   private noSourceMsg: ChatMessage | null = null
   /** v1.6.1：最近一轮 AI 回复的记忆提案状态
@@ -535,6 +537,7 @@ export class AiChatView extends ItemView {
   private renderMessages(): void {
     this.listEl.empty()
     this.thinkingEl = null
+    this.streamingBubbleEl = null
     const current = this.current()
     const messages = current?.messages ?? []
     const activeId = current?.id ?? ''
@@ -744,6 +747,27 @@ export class AiChatView extends ItemView {
     bubble.createSpan({ cls: 'mazi-ai-thinking-label', text: '正在思考…' })
     this.thinkingEl = row
     this.scrollToBottom()
+  }
+
+  /**
+   * v1.8.0：流式 token 回调。首个 token 到达时把「正在思考…」气泡转成正文气泡
+   * （清掉跳点/标签），之后每次用累积全文覆盖文本，末尾显示闪烁光标提示仍在生成。
+   * 中断/失败时本轮不写 md，finally 里的 renderMessages 会重建并抹掉这个临时气泡。
+   */
+  private feedStream(_delta: string, full: string): void {
+    if (this.abortController?.signal.aborted) return
+    if (!this.streamingBubbleEl) {
+      const bubble = this.thinkingEl?.querySelector('.mazi-ai-bubble') as HTMLElement | null
+      if (!bubble) return
+      bubble.empty()
+      bubble.addClass('mazi-ai-streaming')
+      bubble.createSpan({ cls: 'mazi-ai-stream-text' })
+      bubble.createSpan({ cls: 'mazi-ai-stream-caret' })
+      this.streamingBubbleEl = bubble
+    }
+    const textEl = this.streamingBubbleEl.querySelector('.mazi-ai-stream-text')
+    if (textEl) textEl.textContent = full
+    this.listEl.scrollTop = this.listEl.scrollHeight
   }
 
   /**
@@ -964,7 +988,7 @@ export class AiChatView extends ItemView {
         ...history,
         { role: 'user', content: text }
       ]
-      const reply = await chatComplete(
+      const reply = await chatCompleteStream(
         {
           apiBaseUrl: s.aiBaseUrl,
           model: s.aiModel,
@@ -974,7 +998,8 @@ export class AiChatView extends ItemView {
         key,
         messages,
         {
-          signal: this.abortController.signal
+          signal: this.abortController.signal,
+          onToken: (delta, full) => this.feedStream(delta, full)
         }
       )
       // 极短竞态：回复刚到达时用户点了中断 → 丢弃回复，不写 md
