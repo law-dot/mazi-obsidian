@@ -15,6 +15,103 @@ export interface Issue {
 
 const LONG_PENDING_CHAPTER_GAP = 30
 
+/* ---------- 角色命名一致性（v1.7.1）----------
+ * 场景：frontmatter 声明某角色（尤其 POV）出场，但正文里一次都没用这个名字，
+ * 通篇用了另一个同姓的未登记名字（如声明「沈砚」、正文全写「沈方」）。
+ * 这类矛盾用确定性比对最准：声明名正文 0 次 + 同姓高频候选显著突出。
+ * 同时把结构化证据喂给 AI 语义分析，让它也能独立核对。
+ */
+
+export interface NameMismatchEvidence {
+  chapter: string
+  filePath: string
+  declaredName: string
+  actualName: string
+  declaredCount: number
+  actualCount: number
+  scope: 'pov' | 'character'
+}
+
+/** 去掉 frontmatter，只留正文（frontmatter 里的名字不算「正文出现」） */
+export function stripFrontmatter(text: string): string {
+  return text.replace(/^\s*---\s*\n[\s\S]*?\n---\s*/, '')
+}
+
+/**
+ * 纯函数：判断一章是否存在「声明角色名 vs 正文实际用名」的命名不一致。
+ * registeredNames 为角色库已登记名（含别名）；未登记的替代名才算改名嫌疑，避免误报。
+ */
+export function detectNameMismatch(
+  body: string,
+  declared: { name: string; scope: 'pov' | 'character' }[],
+  registeredNames: Set<string>
+): NameMismatchEvidence[] {
+  const plain = stripFrontmatter(body)
+  if (plain.length < 200) return [] // 正文太短，不足以判断
+  const out: NameMismatchEvidence[] = []
+  const seen = new Set<string>()
+
+  for (const d of declared) {
+    const name = (d.name || '').trim()
+    if (name.length < 2) continue
+    // 声明名在正文出现过 → 不算矛盾（可能只是别名并用）
+    if (plain.includes(name)) continue
+    const surname = name[0]
+    const counts = new Map<string, number>()
+    const re = new RegExp(`${surname}[\\u4e00-\\u9fa5]`, 'g')
+    for (const m of plain.match(re) || []) counts.set(m, (counts.get(m) || 0) + 1)
+    const ranked = Array.from(counts.entries())
+      .filter(([w]) => w !== name && !registeredNames.has(w))
+      .sort((a, b) => b[1] - a[1])
+    if (!ranked.length) continue
+    const [topWord, topCount] = ranked[0]
+    // 铁证阈值：替代名至少出现 8 次，且是第二名的 2 倍以上（排除「沈家/沈老」等干扰）
+    if (topCount < 8) continue
+    if (ranked.length > 1 && topCount < ranked[1][1] * 2) continue
+    const key = `${d.scope}::${name}::${topWord}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      chapter: '', filePath: '', declaredName: name, actualName: topWord,
+      declaredCount: 0, actualCount: topCount, scope: d.scope
+    })
+  }
+  return out
+}
+
+/** 全库扫描命名不一致证据（确定性检查与 AI 语义分析共用） */
+export async function scanNameMismatchEvidence(
+  plugin: MaziPlugin
+): Promise<NameMismatchEvidence[]> {
+  const chapters = await plugin.chapterMetaStore!.scan()
+  const registered = new Set<string>()
+  for (const c of plugin.store!.list()) {
+    registered.add(c.name)
+    for (const a of c.aliases || []) registered.add(a)
+  }
+  const out: NameMismatchEvidence[] = []
+  for (const ch of chapters) {
+    let body = ''
+    try {
+      body = await plugin.app.vault.cachedRead(ch.file)
+    } catch {
+      continue
+    }
+    const declared: { name: string; scope: 'pov' | 'character' }[] = []
+    if (ch.pov) declared.push({ name: ch.pov, scope: 'pov' })
+    for (const n of ch.characters) declared.push({ name: n, scope: 'character' })
+    const found = detectNameMismatch(body, declared, registered)
+    for (const f of found) {
+      out.push({
+        ...f,
+        chapter: ch.chapter,
+        filePath: ch.file.path
+      })
+    }
+  }
+  return out
+}
+
 export class ConsistencyChecker {
   constructor(private app: App, private plugin: MaziPlugin) {}
 
@@ -26,6 +123,7 @@ export class ConsistencyChecker {
     issues.push(...(await this.checkIncompleteChapterMeta()))
     issues.push(...(await this.checkEmptyChapters()))
     issues.push(...(await this.checkCharacterStateConflict()))
+    issues.push(...(await this.checkCharacterNameMismatch()))
     return issues
   }
 
@@ -171,6 +269,25 @@ export class ConsistencyChecker {
       }
     }
     return issues
+  }
+
+  /** 角色命名不一致：frontmatter 声明的角色在正文从未出现，通篇用了同姓未登记名 */
+  private async checkCharacterNameMismatch(): Promise<Issue[]> {
+    let evidence: NameMismatchEvidence[]
+    try {
+      evidence = await scanNameMismatchEvidence(this.plugin)
+    } catch {
+      return []
+    }
+    return evidence.map((e) => ({
+      type: '角色命名不一致',
+      severity: 'error',
+      message:
+        `「${e.chapter}」${e.scope === 'pov' ? '视角' : '出场'}角色标注为「${e.declaredName}」，` +
+        `但正文 0 次使用该名，通篇写作「${e.actualName}」（${e.actualCount} 次），疑似改名或笔误`,
+      filePath: e.filePath,
+      detail: `已登记角色名：${e.declaredName} · 正文实际用名：${e.actualName}（出现 ${e.actualCount} 次）`
+    }))
   }
 
   /** 角色状态冲突：同章同类型多条记录且值不同 */

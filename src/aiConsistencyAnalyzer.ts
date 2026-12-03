@@ -12,6 +12,7 @@
  */
 import type MaziPlugin from './main'
 import type { Issue, Severity } from './consistencyChecker'
+import { scanNameMismatchEvidence, type NameMismatchEvidence } from './consistencyChecker'
 import { chatComplete, type AiClientConfig } from './aiClient'
 import { buildGlobalIndex, buildRetrievalContext, DATA_BOUNDARY_RULES, escapeDataDelimiter } from './aiSkills'
 
@@ -26,7 +27,8 @@ const SEMANTIC_DIMENSIONS = [
   '伏笔 埋下 未回收 约定 信物 遗言 秘密',
   '动机 决定 因为 所以 突然 改口',
   '季节 天气 春 夏 秋 冬 雪 雨 夜',
-  '称谓 称呼 公子 姑娘 阁下 师父 师兄'
+  '称谓 称呼 公子 姑娘 阁下 师父 师兄',
+  '名字 名叫 姓 改名 自称 道号 人称'
 ]
 
 const SYSTEM_PROMPT = `你是一位严谨的长篇小说一致性审校助手。你的任务是找出**语义层面**的前后矛盾与不连贯，不是做结构登记检查。
@@ -37,6 +39,7 @@ const SYSTEM_PROMPT = `你是一位严谨的长篇小说一致性审校助手。
 - 伏笔未收：埋下的关键线索长期无交代（只提最明显的，不要凑数）
 - 动机/行为不连贯：人物决定或情绪转变突兀、前后矛盾
 - 设定/时间线冲突：年龄、季节、距离、武功/器物设定等与既有设定冲突
+- 角色命名不一致：同一个人用了两个不同名字，或章节元数据声明的角色名与正文实际用名不符。资料里若有「角色命名对照」清单，务必逐条核对：声明名在正文 0 次、通篇用另一同姓名字的，是明确的命名冲突，应作为 error 报出。
 
 【硬性要求】
 1. 只输出 JSON 数组，不要任何解释、前后缀、markdown 代码块。
@@ -136,9 +139,29 @@ export async function analyzeConsistency(
   }
   const retrieval = retrievalParts.join('\n\n')
 
-  // 确定性检查结果作为「已查过」背景
+  // 角色命名对照证据：单独喂给模型逐条核对（这是最容易漏、也最适合结构化比对的一类）
+  let nameEvidence: NameMismatchEvidence[] = []
+  try {
+    nameEvidence = await scanNameMismatchEvidence(plugin)
+  } catch {
+    nameEvidence = []
+  }
+  const nameSection = nameEvidence.length
+    ? `【角色命名对照（插件从 frontmatter 与正文确定性比对得出，请逐条核对并在确认后作为 error 报出）】\n` +
+      nameEvidence
+        .slice(0, 30)
+        .map((e) =>
+          `- 《${e.chapter}》${e.scope === 'pov' ? '视角' : '出场'}角色声明为「${e.declaredName}」，` +
+          `但正文 0 次使用该名；通篇写作「${e.actualName}」（${e.actualCount} 次）。` +
+          `请核对这是否为同一人的命名冲突。`
+        )
+        .join('\n')
+    : ''
+
+  // 确定性检查结果作为「已查过」背景；「角色命名不一致」由上面的专门证据块呈现，不进此清单，避免抑制 AI 核对
   const known = deterministicIssues.length
     ? deterministicIssues
+        .filter((i) => i.type !== '角色命名不一致')
         .slice(0, 40)
         .map((i) => `- [${i.type}] ${i.message}`)
         .join('\n')
@@ -147,6 +170,7 @@ export async function analyzeConsistency(
   const userContent = [
     `${index}`.trim(),
     retrieval ? escapeDataDelimiter(retrieval) : '（未检索到正文片段）',
+    nameSection ? escapeDataDelimiter(nameSection) : '',
     `【确定性检查已发现的问题（不要重复报）】\n${escapeDataDelimiter(known)}`,
     '请只输出 JSON 数组。'
   ].filter(Boolean).join('\n\n')
@@ -191,6 +215,6 @@ export async function analyzeConsistency(
 
   return {
     issues: parsed,
-    contextChars: index.length + retrieval.length + known.length
+    contextChars: index.length + retrieval.length + nameSection.length + known.length
   }
 }
