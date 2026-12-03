@@ -1,0 +1,196 @@
+/**
+ * AI 语义一致性分析（v1.7.0）—— 一致性面板的「✦ AI 分析」按钮调用。
+ *
+ * 与 consistencyChecker.ts 的分工：
+ * - checker：确定性检查（登记/缺失/超期等结构性问题），快、免费、铁证。
+ * - analyzer：语义层检查（前后矛盾、POV 跳变、伏笔未收、动机不连贯、时间线冲突），
+ *   要调模型、给推测性结论、只读不写库。
+ *
+ * 上下文策略：全局索引 + 按固定维度检索命中片段，一次模型调用；
+ * 确定性检查结果作为「已查过的问题」背景喂给模型，避免重复复述。
+ * 输出严格校验；filePath 只有命中真实章节文件时才保留，防止 AI 编造路径。
+ */
+import type MaziPlugin from './main'
+import type { Issue, Severity } from './consistencyChecker'
+import { chatComplete, type AiClientConfig } from './aiClient'
+import { buildGlobalIndex, buildRetrievalContext, DATA_BOUNDARY_RULES, escapeDataDelimiter } from './aiSkills'
+
+/** 一次分析的上下文上限（字符） */
+const MAX_INDEX_CHARS = 12000
+const MAX_RETRIEVAL_CHARS = 12000
+/** 语义检索维度：每个维度一组关键词，用于召回相关正文片段 */
+const SEMANTIC_DIMENSIONS = [
+  'POV 视角 我 他 她 看见 心想',
+  '伤 伤势 受伤 左手 右手 血 痊愈 包扎',
+  '年龄 岁 生辰 生日 年 月',
+  '伏笔 埋下 未回收 约定 信物 遗言 秘密',
+  '动机 决定 因为 所以 突然 改口',
+  '季节 天气 春 夏 秋 冬 雪 雨 夜',
+  '称谓 称呼 公子 姑娘 阁下 师父 师兄'
+]
+
+const SYSTEM_PROMPT = `你是一位严谨的长篇小说一致性审校助手。你的任务是找出**语义层面**的前后矛盾与不连贯，不是做结构登记检查。
+
+【你只做这些维度】
+- 前后矛盾：同一事实在两章说法不一致（伤势、物品归属、人物生死、时间、地点、天气等）
+- POV 视角跳变：同一章或相邻章视角人物无提示地切换，或写了该视角不可能知道的事
+- 伏笔未收：埋下的关键线索长期无交代（只提最明显的，不要凑数）
+- 动机/行为不连贯：人物决定或情绪转变突兀、前后矛盾
+- 设定/时间线冲突：年龄、季节、距离、武功/器物设定等与既有设定冲突
+
+【硬性要求】
+1. 只输出 JSON 数组，不要任何解释、前后缀、markdown 代码块。
+2. 每项格式：{"type":"问题类型","severity":"error|warning|info","message":"一句话说明问题","filePath":"章节文件名或空字符串","detail":"证据：引用两处原文片段或位置"}
+3. message 必须具体，指出「哪两处冲突」；detail 必须给出可核对的原文依据，没有依据就不要报。
+4. filePath 只能填你在资料里**确实看到**的章节文件名（如「003-第三章-雨夜」）；不确定就填空字符串 ""，绝不编造。
+5. 结构登记类问题（缺 POV 字段、未登记角色/场景/物品、空章节、字数等）已有确定性检查处理，**不要重复报**。
+6. 宁缺毋滥：最多 12 项，按严重程度排序。没有确凿证据就返回 []。
+
+【资料边界】
+${DATA_BOUNDARY_RULES}`
+
+/** 把模型返回文本解析成 Issue[]（纯函数，便于自测；过滤编造路径由调用方按真实文件集合做） */
+export function parseSemanticIssues(text: string): Issue[] {
+  if (!text || !text.trim()) return []
+  let raw = text.trim()
+  // 容错：去掉 ```json ... ``` 包裹
+  const fence = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  if (fence) raw = fence[1].trim()
+  const start = raw.indexOf('[')
+  const end = raw.lastIndexOf(']')
+  if (start < 0 || end <= start) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(parsed)) return []
+  const validSev = new Set<Severity>(['error', 'warning', 'info'])
+  const out: Issue[] = []
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as Record<string, unknown>
+    if (typeof o.message !== 'string' || !o.message.trim()) continue
+    const sev: Severity = validSev.has(o.severity as Severity)
+      ? (o.severity as Severity)
+      : 'warning'
+    const type = typeof o.type === 'string' && o.type.trim()
+      ? o.type.trim().slice(0, 40)
+      : '语义问题'
+    out.push({
+      type,
+      severity: sev,
+      message: o.message.trim().slice(0, 300),
+      filePath: typeof o.filePath === 'string' ? o.filePath.trim() : '',
+      detail: typeof o.detail === 'string' ? o.detail.trim().slice(0, 600) : ''
+    })
+    if (out.length >= 12) break
+  }
+  return out
+}
+
+export interface AnalyzeResult {
+  issues: Issue[]
+  /** 本次送进模型的上下文规模，便于状态行显示 */
+  contextChars: number
+}
+
+/** 执行一次 AI 语义一致性分析（只读；不写任何文件） */
+export async function analyzeConsistency(
+  plugin: MaziPlugin,
+  config: AiClientConfig,
+  apiKey: string,
+  deterministicIssues: Issue[],
+  signal?: AbortSignal
+): Promise<AnalyzeResult> {
+  const app = plugin.app
+
+  // 全局索引
+  let index = ''
+  try {
+    index = await buildGlobalIndex(plugin)
+  } catch {
+    index = ''
+  }
+  if (index.length > MAX_INDEX_CHARS) {
+    index = `${index.slice(0, MAX_INDEX_CHARS)}\n…（索引过长已截断）`
+  }
+
+  // 按维度检索片段（多次检索，合并后封顶）
+  const retrievalParts: string[] = []
+  let retrievalBudget = MAX_RETRIEVAL_CHARS
+  for (const dim of SEMANTIC_DIMENSIONS) {
+    if (retrievalBudget <= 200) break
+    try {
+      const ctx = await buildRetrievalContext(plugin, dim, {
+        top: 2,
+        maxChars: Math.min(2200, retrievalBudget)
+      })
+      if (!ctx) continue
+      retrievalParts.push(ctx)
+      retrievalBudget -= ctx.length
+    } catch {
+      // 单个维度失败不影响整体
+    }
+  }
+  const retrieval = retrievalParts.join('\n\n')
+
+  // 确定性检查结果作为「已查过」背景
+  const known = deterministicIssues.length
+    ? deterministicIssues
+        .slice(0, 40)
+        .map((i) => `- [${i.type}] ${i.message}`)
+        .join('\n')
+    : '（无）'
+
+  const userContent = [
+    `${index}`.trim(),
+    retrieval ? escapeDataDelimiter(retrieval) : '（未检索到正文片段）',
+    `【确定性检查已发现的问题（不要重复报）】\n${escapeDataDelimiter(known)}`,
+    '请只输出 JSON 数组。'
+  ].filter(Boolean).join('\n\n')
+
+  const reply = await chatComplete(
+    { ...config, temperature: 0.1, maxOutputTokens: 1600 },
+    apiKey,
+    [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: userContent }
+    ],
+    { signal }
+  )
+
+  const parsed = parseSemanticIssues(reply)
+
+  // 用真实章节 basename 集合校正 filePath，AI 编造的路径一律清空
+  const realNames = new Set<string>()
+  const realPaths = new Set<string>()
+  try {
+    const metas = await plugin.chapterMetaStore!.scan()
+    for (const m of metas) {
+      realNames.add(m.chapter)
+      realNames.add(m.file.basename)
+      realPaths.add(m.file.path)
+      realPaths.add(m.file.path.replace(/\.md$/, ''))
+    }
+  } catch {
+    // 扫描失败时清空所有路径，宁可不跳转也不给错链接
+  }
+  for (const issue of parsed) {
+    if (!issue.filePath) continue
+    const p = issue.filePath.replace(/\.md$/, '').replace(/\\/g, '/')
+    const last = p.split('/').pop() || ''
+    if (realPaths.has(p) || realPaths.has(`${p}.md`) || realNames.has(last)) {
+      // 保留原值（视图层会尝试解析跳转）
+    } else {
+      issue.filePath = ''
+      issue.detail = `${issue.detail ? issue.detail + ' · ' : ''}（模型给出的位置无法核对，已移除跳转）`
+    }
+  }
+
+  return {
+    issues: parsed,
+    contextChars: index.length + retrieval.length + known.length
+  }
+}

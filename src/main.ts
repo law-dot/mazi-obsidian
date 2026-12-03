@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath, AI_CHAT_FOLDER } from './utils/aiChatPath'
+import { isAiDataPath, AI_DATA_FOLDER } from './utils/aiPaths'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
 import { DictionaryStore } from './dictionaryStore'
@@ -422,7 +423,8 @@ export default class MaziPlugin extends Plugin {
       () => this.data.settings.hideSystemFolder === true,
       () => this.warnSystemFolderClick(),
       // v1.5.1：AI 对话历史目录跟随同一个开关隐藏（默认关闭，仍可在库内搜索）
-      () => [normalizeVaultPath(AI_CHAT_FOLDER)]
+      // v1.7.0：AI 数据目录（分析报告等）一并隐藏
+      () => [normalizeVaultPath(AI_CHAT_FOLDER), normalizeVaultPath(AI_DATA_FOLDER)]
     )
 
     // 补全索引：启动后构建一次，卡片或常用语变化时延迟重建
@@ -1790,6 +1792,8 @@ export default class MaziPlugin extends Plugin {
   isInternalPath(path: string): boolean {
     // v1.2.0：AI 对话历史是插件数据，绝不能被当成章节统计 / 快照 / 补全索引
     if (isAiChatPath(path)) return true
+    // v1.7.0：AI 数据目录（分析报告等）同样是插件产物，排除出章节/统计/补全
+    if (isAiDataPath(path)) return true
     return this.internalRoots().some(
       (root) => path === root || path.startsWith(root + '/')
     )
