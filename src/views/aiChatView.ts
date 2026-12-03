@@ -6,6 +6,7 @@ import {
   chatCompleteStream, AiRequestAbortedError,
   type ChatMessage, type AiChatSession
 } from '../aiClient'
+import { isAiChatPath } from '../utils/aiChatPath'
 import {
   buildAlwaysRules, buildOutputRules, wrapDataBlock,
   buildSkillsText, buildGlobalIndex, buildScopeRules,
@@ -51,7 +52,7 @@ const CONTEXT_MESSAGES = 20
  *
  * 纯对话：输入 → 发请求 → 显示回答。不改写小说笔记；
  * v1.4.0 起按范围读库（当前文档 / 全库），v1.5.0 起互联网档可启用联网搜索、发送后可手动中断。
- * 历史全量保存在库根「AI对话/」一会话一 md（**md 是唯一真源**），
+ * 历史全量保存在「AI数据/AI对话/」一会话一 md（**md 是唯一真源**），
  * data.json 只留当前会话指针 aiChatActiveId。
  * 发请求时只取最近 CONTEXT_MESSAGES 条作滑动上下文，避免 token 无限增长。
  *
@@ -101,7 +102,7 @@ export class AiChatView extends ItemView {
   private memorySuggestionNote = ''
   /** 最近一次渲染的话题 id；切换话题时清空上一话题的提案/压缩候选 */
   private renderedSessionId = ''
-  /** 记忆压缩候选（四分区正文），确认后才替换 AI记忆.md */
+  /** 记忆压缩候选（四分区正文），确认后才替换 AI数据/AI记忆.md */
   private memoryCompression: string | null = null
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
@@ -278,7 +279,7 @@ export class AiChatView extends ItemView {
     ]
     for (const p of candidates) {
       if (!p) continue
-      if (this.plugin.isInternalPath(p) || p.startsWith('AI对话/')) continue
+      if (this.plugin.isInternalPath(p) || isAiChatPath(p)) continue
       const f = this.app.vault.getAbstractFileByPath(p)
       if (f instanceof TFile && f.extension === 'md') return f.path
     }
@@ -370,7 +371,7 @@ export class AiChatView extends ItemView {
   /** 弹出文件选择器，手动指定「当前文档」 */
   private pickDoc(): void {
     const files = this.app.vault.getMarkdownFiles().filter(
-      (f) => !this.plugin.isInternalPath(f.path) && !f.path.startsWith('AI对话/')
+      (f) => !this.plugin.isInternalPath(f.path) && !isAiChatPath(f.path)
     )
     const modal = new AiDocPickerModal(this.app, files, (file) => {
       this.plugin.data.aiScopeDocPath = file.path
@@ -517,7 +518,7 @@ export class AiChatView extends ItemView {
     this.collapseTopicPanel()
     this.renderAll()
     this.inputEl.focus()
-    new Notice('已开启新话题，旧话题仍在「AI对话/」文件夹里')
+    new Notice('已开启新话题，旧话题仍在「AI数据/AI对话/」文件夹里')
   }
 
   private async deleteCurrent(): Promise<void> {
@@ -616,7 +617,7 @@ export class AiChatView extends ItemView {
       } else {
         box.createSpan({
           cls: 'mazi-ai-mem-suggest-title',
-          text: '本轮没有值得写入记忆的新内容（可继续对话或手动编辑 AI记忆.md）'
+          text: '本轮没有值得写入记忆的新内容（可继续对话或手动编辑 AI数据/AI记忆.md）'
         })
       }
     }

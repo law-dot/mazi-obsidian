@@ -1,9 +1,12 @@
-import { Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath, AI_CHAT_FOLDER } from './utils/aiChatPath'
-import { isAiDataPath, AI_DATA_FOLDER } from './utils/aiPaths'
+import {
+  isAiDataPath, AI_DATA_FOLDER, AI_MEMORY_FILE,
+  LEGACY_AI_CHAT_FOLDER, LEGACY_AI_MEMORY_FILE, ensureFolder
+} from './utils/aiPaths'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
 import { DictionaryStore } from './dictionaryStore'
@@ -186,6 +189,8 @@ export interface PluginData {
   aiScopeDocManual?: boolean
   /** v1.6.0：各会话的早期对话摘要（按会话 id），md 仍是对话唯一真源 */
   aiChatSummaries?: Record<string, AiChatSummary>
+  /** v1.9.0：AI 产物是否已从库根迁入 AI数据/（对话+记忆，只做一次，成功才写） */
+  aiDataMigratedV2?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -207,7 +212,8 @@ export default class MaziPlugin extends Plugin {
     aiScope: 'vault',
     aiScopeDocPath: '',
     aiScopeDocManual: false,
-    aiChatSummaries: {}
+    aiChatSummaries: {},
+    aiDataMigratedV2: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -244,6 +250,8 @@ export default class MaziPlugin extends Plugin {
   private readonly warnedSystemFiles = new Set<string>()
   /** AI 对话历史迁移的 in-flight 去重：定时器与视图打开可能同时触发 */
   private aiChatMigration: Promise<void> | null = null
+  /** v1.9.0：AI 数据目录迁移的 in-flight 去重 */
+  private aiDataMigration: Promise<void> | null = null
   /**
    * v1.4.1：用户最近一次打开的库内正文笔记路径（运行期内存，不落 data.json）。
    * AI「当前文档」档靠它自动定位——打开 AI 面板时 getActiveFile() 往往已是面板本身，
@@ -374,7 +382,7 @@ export default class MaziPlugin extends Plugin {
       if (this._unloaded || !file?.path) return
       if (file.extension && file.extension !== 'md') return
       if (this.isInternalPath(file.path)) return
-      if (file.path.startsWith('AI对话/')) return
+      if (isAiChatPath(file.path)) return
       this.lastOpenedNotePath = file.path
     }
     this.registerEvent(
@@ -422,9 +430,8 @@ export default class MaziPlugin extends Plugin {
       () => normalizeVaultPath(this.data.settings.systemRoot || ''),
       () => this.data.settings.hideSystemFolder === true,
       () => this.warnSystemFolderClick(),
-      // v1.5.1：AI 对话历史目录跟随同一个开关隐藏（默认关闭，仍可在库内搜索）
-      // v1.7.0：AI 数据目录（分析报告等）一并隐藏
-      () => [normalizeVaultPath(AI_CHAT_FOLDER), normalizeVaultPath(AI_DATA_FOLDER)]
+      // v1.9.0：AI 产物已全部收进 AI数据/（对话、记忆、分析报告），隐藏开关只需列这一个根
+      () => [normalizeVaultPath(AI_DATA_FOLDER)]
     )
 
     // 补全索引：启动后构建一次，卡片或常用语变化时延迟重建
@@ -453,6 +460,8 @@ export default class MaziPlugin extends Plugin {
       this.later(() => void this.migrateSnowflakeBoardV2(), 9000)
       // v1.2.0：AI 对话历史从 data.json 迁到库根「AI对话/」一会话一 md
       this.later(() => void this.migrateAiChatToMd(), 10000)
+      // v1.9.0：AI 产物统一迁入 AI数据/（对话+记忆），排在 md 迁移之后
+      this.later(() => void this.migrateAiDataV2(), 11000)
       // 应用「在文件管理器隐藏系统数据目录」开关（文件树此时已渲染）
       this.applySystemFolderVisibility()
     })
@@ -1974,12 +1983,114 @@ export default class MaziPlugin extends Plugin {
       await this.savePluginData()
       if (created > 0) {
         new Notice(
-          `码字助手：已把 ${created} 段 AI 历史对话保存到库内「AI对话/」文件夹，可直接搜索查看`,
+          `码字助手：已把 ${created} 段 AI 历史对话保存为库内 md，可直接搜索查看`,
           8000
         )
       }
     } catch (err) {
       console.error('[mazi] AI 对话历史迁移失败', err)
+    }
+  }
+
+  /**
+   * v1.9.0：把库根 `AI对话/` 与 `AI记忆.md` 迁入 `AI数据/`（对话→AI数据/AI对话，
+   * 记忆→AI数据/AI记忆.md，仅当配置仍是旧默认值时）。
+   *
+   * 安全策略：
+   * - 单飞（aiDataMigration 字段防重入）+ 幂等（marker 成功后只跑一次）；
+   * - 先复制全部文件到新路径并逐字节校验，全部成功后才把旧文件移进回收站（可恢复，不硬删）；
+   * - 任何一步失败都不写 marker，旧文件保持不动，下次启动重试；
+   * - 目标已存在时跳过创建（上次部分迁移的残留），但仍参与校验与旧文件清理；
+   * - 用户自定义记忆路径（非旧默认值）一律不动，尊重用户。
+   */
+  async migrateAiDataV2(): Promise<void> {
+    if (this.aiDataMigration) return this.aiDataMigration
+    this.aiDataMigration = this.doMigrateAiDataV2()
+    return this.aiDataMigration
+  }
+
+  private async doMigrateAiDataV2(): Promise<void> {
+    if (this._unloaded || this.data.aiDataMigratedV2) return
+
+    const legacyChat = this.app.vault.getAbstractFileByPath(LEGACY_AI_CHAT_FOLDER)
+    const memoryRaw = (this.data.settings.aiMemoryPath || '').trim()
+    const memoryIsLegacy = !memoryRaw || memoryRaw === LEGACY_AI_MEMORY_FILE
+    const legacyMemory = memoryIsLegacy
+      ? this.app.vault.getAbstractFileByPath(LEGACY_AI_MEMORY_FILE)
+      : null
+
+    // 没有可迁移的东西：直接打标记，省得每次启动都检查
+    if (!(legacyChat instanceof TFolder) && !(legacyMemory instanceof TFile)) {
+      this.data.aiDataMigratedV2 = true
+      await this.savePluginData()
+      return
+    }
+
+    const copiedLegacy: TFile[] = []
+    try {
+      // 1) 确保目标目录逐级存在
+      await ensureFolder(this.app, AI_CHAT_FOLDER)
+
+      // 2) 复制对话 md，逐个校验内容一致
+      if (legacyChat instanceof TFolder) {
+        for (const child of [...legacyChat.children]) {
+          if (!(child instanceof TFile) || child.extension !== 'md') continue
+          const targetPath = `${AI_CHAT_FOLDER}/${child.name}`
+          const existing = this.app.vault.getAbstractFileByPath(targetPath)
+          const content = await this.app.vault.read(child)
+          if (existing instanceof TFile) {
+            const back = await this.app.vault.read(existing)
+            if (back !== content) throw new Error(`目标文件已存在且内容不同：${targetPath}`)
+          } else {
+            const created = await this.app.vault.create(targetPath, content)
+            const back = await this.app.vault.read(created)
+            if (back !== content) throw new Error(`复制校验失败：${targetPath}`)
+          }
+          copiedLegacy.push(child)
+        }
+      }
+
+      // 3) 复制记忆文件（仅配置仍指向旧默认位置时）
+      if (legacyMemory instanceof TFile) {
+        const existing = this.app.vault.getAbstractFileByPath(AI_MEMORY_FILE)
+        const content = await this.app.vault.read(legacyMemory)
+        if (existing instanceof TFile) {
+          const back = await this.app.vault.read(existing)
+          if (back !== content) throw new Error(`记忆目标已存在且内容不同：${AI_MEMORY_FILE}`)
+        } else {
+          const created = await this.app.vault.create(AI_MEMORY_FILE, content)
+          const back = await this.app.vault.read(created)
+          if (back !== content) throw new Error(`记忆复制校验失败：${AI_MEMORY_FILE}`)
+        }
+      }
+
+      // 4) 全部复制+校验成功，才把旧文件移进回收站（可恢复）
+      for (const file of copiedLegacy) {
+        await this.app.fileManager.trashFile(file)
+      }
+      if (legacyMemory instanceof TFile) {
+        await this.app.fileManager.trashFile(legacyMemory)
+      }
+      // 旧对话目录若已空，也一并移入回收站（只删空目录，不碰里面残留的非 md 文件）
+      if (legacyChat instanceof TFolder && legacyChat.children.length === 0) {
+        await this.app.fileManager.trashFile(legacyChat)
+      }
+
+      // 5) 同步配置：默认记忆路径改写为新值；marker 落盘
+      if (memoryIsLegacy && legacyMemory instanceof TFile) {
+        this.data.settings.aiMemoryPath = AI_MEMORY_FILE
+      }
+      this.data.aiDataMigratedV2 = true
+      await this.savePluginData()
+
+      const n = copiedLegacy.length + (legacyMemory instanceof TFile ? 1 : 0)
+      if (n > 0) {
+        new Notice(`码字助手：已把 ${n} 个 AI 产物迁入「AI数据/」，原文件已移入回收站（可恢复）`, 8000)
+      }
+    } catch (err) {
+      // 失败不写 marker：旧文件仍在，下次启动重试；新文件保留（幂等跳过，不会重复）
+      console.error('[mazi] AI 数据目录迁移失败', err)
+      new Notice(`码字助手：AI 数据迁移未完成，原文件保持不变，下次启动重试（${(err as Error).message}）`, 8000)
     }
   }
 

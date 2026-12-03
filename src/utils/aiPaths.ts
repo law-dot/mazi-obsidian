@@ -1,11 +1,12 @@
 /**
- * AI 生成数据的统一目录（v1.7.0）。
+ * AI 生成数据的统一目录（v1.7.0 起，v1.9.0 完成全量迁移）。
  *
- * 目标：库根 `AI数据/` 作为一切 AI 产物的容器——分析报告、未来的对话、
- * 记忆、规则快照等，都放这里，避免散落在库根到处都是。
+ * 库根 `AI数据/` 是一切 AI 产物的唯一容器：分析报告、对话历史、项目记忆、
+ * 未来可能的规则快照等都放这里，不再散落库根。
  *
- * 本版只把「一致性分析报告」放进来；已有的 `AI对话/` 与 `AI记忆.md`
- * **暂不迁移**（保持向后兼容），路径集中在本文件，方便后续一次性迁移。
+ * v1.9.0：原库根 `AI对话/` 与 `AI记忆.md` 已迁入本目录；迁移是一次性、
+ * 带备份与内容校验的（见 main.ts migrateAiDataV2），旧路径仅作识别兼容。
+ * 所有路径常量集中在本文件，禁止在别处硬编码这些字面量。
  */
 import type { App } from 'obsidian'
 
@@ -13,6 +14,13 @@ import type { App } from 'obsidian'
 export const AI_DATA_FOLDER = 'AI数据'
 /** 一致性分析报告目录 */
 export const AI_REPORT_FOLDER = `${AI_DATA_FOLDER}/分析报告`
+/** AI 对话历史目录（v1.9.0 从库根「AI对话」迁入） */
+export const AI_CHAT_FOLDER = `${AI_DATA_FOLDER}/AI对话`
+/** AI 项目记忆文件（v1.9.0 从库根「AI记忆.md」迁入） */
+export const AI_MEMORY_FILE = `${AI_DATA_FOLDER}/AI记忆.md`
+/** 迁移前的旧路径常量，仅供识别与迁移读取，不用于新写入 */
+export const LEGACY_AI_CHAT_FOLDER = 'AI对话'
+export const LEGACY_AI_MEMORY_FILE = 'AI记忆.md'
 
 /** 判断路径是否属于 AI 数据目录（兼容首尾斜杠 / Windows 分隔符） */
 export function isAiDataPath(path: string): boolean {

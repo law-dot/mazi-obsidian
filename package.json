@@ -1,6 +1,6 @@
 {
   "name": "mazi-obsidian",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "长篇小说结构化写作助手：章节树、大纲、设定卡片与 AI 对话",
   "main": "main.js",
   "scripts": {

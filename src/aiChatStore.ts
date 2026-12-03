@@ -2,11 +2,12 @@ import { App, TFile, TFolder } from 'obsidian'
 import type { AiChatSession, ChatMessage } from './aiClient'
 import { SerialQueue } from './utils/serialQueue'
 import { AI_CHAT_FOLDER } from './utils/aiChatPath'
+import { ensureFolder } from './utils/aiPaths'
 
 /**
- * AI 对话历史存储（v1.2.0）
+ * AI 对话历史存储（v1.2.0；v1.9.0 起目录迁到 `AI数据/AI对话/`）
  *
- * 一会话一个 Markdown 文件，固定在库根 `AI对话/`：
+ * 一会话一个 Markdown 文件，固定在 AI 数据目录内：
  * - 文件是**唯一真源**；data.json 只留当前会话指针 aiChatActiveId。
  * - 人可读：frontmatter 记标题/时间/模型，正文 `## 我` / `## AI` 分段。
  * - 机器可解析：每段标题后紧跟 `<!-- mazi-ai-msg:user|assistant -->` 锚点，
@@ -143,10 +144,8 @@ export class AiChatStore {
   }
 
   private async ensureFolder(): Promise<void> {
-    const path = this.folderPath()
-    const found = this.app.vault.getAbstractFileByPath(path)
-    if (found instanceof TFolder) return
-    await this.app.vault.createFolder(path)
+    // v1.9.0：新路径有两级（AI数据/AI对话），必须逐级创建，不能一次 createFolder
+    await ensureFolder(this.app, this.folderPath())
   }
 
   /** 列出全部会话（按 updatedAt 倒序）；只读，不进写队列 */

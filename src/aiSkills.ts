@@ -150,9 +150,9 @@ const ABILITY_SKILLS: AiSkill[] = [
     body: `【长会话记忆回查 · 已开放】会话变长时，最近 20 条之外的旧消息会滑出上下文，但不会真的消失。
 - 优先依据本轮注入的【项目记忆】（作者长期设定/偏好/禁忌）与【本话题早期对话摘要】回答；不要把最近几句话当唯一依据。
 - 作者问「之前/刚才/上次/你记不记得」或问题涉及很早以前定下的设定时，优先查看本轮注入的【早期对话回查】片段；它是插件从当前话题历史消息里按关键词检索出来的。
-- 【历史话题检索】来自库内 AI对话/*.md；跨话题找旧结论时以它为准，不要把不同话题的内容混成同一件事。
+- 【历史话题检索】来自库内 AI数据/AI对话/*.md；跨话题找旧结论时以它为准，不要把不同话题的内容混成同一件事。
 - 如果这些资料里也没有答案，就明确说「现有记忆/历史里没有找到」，请作者指定话题或手动打开对应 md；绝不要凭印象编造旧约定。
-- 项目记忆是长期真源；历史对话是当时记录。两者冲突时，以作者在「AI记忆.md」里确认过的结论为准。`
+- 项目记忆是长期真源；历史对话是当时记录。两者冲突时，以作者在「AI数据/AI记忆.md」里确认过的结论为准。`
   }
 ]
 
@@ -264,7 +264,7 @@ export function buildSessionRecallContext(
 }
 
 /**
- * 跨话题历史检索：扫 AI对话/*.md，按关键词取旧结论片段。
+ * 跨话题历史检索：扫 AI数据/AI对话/*.md，按关键词取旧结论片段。
  * 只在作者明确要求回查时调用，避免每轮全库扫描。
  */
 export async function buildVaultHistoryContext(
@@ -299,7 +299,7 @@ export async function buildVaultHistoryContext(
   if (!scored.length) return ''
   scored.sort((a, b) => b.score - a.score)
   const lines = scored.slice(0, 5).map((x) => `【${x.title}】${x.body}`)
-  const text = `【历史话题检索（AI对话/*.md）】\n${lines.join('\n')}`
+  const text = `【历史话题检索（AI数据/AI对话/*.md）】\n${lines.join('\n')}`
   return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 

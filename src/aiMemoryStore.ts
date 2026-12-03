@@ -7,6 +7,7 @@ import {
   type ChatMessage
 } from './aiClient'
 import { SerialQueue } from './utils/serialQueue'
+import { AI_MEMORY_FILE, LEGACY_AI_MEMORY_FILE } from './utils/aiPaths'
 import { escapeDataDelimiter } from './aiSkills'
 
 /** 记忆文件的读→改→写全部走队列，防与用户编辑/其它写入并发覆盖 */
@@ -62,10 +63,16 @@ const SUMMARY_INPUT_LIMIT = 6000
 /** 单条消息在摘要请求里保留的最大长度（完整章节会被截断） */
 const SUMMARY_MSG_CHARS = 800
 
-/** 记忆文件路径（库内相对路径） */
+/**
+ * 记忆文件路径（库内相对路径）。
+ * v1.9.0：默认值迁到 `AI数据/AI记忆.md`；若用户设过自定义路径则照旧尊重。
+ * 迁移逻辑会把「仍是旧默认值」的配置同步改写，但这里也兼容旧值兜底，
+ * 防止迁移未跑（如用户直接覆盖安装）时读不到记忆。
+ */
 export function memoryPath(plugin: MaziPlugin): string {
   const raw = (plugin.data.settings.aiMemoryPath || '').trim()
-  return raw || 'AI记忆.md'
+  if (!raw || raw === LEGACY_AI_MEMORY_FILE) return AI_MEMORY_FILE
+  return raw
 }
 
 /** 逐级创建父目录；已存在则跳过 */

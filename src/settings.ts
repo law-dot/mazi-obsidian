@@ -185,7 +185,7 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   aiTemperature: 0.3,
   aiMaxOutputTokens: 1800,
   aiMemoryEnabled: true,
-  aiMemoryPath: 'AI记忆.md',
+  aiMemoryPath: 'AI数据/AI记忆.md',
   aiSummaryEnabled: true,
   aiMemoryAutoSuggest: true,
   aiWriteOutlineL1: false,
@@ -330,8 +330,8 @@ export class MaziSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName('在文件管理器中隐藏系统数据目录')
       .setDesc(
-        '默认关闭（数据仍可同步、可查看）。开启后左侧文件树不再显示该系统目录，' +
-          '以及库根的「AI对话」历史目录；这些文件仍保留在库内、仍可被搜索，需要查看时关掉开关即可。' +
+          '默认关闭（数据仍可同步、可查看）。开启后左侧文件树不再显示该系统目录，' +
+          '以及「AI数据」目录（含 AI对话、记忆、分析报告）；这些文件仍保留在库内、仍可被搜索，需要查看时关掉开关即可。' +
           '此功能依赖 Obsidian 文件树结构，客户端升级后失效会自动跳过。'
       )
       .addToggle((toggle) =>
@@ -1057,7 +1057,7 @@ export class MaziSettingTab extends PluginSettingTab {
       text:
         '项目记忆是一份库内 Markdown，每次对话都会注入，用来记住你的长期偏好、文风禁忌、既定设定和已否决的方案；' +
         '会话摘要只在该话题的早期消息滑出上下文（最近 20 条）后才会生成。' +
-        '会话变长后，如果你问到「之前/上次/记不记得」，插件会自动回查当前话题的早期消息和 AI对话/*.md 历史话题；' +
+        '会话变长后，如果你问到「之前/上次/记不记得」，插件会自动回查当前话题的早期消息和 AI数据/AI对话/*.md 历史话题；' +
         '记忆变长时还会给出压缩候选，确认后才替换。这些资料不做向量化，只按文本拼进 system，成本可控且随时可以手改。'
     })
 
@@ -1075,13 +1075,13 @@ export class MaziSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('记忆文件路径')
-      .setDesc('库内相对路径，默认 AI记忆.md；也可以指向你自己的长期设定笔记。')
+      .setDesc('库内相对路径，默认 AI数据/AI记忆.md；也可以指向你自己的长期设定笔记。')
       .addText((text) => {
         text.inputEl.style.width = '240px'
-        text.setPlaceholder('AI记忆.md')
-        text.setValue(this.plugin.data.settings.aiMemoryPath || 'AI记忆.md')
+        text.setPlaceholder('AI数据/AI记忆.md')
+        text.setValue(this.plugin.data.settings.aiMemoryPath || 'AI数据/AI记忆.md')
         text.onChange((value) => {
-          this.plugin.data.settings.aiMemoryPath = value.trim() || 'AI记忆.md'
+          this.plugin.data.settings.aiMemoryPath = value.trim() || 'AI数据/AI记忆.md'
           this.save()
         })
       })
@@ -1117,7 +1117,7 @@ export class MaziSettingTab extends PluginSettingTab {
       .setName('AI 自动提议写入记忆')
       .setDesc(
         '每轮 AI 回复后，额外调一次模型判断本轮是否有值得记住的偏好/设定/禁忌，最多提议 3 条。' +
-          '不会自动写入，需要你点「确认写入」按钮才会追加到 AI记忆.md 对应分区（去重）。' +
+          '不会自动写入，需要你点「确认写入」按钮才会追加到记忆文件对应分区（去重）。' +
           '提案失败静默跳过。默认开启。'
       )
       .addToggle((toggle) =>
