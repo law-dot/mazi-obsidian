@@ -3984,3 +3984,78 @@ input.mazi-ai-search-input:focus {
 }
 .mazi-ai-thinking-label { margin-left: 6px; font-size: 12px; color: var(--text-faint); }
 .mazi-ai-thinking .mazi-ai-bubble { display: inline-flex; align-items: center; }
+
+/* ===== v1.6.1 AI 记忆提案 ===== */
+.mazi-ai-mem-suggest {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  border: 1px dashed var(--background-modifier-border);
+  font-size: 12px;
+  color: var(--text-normal);
+  line-height: 1.5;
+}
+.mazi-ai-mem-suggest-title {
+  font-weight: 600;
+  color: var(--text-faint);
+  display: block;
+  margin-bottom: 4px;
+}
+.mazi-ai-mem-suggest-list {
+  margin: 0 0 6px 16px;
+  padding: 0;
+  list-style: disc;
+}
+.mazi-ai-mem-suggest-tag {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.mazi-ai-mem-suggest-btns {
+  display: flex;
+  gap: 6px;
+}
+.mazi-ai-mem-suggest-btns button {
+  padding: 2px 10px;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mazi-ai-mem-confirm {
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+.mazi-ai-mem-confirm:hover {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.mazi-ai-mem-skip {
+  background: transparent;
+  border: none;
+  color: var(--text-faint);
+}
+.mazi-ai-mem-skip:hover {
+  color: var(--text-normal);
+}
+
+/* ===== 边写边压缩候选 ===== */
+.mazi-ai-mem-compress {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--background-modifier-border);
+}
+.mazi-ai-mem-compress-preview {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  line-height: 1.5;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  color: var(--text-normal);
+}

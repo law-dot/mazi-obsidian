@@ -1,5 +1,6 @@
 import { requestUrl } from 'obsidian'
 import { AiRequestAbortedError, WEB_SOURCES_HEADING } from './aiClient'
+import { escapeDataDelimiter } from './aiSkills'
 
 /**
  * 网页检索层（v1.5.3）
@@ -380,21 +381,42 @@ export function buildSearchContext(
 ): string {
   const head = `=== 联网检索结果（引擎：${providerLabel(provider)}；插件实时检索）===`
   if (error) {
-    return `${head}\n（${error}。本轮没有拿到外部资料，请如实说明，不要凭记忆编造来源、报告名或数据。）`
+    return `${head}\n（${escapeDataDelimiter(error)}。本轮没有拿到外部资料，请如实说明，不要凭记忆编造来源、报告名或数据。）`
   }
   if (!hits.length) {
     return `${head}\n（本轮没有检索到网页结果。请如实说明，不要编造来源。）`
   }
   const lines = hits.map((hit, i) => {
-    const snippet = hit.snippet ? `\n摘要：${hit.snippet.slice(0, 300)}` : ''
-    return `[ref_${i + 1}] ${hit.title}\nURL：${hit.url}${snippet}`
+    const title = escapeDataDelimiter(hit.title.slice(0, 200))
+    const url = escapeDataDelimiter(hit.url.slice(0, 500))
+    const snippet = hit.snippet
+      ? `\n摘要：${escapeDataDelimiter(hit.snippet.slice(0, 300))}`
+      : ''
+    return `[ref_${i + 1}] ${title}\nURL：${url}${snippet}`
   })
   return `${head}\n${lines.join('\n\n')}`
 }
 
+/** 回答里是否真的引用了本轮存在的 ref_N（只看模型原文，不把插件清单算进去） */
+export function hasCitedSource(text: string, hitCount: number): boolean {
+  if (!text || hitCount <= 0) return false
+  const re = /\[(?:来源：\s*)?ref[_-]?(\d+)\]/gi
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const n = Number(m[1])
+    if (Number.isInteger(n) && n >= 1 && n <= hitCount) return true
+  }
+  return false
+}
+
 /** 回答末尾由插件追加的来源清单（模型无权编写这部分） */
-export function buildSourcesList(hits: SearchHit[]): string {
+export function buildSourcesList(hits: SearchHit[], cited = true): string {
   if (!hits.length) return ''
-  const lines = hits.map((hit, i) => `- [ref_${i + 1}] ${hit.title}：${hit.url}`)
-  return `\n\n---\n${WEB_SOURCES_HEADING}\n${lines.join('\n')}`
+  const lines = hits.map((hit, i) =>
+    `- [ref_${i + 1}] ${escapeDataDelimiter(hit.title)}：${escapeDataDelimiter(hit.url)}`
+  )
+  const heading = cited
+    ? WEB_SOURCES_HEADING
+    : `${WEB_SOURCES_HEADING}（回答未显式引用，供核对）`
+  return `\n\n---\n${heading}\n${lines.join('\n')}`
 }

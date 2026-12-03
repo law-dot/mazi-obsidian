@@ -1,6 +1,7 @@
 import { Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
+import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath, AI_CHAT_FOLDER } from './utils/aiChatPath'
 import { CharacterStore } from './store'
 import { ForeshadowingStore } from './foreshadowingStore'
@@ -140,7 +141,7 @@ const PATH_SETTING_KEYS = [
   'dictionaryRoot', 'eventRoot', 'sceneRoot', 'itemRoot', 'characterStateFile',
   'writingStatsFile', 'inspirationFile', 'todoFile', 'beatSheetFile',
   'recycleBinRoot', 'snapshotRoot', 'exportRoot', 'mapRoot', 'snippetFile',
-  'projectRoot', 'systemRoot'
+  'projectRoot', 'systemRoot', 'aiMemoryPath'
 ] as const
 
 export interface PluginData {
@@ -182,6 +183,8 @@ export interface PluginData {
   aiScopeDocPath?: string
   /** 是否手动指定过；true 时不再自动跟随。点「恢复自动跟随」会清掉 */
   aiScopeDocManual?: boolean
+  /** v1.6.0：各会话的早期对话摘要（按会话 id），md 仍是对话唯一真源 */
+  aiChatSummaries?: Record<string, AiChatSummary>
 }
 
 export default class MaziPlugin extends Plugin {
@@ -202,7 +205,8 @@ export default class MaziPlugin extends Plugin {
     aiChatMigratedToMd: false,
     aiScope: 'vault',
     aiScopeDocPath: '',
-    aiScopeDocManual: false
+    aiScopeDocManual: false,
+    aiChatSummaries: {}
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -345,6 +349,8 @@ export default class MaziPlugin extends Plugin {
       () => this.outlineNoteDirPath()
     )
     this.aiChatStore = new AiChatStore(this.app)
+    // v1.6.0：项目记忆文件不存在时按模板创建；关闭记忆则不主动建文件
+    if (this.data.settings.aiMemoryEnabled) void ensureMemoryFile(this)
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
     this.mapStore = new MapStore(
       this.app,
@@ -821,6 +827,22 @@ export default class MaziPlugin extends Plugin {
       id: 'open-ai-chat',
       name: '打开 AI 助手',
       callback: () => void this.activateView(VIEW_TYPE_AI_CHAT, 'right')
+    })
+
+    // v1.6.0：打开（必要时创建）项目记忆文件
+    this.addCommand({
+      id: 'open-ai-memory',
+      name: '打开 AI 记忆文件',
+      callback: () => {
+        void (async () => {
+          const file = await ensureMemoryFile(this)
+          if (!file) {
+            new Notice('记忆文件创建失败，请检查设置里的路径')
+            return
+          }
+          await this.app.workspace.getLeaf(false).openFile(file)
+        })()
+      }
     })
 
     // 导出当前卷（基于当前激活的章节文件所在卷）
@@ -1439,7 +1461,8 @@ export default class MaziPlugin extends Plugin {
       aiChatMigratedToMd: saved?.aiChatMigratedToMd === true,
       aiScope: saved?.aiScope ?? 'vault',
       aiScopeDocPath: saved?.aiScopeDocPath ?? '',
-      aiScopeDocManual: saved?.aiScopeDocManual === true
+      aiScopeDocManual: saved?.aiScopeDocManual === true,
+      aiChatSummaries: saved?.aiChatSummaries ?? {}
     }
     this.cleanSettings()
   }

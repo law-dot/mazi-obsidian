@@ -7,13 +7,22 @@ import {
   type ChatMessage, type AiChatSession
 } from '../aiClient'
 import {
-  buildAlwaysRules, buildOutputRules, DATA_BOUNDARY_RULES,
+  buildAlwaysRules, buildOutputRules, wrapDataBlock,
   buildSkillsText, buildGlobalIndex, buildScopeRules,
-  buildDocumentContext, buildRetrievalContext, SCOPE_LABELS, type AiScope
+  buildDocumentContext, buildRetrievalContext,
+  buildSessionRecallContext, buildVaultHistoryContext, isRecallRequest,
+  SCOPE_LABELS, type AiScope
 } from '../aiSkills'
 import {
-  searchWeb, buildSearchContext, buildSourcesList, providerLabel, type SearchHit
+  searchWeb, buildSearchContext, buildSourcesList, hasCitedSource,
+  providerLabel, type SearchHit
 } from '../searchClient'
+import {
+  readMemory, buildMemorySection, summarizeSession,
+  generateMemorySuggestion, applyMemorySuggestions,
+  generateMemoryCompression, applyMemoryCompression,
+  type MemorySuggestion
+} from '../aiMemoryStore'
 
 export const VIEW_TYPE_AI_CHAT = 'mazi-ai-chat'
 
@@ -79,6 +88,18 @@ export class AiChatView extends ItemView {
   private thinkingEl: HTMLElement | null = null
   /** v1.5.1：本轮联网回答未附可核验来源时，指向那条消息，供气泡加「未核验」标注（不写进 md） */
   private noSourceMsg: ChatMessage | null = null
+  /** v1.6.1：最近一轮 AI 回复的记忆提案状态
+   *  null = 还没跑 / 已被忽略清空
+   *  { status: 'empty', text } = 跑过了但没新内容
+   *  { status: 'ok', items } = 有提案
+   */
+  private memorySuggestions: MemorySuggestion[] | null = null
+  private memorySuggestionStatus: 'empty' | 'ok' | 'fail' | null = null
+  private memorySuggestionNote = ''
+  /** 最近一次渲染的话题 id；切换话题时清空上一话题的提案/压缩候选 */
+  private renderedSessionId = ''
+  /** 记忆压缩候选（四分区正文），确认后才替换 AI记忆.md */
+  private memoryCompression: string | null = null
 
   constructor(leaf: WorkspaceLeaf, plugin: MaziPlugin) {
     super(leaf)
@@ -513,12 +534,23 @@ export class AiChatView extends ItemView {
   private renderMessages(): void {
     this.listEl.empty()
     this.thinkingEl = null
-    const messages = this.current()?.messages ?? []
+    const current = this.current()
+    const messages = current?.messages ?? []
+    const activeId = current?.id ?? ''
+    // 提案/压缩候选只对「当前渲染的这一轮」有意义，切到任何别的话题都要清掉
+    if (activeId !== this.renderedSessionId) {
+      this.renderedSessionId = activeId
+      this.memorySuggestions = null
+      this.memorySuggestionStatus = null
+      this.memorySuggestionNote = ''
+      this.memoryCompression = null
+    }
     if (messages.length === 0) {
       const empty = this.listEl.createDiv({ cls: 'mazi-ai-empty' })
       empty.textContent = '还没有消息。发一句「你好」试试是否跑通。'
       return
     }
+    const lastMsg = messages[messages.length - 1]
     for (const m of messages) {
       const isUser = m.role === 'user'
       const row = this.listEl.createDiv({
@@ -543,8 +575,120 @@ export class AiChatView extends ItemView {
           text: '本轮未附可核验来源，回答可能含模型推测，请自行核实'
         })
       }
+      // 最后一条 AI 回复后挂记忆提案 / 压缩候选
+      if (!isUser && m === lastMsg &&
+          (this.memorySuggestionStatus !== null || this.memoryCompression)) {
+        this.renderMemorySuggestion(body)
+      }
     }
     this.scrollToBottom()
+  }
+
+  /** 在最后一条 AI 气泡尾部渲染记忆提案 / 压缩候选 */
+  private renderMemorySuggestion(body: HTMLElement): void {
+    const box = body.createDiv({ cls: 'mazi-ai-mem-suggest' })
+    if (this.memorySuggestionStatus !== null) {
+      if (this.memorySuggestionStatus === 'ok' && this.memorySuggestions?.length) {
+        box.createSpan({ cls: 'mazi-ai-mem-suggest-title', text: 'AI 提议写入记忆：' })
+        const listEl = box.createEl('ul', { cls: 'mazi-ai-mem-suggest-list' })
+        for (const s of this.memorySuggestions) {
+          const li = listEl.createEl('li')
+          li.createSpan({ cls: 'mazi-ai-mem-suggest-tag', text: `[${s.section}]` })
+          li.createSpan({ text: ` ${s.item}` })
+        }
+        const btnRow = box.createDiv({ cls: 'mazi-ai-mem-suggest-btns' })
+        const confirmBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-confirm', text: '确认写入' })
+        const skipBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-skip', text: '忽略' })
+        confirmBtn.addEventListener('click', () => void this.confirmMemorySuggestions())
+        skipBtn.addEventListener('click', () => void this.dismissMemorySuggestions())
+      } else if (this.memorySuggestionStatus === 'fail') {
+        box.createSpan({
+          cls: 'mazi-ai-mem-suggest-title',
+          text: '记忆提案请求失败（不影响本轮回答）'
+        })
+        if (this.memorySuggestionNote) {
+          box.createSpan({ text: `：${this.memorySuggestionNote}` })
+        }
+      } else {
+        box.createSpan({
+          cls: 'mazi-ai-mem-suggest-title',
+          text: '本轮没有值得写入记忆的新内容（可继续对话或手动编辑 AI记忆.md）'
+        })
+      }
+    }
+    // 边写边压缩：候选只展示前 600 字，确认后才整体替换四个分区
+    if (this.memoryCompression) {
+      const cmp = box.createDiv({ cls: 'mazi-ai-mem-compress' })
+      cmp.createSpan({
+        cls: 'mazi-ai-mem-suggest-title',
+        text: '记忆已变长，AI 生成了压缩候选：'
+      })
+      const preview = cmp.createEl('pre', { cls: 'mazi-ai-mem-compress-preview' })
+      preview.textContent = this.memoryCompression.slice(0, 600) +
+        (this.memoryCompression.length > 600 ? '\n…（确认后写入完整版本）' : '')
+      const row = cmp.createDiv({ cls: 'mazi-ai-mem-suggest-btns' })
+      const confirm = row.createEl('button', { cls: 'mazi-ai-mem-confirm', text: '确认压缩' })
+      const skip = row.createEl('button', { cls: 'mazi-ai-mem-skip', text: '暂不压缩' })
+      confirm.addEventListener('click', () => void this.confirmMemoryCompression())
+      skip.addEventListener('click', () => void this.dismissMemoryCompression())
+    }
+  }
+
+  /** 用户确认压缩候选：写入四个分区，frontmatter/说明段保持不变 */
+  private async confirmMemoryCompression(): Promise<void> {
+    const candidate = this.memoryCompression
+    if (!candidate) return
+    try {
+      const ok = await applyMemoryCompression(this.plugin, candidate)
+      new Notice(ok ? '记忆已压缩并写入' : '压缩候选无效，未改动记忆文件')
+    } catch (err) {
+      new Notice(`压缩写入失败：${(err as Error).message}`, 6000)
+      return
+    }
+    this.dismissMemoryCompression()
+  }
+
+  private dismissMemoryCompression(): void {
+    this.memoryCompression = null
+    this.renderMessages()
+  }
+
+  /** v1.6.1：用户点「确认写入」→ 调安全 merge，然后清空提案并重新 render */
+  private async confirmMemorySuggestions(): Promise<void> {
+    const suggestions = this.memorySuggestions
+    if (!suggestions) return
+    try {
+      const { added, skipped } = await applyMemorySuggestions(this.plugin, suggestions)
+      if (added > 0) {
+        new Notice(
+          `已写入 ${added} 条记忆${skipped > 0 ? `（${skipped} 条已存在被跳过）` : ''}`
+        )
+      } else if (skipped > 0) {
+        new Notice(`${skipped} 条都已存在，未新增`)
+      }
+    } catch (err) {
+      new Notice(`写入记忆失败：${(err as Error).message}`, 6000)
+      return
+    }
+    this.dismissMemorySuggestions()
+  }
+
+  /** v1.6.1：用户点「忽略」或切换会话 → 清空 pending 提案并重新 render */
+  private dismissMemorySuggestions(): Promise<void> {
+    this.memorySuggestions = null
+    this.memorySuggestionStatus = null
+    this.memorySuggestionNote = ''
+    this.renderMessages()
+    return Promise.resolve()
+  }
+
+  /** v1.6.1：关键词 fallback —— 用户明确说要记住时，即使模型没返回也让用户手动触发 */
+  private keywordHintForMemory(text: string): MemorySuggestion | null {
+    const match = text.match(/(?:记住|写进记忆|写入记忆|记下来|记一笔|存一下|记到\s*AI记忆|保存一下|记一下)([^，。！？,.!?；;\n]{2,40})/)
+    if (!match) return null
+    const hint = match[1].trim()
+    if (!hint) return null
+    return { section: '作者偏好', item: `用户要求记住：${hint}` }
   }
 
   /**
@@ -652,6 +796,46 @@ export class AiChatView extends ItemView {
     try {
       const key =
         this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
+      // v1.6.0 记忆：项目记忆每轮注入；早期消息滑出上下文后压成摘要
+      const memoryText = s.aiMemoryEnabled ? await readMemory(this.plugin) : ''
+      let summaryText = ''
+      const storedSummary = this.plugin.data.aiChatSummaries?.[session.id]
+      const covered = storedSummary?.covered ?? 0
+      // 本轮之后仍留在滑动窗口内的是最后 CONTEXT_MESSAGES 条（不含当前问题）
+      const keepFrom = Math.max(0, session.messages.length - 1 - CONTEXT_MESSAGES)
+      if (s.aiSummaryEnabled) {
+        if (keepFrom - covered >= 6) {
+          const next = await summarizeSession(
+            this.plugin,
+            session,
+            covered,
+            keepFrom,
+            {
+              apiBaseUrl: s.aiBaseUrl,
+              model: s.aiModel,
+              temperature: s.aiTemperature,
+              maxOutputTokens: s.aiMaxOutputTokens
+            },
+            key,
+            this.abortController.signal
+          )
+          if (next) {
+            this.plugin.data.aiChatSummaries = {
+              ...(this.plugin.data.aiChatSummaries ?? {}),
+              [session.id]: { text: next, covered: keepFrom, updatedAt: Date.now() }
+            }
+            await this.plugin.savePluginData()
+            summaryText = next
+          } else if (storedSummary?.text) {
+            // 摘要失败时沿用上一版，别让模型彻底失忆
+            summaryText = storedSummary.text
+          }
+        } else if (storedSummary?.text) {
+          summaryText = storedSummary.text
+        }
+      }
+      // 摘要期间用户点了中断：本轮直接结束，不进入正式请求
+      if (this.abortController?.signal.aborted) throw new AiRequestAbortedError()
       // 滑动上下文：只带最近 N 条历史 + 当前问题；历史本身全量保留在 md
       const history = session.messages.slice(-(CONTEXT_MESSAGES + 1), -1)
       // 兜底：若打开时索引未构建成功，发送前再试一次
@@ -723,10 +907,27 @@ export class AiChatView extends ItemView {
           buildSearchContext(searchHits, searchProvider, searchError)
         ].filter(Boolean).join('\n\n')
       }
-      // v1.5.1：资料一律包在 <<<DATA>>> 里并前置边界声明，防止正文里形似指令的句子被当命令执行
-      const dataSection = dataBlock
-        ? `${DATA_BOUNDARY_RULES}\n\n<<<DATA>>>\n${dataBlock}\n<<<END DATA>>>`
+      // 长会话记忆回查：早期消息回查 + 跨话题历史检索，和项目记忆/摘要一起统一包进资料块
+      const recall = isRecallRequest(text)
+      const sessionRecall = keepFrom > 0 && (recall || !!summaryText)
+        ? buildSessionRecallContext(session, text, keepFrom)
         : ''
+      let vaultHistory = ''
+      if (recall) {
+        try {
+          vaultHistory = await buildVaultHistoryContext(this.plugin, text, session.id)
+        } catch {
+          vaultHistory = ''
+        }
+      }
+      const memorySection = buildMemorySection(memoryText)
+      const summarySection = summaryText
+        ? `【本话题早期对话摘要（供接续）】\n${summaryText}`
+        : ''
+      const combinedData = [
+        memorySection, summarySection, sessionRecall, vaultHistory, dataBlock
+      ].filter(Boolean).join('\n\n')
+      const dataSection = wrapDataBlock(combinedData)
       const systemContent = [
         rules,
         buildScopeRules(scope, lockedName, webEnabled),
@@ -758,14 +959,15 @@ export class AiChatView extends ItemView {
       if (this.abortController?.signal.aborted) {
         throw new AiRequestAbortedError()
       }
-      // 来源清单由插件追加，模型无权编写；检索为空/失败时挂「未核验」标注
+      // 来源清单由插件追加；模型没真的引用 ref 时也要标「未核验」，不能只因检索成功就算有来源
+      const cited = webEnabled && hasCitedSource(reply, searchHits.length)
       const assistantMsg: ChatMessage = {
         role: 'assistant',
         content: webEnabled && searchHits.length
-          ? reply + buildSourcesList(searchHits)
+          ? reply + buildSourcesList(searchHits, cited)
           : reply
       }
-      if (webEnabled && !searchHits.length) this.noSourceMsg = assistantMsg
+      if (webEnabled && (!searchHits.length || !cited)) this.noSourceMsg = assistantMsg
       session.messages.push(assistantMsg)
       session.updatedAt = Date.now()
       // 一次事务把 user + assistant 写进 md，避免失败时留下半截对话
@@ -778,6 +980,72 @@ export class AiChatView extends ItemView {
         s.aiModel,
         newTitle
       )
+      // v1.6.1：回复落盘后，尝试生成记忆提案——失败给状态提示但不阻断本轮
+      this.memorySuggestions = null
+      this.memorySuggestionStatus = null
+      this.memorySuggestionNote = ''
+      if (s.aiMemoryEnabled && s.aiMemoryAutoSuggest) {
+        // 关键词 fallback：用户明确说要记住，先挂一个兜底条目
+        const keyword = this.keywordHintForMemory(text)
+        try {
+          const before = session.messages.slice(
+            Math.max(0, session.messages.length - 4),
+            -1
+          )
+          const suggestions = await generateMemorySuggestion(
+            this.plugin,
+            {
+              apiBaseUrl: s.aiBaseUrl,
+              model: s.aiModel,
+              temperature: s.aiTemperature,
+              maxOutputTokens: s.aiMaxOutputTokens
+            },
+            key,
+            text,
+            assistantMsg.content,
+            before,
+            this.abortController.signal
+          )
+          const merged = [...suggestions]
+          // 关键词命中但模型没覆盖 → 额外加一条兜底（让用户至少能手动触发确认）
+          if (keyword && !suggestions.some((s) => s.item.includes(keyword.item.replace('用户要求记住：', '').slice(0, 4)))) {
+            merged.push(keyword)
+          }
+          if (merged.length) {
+            this.memorySuggestions = merged
+            this.memorySuggestionStatus = 'ok'
+          } else {
+            this.memorySuggestionStatus = 'empty'
+          }
+        } catch (err) {
+          // 模型层失败：用关键词兜底 + 显示失败提示
+          if (keyword) {
+            this.memorySuggestions = [keyword]
+            this.memorySuggestionStatus = 'ok'
+          } else {
+            this.memorySuggestionStatus = 'fail'
+            this.memorySuggestionNote = (err as Error).message
+          }
+        }
+      }
+      // 边写边压缩：记忆膨胀后自动生成四分区候选，等作者确认再替换
+      if (s.aiMemoryEnabled && !this.abortController?.signal.aborted) {
+        try {
+          this.memoryCompression = await generateMemoryCompression(
+            this.plugin,
+            {
+              apiBaseUrl: s.aiBaseUrl,
+              model: s.aiModel,
+              temperature: s.aiTemperature,
+              maxOutputTokens: s.aiMaxOutputTokens
+            },
+            key,
+            this.abortController?.signal
+          )
+        } catch {
+          this.memoryCompression = null
+        }
+      }
     } catch (err) {
       const aborted = err instanceof AiRequestAbortedError
       if (!aborted) new Notice(`请求失败：${(err as Error).message}`, 8000)

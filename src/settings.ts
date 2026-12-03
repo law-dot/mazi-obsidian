@@ -2,6 +2,7 @@ import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
 import { chatComplete, isLocalEndpoint } from './aiClient'
+import { ensureMemoryFile } from './aiMemoryStore'
 import { ProjectWizardModal } from './ui/projectWizardModal'
 import { ResetProjectModal } from './ui/resetProjectModal'
 import {
@@ -108,6 +109,19 @@ export interface MaziSettings {
   aiTemperature: number
   /** 单次最大输出 token */
   aiMaxOutputTokens: number
+  // ===== AI 记忆（v1.6.0）=====
+  /** 是否把项目记忆文件注入每轮对话 */
+  aiMemoryEnabled: boolean
+  /** 项目记忆文件路径（库内相对路径） */
+  aiMemoryPath: string
+  /** 长对话滑出上下文后，是否额外调一次模型生成早期对话摘要 */
+  aiSummaryEnabled: boolean
+  /** AI 每轮回复后自动生成「记忆提案」等待你确认写入（默认开启，写入仍需确认） */
+  aiMemoryAutoSuggest: boolean
+  /** 预留：将来开放卷大纲概要/情节/状态的 L1 自动落库，当前未实现 */
+  aiWriteOutlineL1: boolean
+  /** 预留：将来开放角色/场景/物品/伏笔的 L2 候选确认落库，当前未实现 */
+  aiWriteCardsL2: boolean
   // ===== 联网搜索（v1.5.0 → v1.5.3 插件侧检索）=====
   /** 是否允许互联网档启用联网搜索。默认关闭，关闭时任何档位都不联网 */
   aiWebEnabled: boolean
@@ -170,6 +184,12 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   aiSecretName: 'mazi-ai-key',
   aiTemperature: 0.3,
   aiMaxOutputTokens: 1800,
+  aiMemoryEnabled: true,
+  aiMemoryPath: 'AI记忆.md',
+  aiSummaryEnabled: true,
+  aiMemoryAutoSuggest: true,
+  aiWriteOutlineL1: false,
+  aiWriteCardsL2: false,
   aiWebEnabled: false,
   aiWebProvider: 'sogou',
   aiTavilySecretName: 'mazi-tavily-key',
@@ -1028,6 +1048,113 @@ export class MaziSettingTab extends PluginSettingTab {
             btn.setButtonText('测试')
           }
         })
+      )
+
+    // ===== AI 记忆（v1.6.0）=====
+    containerEl.createEl('h3', { text: 'AI 记忆（防止多轮后失忆）' })
+    containerEl.createEl('div', {
+      cls: 'mazi-settings-intro',
+      text:
+        '项目记忆是一份库内 Markdown，每次对话都会注入，用来记住你的长期偏好、文风禁忌、既定设定和已否决的方案；' +
+        '会话摘要只在该话题的早期消息滑出上下文（最近 20 条）后才会生成。' +
+        '会话变长后，如果你问到「之前/上次/记不记得」，插件会自动回查当前话题的早期消息和 AI对话/*.md 历史话题；' +
+        '记忆变长时还会给出压缩候选，确认后才替换。这些资料不做向量化，只按文本拼进 system，成本可控且随时可以手改。'
+    })
+
+    new Setting(containerEl)
+      .setName('启用项目记忆')
+      .setDesc('关闭后不注入记忆文件，也不会自动创建它。默认开启。')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.data.settings.aiMemoryEnabled === true)
+          .onChange((value) => {
+            this.plugin.data.settings.aiMemoryEnabled = value
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('记忆文件路径')
+      .setDesc('库内相对路径，默认 AI记忆.md；也可以指向你自己的长期设定笔记。')
+      .addText((text) => {
+        text.inputEl.style.width = '240px'
+        text.setPlaceholder('AI记忆.md')
+        text.setValue(this.plugin.data.settings.aiMemoryPath || 'AI记忆.md')
+        text.onChange((value) => {
+          this.plugin.data.settings.aiMemoryPath = value.trim() || 'AI记忆.md'
+          this.save()
+        })
+      })
+      .addButton((btn) =>
+        btn.setButtonText('打开').onClick(async () => {
+          // 先落盘再创建，避免刚改完路径就点「打开」拿到旧值
+          await this.plugin.savePluginData()
+          const file = await ensureMemoryFile(this.plugin)
+          if (!file) {
+            new Notice('记忆文件创建失败，请检查路径是否合法')
+            return
+          }
+          await this.app.workspace.getLeaf(false).openFile(file)
+        })
+      )
+
+    new Setting(containerEl)
+      .setName('启用会话摘要')
+      .setDesc(
+        '某话题的早期消息累计滑出上下文 6 条以上时，额外调用一次模型把旧消息压缩成摘要（≤300 字），' +
+          '之后每轮与项目记忆一起注入。失败会静默跳过，不影响正常回答。默认开启。'
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.data.settings.aiSummaryEnabled === true)
+          .onChange((value) => {
+            this.plugin.data.settings.aiSummaryEnabled = value
+            this.save()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName('AI 自动提议写入记忆')
+      .setDesc(
+        '每轮 AI 回复后，额外调一次模型判断本轮是否有值得记住的偏好/设定/禁忌，最多提议 3 条。' +
+          '不会自动写入，需要你点「确认写入」按钮才会追加到 AI记忆.md 对应分区（去重）。' +
+          '提案失败静默跳过。默认开启。'
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.data.settings.aiMemoryAutoSuggest === true)
+          .onChange((value) => {
+            this.plugin.data.settings.aiMemoryAutoSuggest = value
+            this.save()
+          })
+      )
+
+    // ===== AI 写权限：逐步开放，先预留开关 =====
+    containerEl.createEl('h3', { text: 'AI 写权限（预留开关）' })
+    containerEl.createEl('div', {
+      cls: 'mazi-settings-intro',
+      text:
+        '写权限按级别逐步开放。当前只开放「记忆文件」：AI 给提案、你点确认后由插件写入；' +
+        '其它范围先预留开关且固定关闭，当前版本不会执行，后续实现后才会生效。' +
+        '正文、雪花卡、大纲笔记行、块ID 与卷章删除属于人工独占范围，不提供自动写入。'
+    })
+
+    new Setting(containerEl)
+      .setName('L1：自动更新卷大纲状态')
+      .setDesc('预留（未实现）。将来用于概要/情节/状态与 frontmatter 自动落库，当前固定关闭。')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(false)
+          .setDisabled(true)
+      )
+
+    new Setting(containerEl)
+      .setName('L2：设定卡候选确认写入')
+      .setDesc('预留（未实现）。将来用于角色/场景/物品/事件/伏笔的候选确认落库，当前固定关闭。')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(false)
+          .setDisabled(true)
       )
 
     // ===== 联网搜索（v1.5.3 插件侧检索）=====
