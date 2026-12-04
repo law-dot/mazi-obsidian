@@ -6,10 +6,14 @@ import { renderChapterLinks } from '../utils/chapterLinks'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { AiCharacterCandidateModal } from '../ui/aiCharacterCandidateModal'
 import { AiRequestAbortedError, type AiClientConfig } from '../aiClient'
+import type { ChapterMeta } from '../chapterMetaStore'
 import {
   buildCharacterActions,
-  extractCharactersFromChapter,
-  resolveCurrentChapter
+  extractCharactersFromChapters,
+  resolveCurrentChapter,
+  sliceChapters,
+  type ChapterProgress,
+  type ExtractStep
 } from '../aiCharacterExtractor'
 
 export const VIEW_TYPE_CARDS = 'mazi-character-cards'
@@ -33,6 +37,11 @@ export class CardsView extends ItemView {
   private aiExtracting = false
   private aiExtractAbort: AbortController | null = null
   private aiExtractBtn: HTMLButtonElement | null = null
+  /** v1.11.0：章节列表与提取选择 */
+  private chapters: ChapterMeta[] = []
+  private selectedChapterPath = ''
+  private extractStep: ExtractStep = 5
+  private progressEl: HTMLElement | null = null
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
     super(leaf)
@@ -66,7 +75,13 @@ export class CardsView extends ItemView {
 
   private async rebuildIndex(): Promise<void> {
     const metas = await this.plugin.chapterMetaStore.scan()
+    this.chapters = metas
     this.reverseIndex = buildReverseIndex(metas)
+    // 默认选中当前章；用户手动改过且仍有效则保留
+    if (!this.selectedChapterPath || !metas.some((m) => m.file.path === this.selectedChapterPath)) {
+      const current = await resolveCurrentChapter(this.plugin)
+      this.selectedChapterPath = current?.file.path ?? metas[0]?.file.path ?? ''
+    }
   }
 
   async onClose(): Promise<void> {
@@ -169,13 +184,61 @@ export class CardsView extends ItemView {
 
     const aiExtract = actions.createEl('button', { cls: 'mazi-ai-extract-button' })
     this.aiExtractBtn = aiExtract
-    aiExtract.setAttribute('aria-label', 'AI 提取当前章角色')
-    aiExtract.setAttribute('title', '从当前打开的正文章节提取角色；再次点击可停止')
+    aiExtract.setAttribute('aria-label', 'AI 提取角色')
+    aiExtract.setAttribute('title', '从选定章节起按步进提取角色；运行中再次点击可停止')
     aiExtract.addEventListener('click', () => void this.runAiCharacterExtract())
     this.updateAiExtractButton()
 
     const create = actions.createEl('button', { cls: 'mod-cta', text: '新建角色' })
     create.addEventListener('click', () => this.plugin.openCharacter(null))
+
+    // v1.11.0：章节选择 + 步进 + 进度状态区，单独一行，避免挤占筛选工具栏
+    const aiBar = parent.createDiv({ cls: 'mazi-ai-extract-bar' })
+    const chapterSelect = aiBar.createEl('select', {
+      cls: 'dropdown mazi-ai-extract-chapter',
+      attr: { 'aria-label': '选择提取起始章节' }
+    })
+    chapterSelect.createEl('option', { text: '章节：自动（当前章）', attr: { value: '' } })
+    for (const chapter of this.chapters) {
+      const label = `${chapter.volume} · ${chapter.chapter}`
+      const option = chapterSelect.createEl('option', { text: label, attr: { value: chapter.file.path } })
+      if (chapter.file.path === this.selectedChapterPath) option.selected = true
+    }
+    chapterSelect.addEventListener('change', () => { this.selectedChapterPath = chapterSelect.value })
+
+    const stepSelect = aiBar.createEl('select', {
+      cls: 'dropdown mazi-ai-extract-step',
+      attr: { 'aria-label': '提取步进' }
+    })
+    const steps: { value: ExtractStep; text: string }[] = [
+      { value: 1, text: '每次 1 章' },
+      { value: 5, text: '每次 5 章' },
+      { value: 10, text: '每次 10 章' },
+      { value: 'all', text: '全部章节' }
+    ]
+    for (const step of steps) {
+      const option = stepSelect.createEl('option', { text: step.text, attr: { value: String(step.value) } })
+      if (step.value === this.extractStep) option.selected = true
+    }
+    stepSelect.addEventListener('change', () => {
+      const raw = stepSelect.value
+      this.extractStep = raw === 'all' ? 'all' : (Number(raw) as ExtractStep)
+    })
+
+    this.progressEl = aiBar.createDiv({ cls: 'mazi-ai-extract-progress' })
+    this.setProgressText('选择起始章节与步进，点「✦ AI 提取角色」开始', false)
+  }
+
+  /** v1.11.0：进度状态区——圆点跳动动画 + 阶段文字 */
+  private setProgressText(text: string, active: boolean): void {
+    if (!this.progressEl) return
+    this.progressEl.empty()
+    this.progressEl.classList.toggle('is-active', active)
+    const dots = this.progressEl.createSpan({ cls: 'mazi-ai-extract-dots' })
+    dots.createSpan()
+    dots.createSpan()
+    dots.createSpan()
+    this.progressEl.createSpan({ cls: 'mazi-ai-extract-progress-text', text })
   }
 
   private updateAiExtractButton(): void {
@@ -184,7 +247,19 @@ export class CardsView extends ItemView {
     this.aiExtractBtn.classList.toggle('is-busy', this.aiExtracting)
   }
 
-  /** v1.10.0：当前文档单章提取 → 候选清单 → 用户确认 → 新建/补充角色卡 */
+  /** v1.11.0：把单章进度回执翻译成进度状态区文字 */
+  private describeProgress(p: ChapterProgress): string {
+    const head = `第 ${p.index}/${p.total} 章 · ${p.chapter}`
+    switch (p.stage) {
+      case 'reading': return `${head} · 正在读取正文…`
+      case 'requesting': return `${head} · 正在请求 AI…`
+      case 'parsing': return `${head} · 正在解析结果…`
+      case 'done': return `${head} · 已完成`
+      case 'failed': return `${head} · 跳过（${p.error ?? '失败'}）`
+    }
+  }
+
+  /** v1.11.0：选定章起按步进批量提取 → 跨章合并候选 → 用户确认 → 新建/补充角色卡 */
   private async runAiCharacterExtract(): Promise<void> {
     if (this.aiExtracting) {
       this.aiExtractAbort?.abort()
@@ -205,32 +280,49 @@ export class CardsView extends ItemView {
       return
     }
 
+    // 章节列表可能还没扫描完（刚打开视图），按需补一次
+    if (this.chapters.length === 0) await this.rebuildIndex()
+    // 未手动选章时回退到当前章；仍无则提示
+    let startPath = this.selectedChapterPath
+    if (!startPath) {
+      startPath = (await resolveCurrentChapter(this.plugin))?.file.path ?? ''
+    }
+    const chapters = sliceChapters(this.chapters, startPath, this.extractStep)
+    if (chapters.length === 0) {
+      new Notice('没有可提取的正文章节：请先在下拉里选一章，或打开一个正文章节')
+      return
+    }
+
     const controller = new AbortController()
     this.aiExtracting = true
     this.aiExtractAbort = controller
     this.updateAiExtractButton()
+    this.setProgressText(`准备提取 ${chapters.length} 章…`, true)
     try {
-      const chapter = await resolveCurrentChapter(this.plugin)
-      if (!chapter) {
-        new Notice('请先打开一个正文章节，再使用「AI 提取角色」')
-        return
-      }
       const config: AiClientConfig = {
         apiBaseUrl: s.aiBaseUrl,
         model: s.aiModel,
         temperature: Math.min(s.aiTemperature, 0.3),
         maxOutputTokens: s.aiMaxOutputTokens
       }
-      const result = await extractCharactersFromChapter(
+      const result = await extractCharactersFromChapters(
         this.plugin,
         config,
         key,
-        chapter,
-        { signal: controller.signal }
+        chapters,
+        {
+          signal: controller.signal,
+          onProgress: (p) => this.setProgressText(this.describeProgress(p), true)
+        }
       )
-      if (result.truncated) {
-        new Notice('本章正文较长，已按段落截断供 AI 读取；可分段核对候选')
-      }
+      const parts = [
+        `提取完成：${result.processedChapters}/${result.totalChapters} 章`,
+        `${result.candidates.length} 条候选（跨章已合并）`
+      ]
+      if (result.failedChapters) parts.push(`${result.failedChapters} 章失败已跳过`)
+      if (result.truncatedChapters) parts.push(`${result.truncatedChapters} 章正文截断`)
+      this.setProgressText(parts.join(' · '), false)
+
       const { actions, skipped } = buildCharacterActions(
         result.candidates,
         this.plugin.store.list()
@@ -239,17 +331,23 @@ export class CardsView extends ItemView {
         new Notice(`未提取到可新建或补充的角色候选${skipped ? `；已略过 ${skipped} 条无新信息的已登记角色` : ''}`)
         return
       }
+      const scope = chapters.length === 1
+        ? chapters[0].chapter
+        : `${chapters[0].chapter} 起 ${chapters.length} 章`
       new AiCharacterCandidateModal(
         this.plugin,
-        chapter.chapter,
+        scope,
         actions,
         skipped
       ).open()
     } catch (err) {
       if (err instanceof AiRequestAbortedError) {
+        this.setProgressText('已停止 AI 角色提取', false)
         new Notice('已停止 AI 角色提取')
       } else {
-        new Notice(`AI 角色提取失败：${(err as Error).message}`)
+        const message = (err as Error).message
+        this.setProgressText(`提取失败：${message}`, false)
+        new Notice(`AI 角色提取失败：${message}`)
         console.error('[mazi] AI 角色提取失败', err)
       }
     } finally {

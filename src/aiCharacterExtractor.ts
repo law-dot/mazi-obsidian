@@ -14,7 +14,7 @@ import type MaziPlugin from './main'
 import type { ChapterMeta } from './chapterMetaStore'
 import type { Character, CharacterDraft, Relation } from './types'
 import { EMPTY_DRAFT } from './types'
-import { chatComplete, type AiClientConfig, type ChatMessage } from './aiClient'
+import { chatComplete, AiRequestAbortedError, type AiClientConfig, type ChatMessage } from './aiClient'
 import { DATA_BOUNDARY_RULES, wrapDataBlock } from './aiSkills'
 import { findSimilarNames } from './utils/nameSimilarity'
 
@@ -89,6 +89,92 @@ export interface ExtractResult {
   candidates: AiCharacterCandidate[]
   contextChars: number
   truncated: boolean
+}
+
+/** v1.11.0：逐章提取的阶段，供工具栏动画显示进度 */
+export type ExtractStage = 'reading' | 'requesting' | 'parsing' | 'done' | 'failed'
+/** v1.11.0：批量提取的单章进度回执 */
+export interface ChapterProgress {
+  index: number
+  total: number
+  chapter: string
+  stage: ExtractStage
+  error?: string
+}
+
+/** v1.11.0：步进档位（起始章往后取 N 章；'all' = 到最后） */
+export type ExtractStep = 1 | 5 | 10 | 'all'
+
+export interface BatchExtractResult {
+  candidates: AiCharacterCandidate[]
+  totalChapters: number
+  processedChapters: number
+  failedChapters: number
+  truncatedChapters: number
+  contextChars: number
+}
+
+/**
+ * v1.11.0：按起始章 + 步进切片章节。纯函数，便于自测。
+ * 起始章不存在时返回空数组；'all' 表示从起始章一直到末尾。
+ */
+export function sliceChapters(
+  metas: ChapterMeta[],
+  startPath: string,
+  step: ExtractStep
+): ChapterMeta[] {
+  const start = metas.findIndex((m) => m.file.path === startPath)
+  if (start < 0) return []
+  if (step === 'all') return metas.slice(start)
+  return metas.slice(start, start + step)
+}
+
+/**
+ * v1.11.0：跨章合并候选——同名或别名互相命中即视为同一人，字段取并集（不覆盖已有非空值），
+ * source 累积为「章A / 章B」。只按 name 精确去重不够（不同章可能用不同别称），故用别名交叉匹配。
+ */
+export function mergeCandidatesAcrossChapters(
+  candidates: AiCharacterCandidate[]
+): AiCharacterCandidate[] {
+  const groups: AiCharacterCandidate[] = []
+  for (const c of candidates) {
+    const keys = new Set([c.name, ...c.aliases].map(normName).filter(Boolean))
+    let hit = groups.find((g) => {
+      const gkeys = new Set([g.name, ...g.aliases].map(normName).filter(Boolean))
+      return [...keys].some((k) => gkeys.has(k))
+    })
+    if (!hit) {
+      groups.push({ ...c, aliases: [...c.aliases], tags: [...c.tags], relations: c.relations.map((r) => ({ ...r })), inferred: [...c.inferred] })
+      continue
+    }
+    // 名字取更规范的一个：若新候选名更长且命中名是本名别名，则换新名并把旧名降为别名
+    const hitNames = new Set([hit.name, ...hit.aliases].map(normName))
+    if (c.name && !hitNames.has(normName(c.name)) && c.name.length > hit.name.length) {
+      const old = hit.name
+      hit.name = c.name
+      if (old && !hit.aliases.includes(old)) hit.aliases.push(old)
+    }
+    for (const a of c.aliases) if (a && a !== hit.name && !hit.aliases.includes(a)) hit.aliases.push(a)
+    for (const t of c.tags) if (!hit.tags.includes(t)) hit.tags.push(t)
+    for (const f of c.inferred) if (!hit.inferred.includes(f)) hit.inferred.push(f)
+    for (const r of c.relations) {
+      if (!foundRelation(hit, r)) hit.relations.push({ ...r })
+    }
+    for (const f of ['gender', 'age', 'role', 'summary', 'want', 'need'] as const) {
+      if (!hit[f] && c[f]) hit[f] = c[f]
+    }
+    if (c.evidence && !hit.evidence.includes(c.evidence)) {
+      hit.evidence = `${hit.evidence} / ${c.evidence}`.slice(0, 180)
+    }
+    if (c.source && !hit.source.split(' / ').includes(c.source)) {
+      hit.source = hit.source ? `${hit.source} / ${c.source}` : c.source
+    }
+  }
+  return groups
+}
+
+function foundRelation(target: AiCharacterCandidate, rel: AiCharacterRelation): boolean {
+  return target.relations.some((x) => x.target === rel.target && x.type === rel.type)
 }
 
 /** v1.10.1：逐条写入回执，供候选面板显示，不必再让用户去开发者控制台找原因 */
@@ -474,8 +560,9 @@ export async function extractCharactersFromChapter(
   config: AiClientConfig,
   apiKey: string,
   chapter: ChapterMeta,
-  options: { signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal; onStage?: (stage: ExtractStage) => void } = {}
 ): Promise<ExtractResult> {
+  options.onStage?.('reading')
   const raw = await plugin.app.vault.cachedRead(chapter.file)
   const body = stripFrontmatter(raw).trim()
   const truncated = body.length > MAX_CHAPTER_CHARS
@@ -504,10 +591,61 @@ export async function extractCharactersFromChapter(
       content: `${wrapDataBlock(data)}\n\n请从上述资料里的【本章正文】提取角色，严格按系统规则输出 JSON 数组。`
     }
   ]
+  options.onStage?.('requesting')
   const reply = await chatComplete(config, apiKey, messages, { signal: options.signal })
+  options.onStage?.('parsing')
   const candidates = dedupeAiCharacterCandidates(parseAiCharacterCandidates(reply))
     .map((c) => ({ ...c, source: chapter.chapter }))
+  options.onStage?.('done')
   return { chapter, candidates, contextChars: data.length, truncated }
+}
+
+/**
+ * v1.11.0：批量逐章提取——按步进切片，逐章调用单章提取，单章失败跳过继续，
+ * 全程支持中断；跨章候选合并成一份清单。每章各阶段通过 onProgress 回报给工具栏动画。
+ */
+export async function extractCharactersFromChapters(
+  plugin: MaziPlugin,
+  config: AiClientConfig,
+  apiKey: string,
+  chapters: ChapterMeta[],
+  options: { signal?: AbortSignal; onProgress?: (p: ChapterProgress) => void } = {}
+): Promise<BatchExtractResult> {
+  const all: AiCharacterCandidate[] = []
+  let processed = 0
+  let failed = 0
+  let truncated = 0
+  let contextChars = 0
+  const total = chapters.length
+  for (let i = 0; i < total; i++) {
+    if (options.signal?.aborted) throw new AiRequestAbortedError()
+    const chapter = chapters[i]
+    try {
+      const result = await extractCharactersFromChapter(plugin, config, apiKey, chapter, {
+        signal: options.signal,
+        onStage: (stage) => options.onProgress?.({ index: i + 1, total, chapter: chapter.chapter, stage })
+      })
+      processed += 1
+      contextChars += result.contextChars
+      if (result.truncated) truncated += 1
+      all.push(...result.candidates)
+    } catch (err) {
+      if (err instanceof AiRequestAbortedError) throw err
+      failed += 1
+      options.onProgress?.({
+        index: i + 1, total, chapter: chapter.chapter, stage: 'failed',
+        error: err instanceof Error ? err.message : String(err)
+      })
+    }
+  }
+  return {
+    candidates: mergeCandidatesAcrossChapters(all),
+    totalChapters: total,
+    processedChapters: processed,
+    failedChapters: failed,
+    truncatedChapters: truncated,
+    contextChars
+  }
 }
 
 /** 用户勾选确认后写入；新建与补充都通过 CharacterStore（内部 SerialQueue）串行执行 */
