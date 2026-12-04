@@ -31,6 +31,8 @@ interface CardFilters {
  */
 export class CardsView extends ItemView {
   private filters: CardFilters = { query: '', gender: '', role: '', tag: '' }
+  /** v1.13.0：标签筛选栏默认收起为单行，避免标签多了占满面板 */
+  private tagsExpanded = false
   private renderTimer: number | null = null
   private reverseIndex: ReverseIndex = { byCharacter: new Map(), byScene: new Map(), byItem: new Map() }
   /** v1.10.0：当前章 AI 角色提取的运行状态，按钮兼作「停止」 */
@@ -150,7 +152,9 @@ export class CardsView extends ItemView {
     this.renderFacetSelect(bar, '性别', 'gender', uniqueOf(characters, (c) => c.gender))
     this.renderFacetSelect(bar, '定位', 'role', uniqueOf(characters, (c) => c.role))
 
-    const tagBar = bar.createDiv({ cls: 'mazi-tag-filter' })
+    const tagBar = bar.createDiv({
+      cls: `mazi-tag-filter${this.tagsExpanded ? ' is-expanded' : ''}`
+    })
     const tags = uniqueTags(characters)
     const allChip = tagBar.createEl('button', {
       cls: `mazi-chip${this.filters.tag ? '' : ' is-active'}`,
@@ -160,13 +164,27 @@ export class CardsView extends ItemView {
       this.filters.tag = ''
       this.render()
     })
-    for (const tag of tags) {
+    // 收起态：只显示当前选中的标签 chip（若有），其余靠展开按钮查看
+    const shownTags = this.tagsExpanded ? tags : tags.filter((t) => t === this.filters.tag)
+    for (const tag of shownTags) {
       const chip = tagBar.createEl('button', {
         cls: `mazi-chip${this.filters.tag === tag ? ' is-active' : ''}`,
         text: tag
       })
       chip.addEventListener('click', () => {
         this.filters.tag = this.filters.tag === tag ? '' : tag
+        this.render()
+      })
+    }
+    // 展开/收起切换按钮：标签少时不占位也可以收起，保持一致行为
+    if (tags.length > 0) {
+      const toggle = tagBar.createEl('button', {
+        cls: 'mazi-chip mazi-tag-toggle',
+        text: this.tagsExpanded ? `▴ 收起（${tags.length}）` : `▾ 标签（${tags.length}）`
+      })
+      toggle.setAttribute('aria-label', this.tagsExpanded ? '收起标签筛选' : '展开标签筛选')
+      toggle.addEventListener('click', () => {
+        this.tagsExpanded = !this.tagsExpanded
         this.render()
       })
     }
@@ -395,8 +413,10 @@ export class CardsView extends ItemView {
     card.style.setProperty('--mazi-accent', character.color)
     card.addEventListener('click', () => this.plugin.openCharacter(character))
 
-    const media = card.createDiv({ cls: 'mazi-card-media' })
     const avatarFile = this.plugin.store.resolveAvatar(character)
+    const media = card.createDiv({
+      cls: `mazi-card-media${avatarFile instanceof TFile ? ' has-avatar' : ''}`
+    })
     if (avatarFile instanceof TFile) {
       media.createEl('img', {
         attr: { src: this.app.vault.getResourcePath(avatarFile), alt: character.name }

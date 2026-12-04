@@ -127,10 +127,21 @@ body.theme-dark {
   height: 16px;
 }
 
+/* 标签筛选栏：默认收起为单行，避免大量标签占满面板；展开后可换行 */
 .mazi-tag-filter {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mazi-tag-filter.is-expanded {
+  flex-wrap: wrap;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 168px;
 }
 
 .mazi-chip {
@@ -149,6 +160,13 @@ body.theme-dark {
   background: var(--interactive-accent);
 }
 
+/* 标签展开/收起切换按钮：始终可见、不被挤出 */
+.mazi-tag-toggle {
+  flex-shrink: 0;
+  border-style: dashed;
+  white-space: nowrap;
+}
+
 .mazi-empty-state {
   display: flex;
   flex-direction: column;
@@ -160,19 +178,27 @@ body.theme-dark {
 }
 
 /* ========== 角色卡片 ========== */
+/* 网格：每列固定最小宽度，排不下自然换行；整网格滚动（卡片固定高，缩窄不再压扁） */
 .mazi-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-auto-rows: min-content;
   gap: 14px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 12px;
+  overflow-x: hidden;
+  align-content: start;
+  padding: 2px 2px 12px;
 }
 
+/* 卡片固定高度：头像栏 + 可滚动正文，面板再窄也保持同样高度 */
 .mazi-card {
+  --mazi-card-height: 248px;
   display: flex;
   flex-direction: column;
+  height: var(--mazi-card-height);
+  min-height: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background: var(--background-secondary);
@@ -186,22 +212,20 @@ body.theme-dark {
   transform: translateY(-2px);
 }
 
+/* 头像栏：固定高度，全部卡片统一。无头像=强调色底+首字；有头像=强调色边框 */
 .mazi-card-media {
   position: relative;
-  height: 150px;
-  background: var(--background-secondary-alt);
+  flex: 0 0 88px;
+  height: 88px;
+  overflow: hidden;
+  background: var(--mazi-accent, var(--interactive-accent));
 }
 
-/* 强调色色带：20px 纯色扁平色带 */
-.mazi-card-media::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 20px;
-  background: var(--mazi-accent, var(--interactive-accent));
-  pointer-events: none;
+/* 有头像：强调色做成头像边框，不再用底部色带 */
+.mazi-card-media.has-avatar {
+  background: var(--background-secondary-alt);
+  border: 3px solid var(--mazi-accent, var(--interactive-accent));
+  box-sizing: border-box;
 }
 
 .mazi-card-media img {
@@ -213,26 +237,29 @@ body.theme-dark {
   display: block;
 }
 
+/* 无头像：首字居中，强调色作背景，文字用高对比前景色 */
 .mazi-card-initial {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 42px;
-  color: var(--text-muted);
-  background: linear-gradient(
-    160deg,
-    var(--background-secondary-alt),
-    var(--background-secondary)
-  );
+  font-size: 40px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  background: var(--mazi-accent, var(--interactive-accent));
 }
 
+/* 正文区：占满剩余高度，内容超出时卡内滚动 */
 .mazi-card-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .mazi-card-head {
