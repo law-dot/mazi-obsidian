@@ -34,7 +34,9 @@ import {
   parseName
 } from '../utils/chapterNaming'
 import {
+  moveChapterToVolume,
   reorderChapterFiles,
+  reorderVolumeFolders,
   renumberWholeBook,
   type RenumberMode
 } from '../utils/chapterReorder'
@@ -378,6 +380,7 @@ export class ChapterTreeView extends ItemView {
   // 拖拽状态
   private draggedFile: TFile | null = null
   private dragSourceVolume: Volume | null = null
+  private draggedVolume: Volume | null = null
   private dropIndicator: HTMLDivElement | null = null
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
@@ -537,6 +540,24 @@ export class ChapterTreeView extends ItemView {
     const refreshBtn = mkBtn('⟳ 刷新')
     refreshBtn.addEventListener('click', () => this.scanAndRender())
 
+    const expandAllBtn = mkBtn('⊞ 全部展开')
+    expandAllBtn.title = '一键展开所有卷'
+    expandAllBtn.addEventListener('click', () => {
+      this.collapsed.clear()
+      for (const vol of this.volumes) vol.collapsed = false
+      this.render()
+    })
+
+    const collapseAllBtn = mkBtn('⊟ 全部收拢')
+    collapseAllBtn.title = '一键收拢所有卷'
+    collapseAllBtn.addEventListener('click', () => {
+      for (const vol of this.volumes) {
+        this.collapsed.add(vol.folder.path)
+        vol.collapsed = true
+      }
+      this.render()
+    })
+
     const renumberAllBtn = mkBtn('🔢 全书重新编号')
     renumberAllBtn.title = '按当前卷顺序与章顺序，统一重排卷序号与章节序号'
     renumberAllBtn.addEventListener('click', () => this.renumberBook())
@@ -568,16 +589,60 @@ export class ChapterTreeView extends ItemView {
 
   private renderVolume(parent: HTMLElement, vol: Volume): void {
     const row = parent.createDiv()
-    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 12px;'
+    row.draggable = true
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 12px;cursor:grab;border-radius:4px;'
+
+    // 卷拖拽排序（整卷移动，章节随卷文件夹一起走，不需要改章节名）
+    row.addEventListener('dragstart', (e) => {
+      // 从按钮开始拖的场景不成立，但保险起见跳过交互控件
+      if ((e.target as HTMLElement).closest('button')) {
+        e.preventDefault()
+        return
+      }
+      this.draggedVolume = vol
+      this.draggedFile = null
+      row.style.opacity = '0.4'
+      e.dataTransfer?.setData('text/plain', vol.folder.path)
+    })
+    row.addEventListener('dragend', () => {
+      row.style.opacity = '1'
+      this.clearDropIndicator()
+      this.draggedVolume = null
+    })
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      if (!this.draggedVolume || this.draggedVolume === vol) return
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      this.showDropIndicator(parent, row, before)
+    })
+    row.addEventListener('dragleave', (e) => {
+      if (!row.contains(e.relatedTarget as Node)) this.clearDropIndicator()
+    })
+    row.addEventListener('drop', (e) => {
+      e.preventDefault()
+      if (!this.draggedVolume || this.draggedVolume === vol) { this.clearDropIndicator(); return }
+      const rect = row.getBoundingClientRect()
+      const before = e.clientY < rect.top + rect.height / 2
+      const dragged = this.draggedVolume
+      this.clearDropIndicator()
+      void this.reorderVolumes(dragged, vol, before)
+    })
 
     const collapseBtn = row.createEl('button')
     collapseBtn.textContent = vol.collapsed ? '▶' : '▼'
     collapseBtn.style.cssText = 'width:22px;height:22px;font-size:11px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;flex-shrink:0;'
     collapseBtn.addEventListener('mouseenter', () => { collapseBtn.style.color = 'var(--interactive-accent)' })
     collapseBtn.addEventListener('mouseleave', () => { collapseBtn.style.color = 'var(--text-faint)' })
-    collapseBtn.addEventListener('click', () => {
-      if (vol.collapsed) this.collapsed.delete(vol.folder.path)
-      else this.collapsed.add(vol.folder.path)
+    collapseBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      // 同步两处状态：Set 是跨重扫的持久源，vol.collapsed 是本帧渲染依据。
+      // 之前只改 Set 就 render，vol.collapsed 仍是旧值，导致按钮看似无反应。
+      const next = !vol.collapsed
+      vol.collapsed = next
+      if (next) this.collapsed.add(vol.folder.path)
+      else this.collapsed.delete(vol.folder.path)
+      collapseBtn.textContent = next ? '▶' : '▼'
       this.render()
     })
 
@@ -655,8 +720,6 @@ export class ChapterTreeView extends ItemView {
     row.addEventListener('dragover', (e) => {
       e.preventDefault()
       if (!this.draggedFile || this.draggedFile === file) return
-      // 只允许同卷内排序
-      if (this.dragSourceVolume?.folder.path !== vol.folder.path) return
       const rect = row.getBoundingClientRect()
       const before = e.clientY < rect.top + rect.height / 2
       this.showDropIndicator(parent, row, before)
@@ -670,11 +733,17 @@ export class ChapterTreeView extends ItemView {
     row.addEventListener('drop', (e) => {
       e.preventDefault()
       if (!this.draggedFile || this.draggedFile === file) { this.clearDropIndicator(); return }
-      if (this.dragSourceVolume?.folder.path !== vol.folder.path) { this.clearDropIndicator(); return }
       const rect = row.getBoundingClientRect()
       const before = e.clientY < rect.top + rect.height / 2
-      this.reorderChapters(vol, this.draggedFile, file, before)
+      const dragged = this.draggedFile
+      const srcVol = this.dragSourceVolume
       this.clearDropIndicator()
+      if (srcVol && srcVol.folder.path !== vol.folder.path) {
+        // 跨卷：移动文件 + 迁移大纲设定 + 两卷分别重排
+        void this.moveChapterAcrossVolumes(srcVol, vol, dragged, file, before)
+      } else {
+        void this.reorderChapters(vol, dragged, file, before)
+      }
     })
 
     const bullet = row.createEl('span')
@@ -894,6 +963,74 @@ export class ChapterTreeView extends ItemView {
       await this.scanAndRender()
     } catch (err) {
       new Notice(`全书重编号失败：${(err as Error).message}`)
+      await this.scanAndRender()
+    }
+  }
+
+  /** 卷拖动排序：把 dragged 卷插到 target 卷的 before/after 位置，然后卷文件夹整体重排 */
+  private async reorderVolumes(dragged: Volume, target: Volume, before: boolean): Promise<void> {
+    const arr = [...this.volumes]
+    const from = arr.indexOf(dragged)
+    if (from < 0) return
+    arr.splice(from, 1)
+    const targetIdx = arr.indexOf(target)
+    if (targetIdx < 0) return
+    const insertIdx = before ? targetIdx : targetIdx + 1
+    arr.splice(insertIdx, 0, dragged)
+
+    const oldOrder = this.volumes.map((v) => v.folder.path).join('|')
+    const newOrder = arr.map((v) => v.folder.path).join('|')
+    if (oldOrder === newOrder) return
+
+    try {
+      await reorderVolumeFolders(
+        this.app,
+        arr.map((v) => v.folder)
+      )
+      new Notice('卷顺序已更新')
+      await this.scanAndRender()
+    } catch (err) {
+      new Notice(`卷排序失败：${(err as Error).message}`)
+      await this.scanAndRender()
+    }
+  }
+
+  /** 章节跨卷移动：构造目标卷插入顺序与源卷剩余，交给公共工具搬迁文件与大纲设定 */
+  private async moveChapterAcrossVolumes(
+    srcVol: Volume,
+    dstVol: Volume,
+    file: TFile,
+    target: TFile,
+    before: boolean
+  ): Promise<void> {
+    const targetArr = [...dstVol.chapters]
+    const targetIdx = targetArr.indexOf(target)
+    const insertIdx = targetIdx < 0 ? targetArr.length : before ? targetIdx : targetIdx + 1
+    targetArr.splice(insertIdx, 0, file)
+
+    const sourceRemaining = srcVol.chapters.filter((f) => f !== file)
+
+    // 起始序号：按当前卷首章的编号推断（全书连续模式的卷首 >1，每卷独立模式 = 1）
+    const firstOrder = (arr: TFile[]) =>
+      arr.length ? parseName(arr[0].basename).order || 1 : 1
+    const targetStartOrder = firstOrder(dstVol.chapters)
+    const sourceStartOrder = firstOrder(sourceRemaining)
+
+    try {
+      await moveChapterToVolume({
+        app: this.app,
+        file,
+        sourceFolder: srcVol.folder,
+        targetFolder: dstVol.folder,
+        targetOrdered: targetArr,
+        targetStartOrder,
+        sourceRemaining,
+        sourceStartOrder
+      })
+      new Notice('章节已移动到目标卷')
+      await this.scanAndRender()
+    } catch (err) {
+      new Notice(`跨卷移动失败：${(err as Error).message}`)
       await this.scanAndRender()
     }
   }
