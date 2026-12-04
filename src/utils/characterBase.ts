@@ -2,6 +2,9 @@ import { App, normalizePath, TFile } from 'obsidian'
 
 /** 角色库 .base 文件名（放在角色目录下） */
 export const CHARACTER_BASE_NAME = '角色库.base'
+/** v1.15.0：生成模板版本标记，用于升级旧版自动生成的 base */
+const BASE_TEMPLATE_VERSION = 'v1.15.0'
+const BASE_VERSION_LINE = `# mazi-template: ${BASE_TEMPLATE_VERSION}`
 
 /**
  * 生成角色库 .base 的 YAML 内容。
@@ -12,6 +15,7 @@ export const CHARACTER_BASE_NAME = '角色库.base'
 export function buildCharacterBaseYaml(): string {
   return [
     '# 由码字助手生成：角色库（Obsidian Bases）',
+    BASE_VERSION_LINE,
     '# 数据来自各角色笔记的 frontmatter，可直接在此表内编辑属性。',
     'filters:',
     '  and:',
@@ -19,12 +23,34 @@ export function buildCharacterBaseYaml(): string {
     'properties:',
     '  name:',
     '    displayName: 姓名',
+    '  weight:',
+    '    displayName: 角色权重',
+    '  heat:',
+    '    displayName: 热度',
+    '  role:',
+    '    displayName: 职业',
     '  gender:',
     '    displayName: 性别',
     '  age:',
     '    displayName: 年龄',
-    '  role:',
-    '    displayName: 定位',
+    '  personality:',
+    '    displayName: 性格',
+    '  ability:',
+    '    displayName: 能力',
+    '  faction:',
+    '    displayName: 派别',
+    '  appearance:',
+    '    displayName: 外貌',
+    '  voice:',
+    '    displayName: 说话风格',
+    '  secret:',
+    '    displayName: 秘密',
+    '  weakness:',
+    '    displayName: 弱点',
+    '  allegiance:',
+    '    displayName: 立场',
+    '  gear:',
+    '    displayName: 信物',
     '  tags:',
     '    displayName: 标签',
     '  aliases:',
@@ -41,9 +67,20 @@ export function buildCharacterBaseYaml(): string {
     '    order:',
     '      - file.name',
     '      - name',
+    '      - weight',
+    '      - heat',
+    '      - role',
     '      - gender',
     '      - age',
-    '      - role',
+    '      - personality',
+    '      - ability',
+    '      - faction',
+    '      - appearance',
+    '      - voice',
+    '      - secret',
+    '      - weakness',
+    '      - allegiance',
+    '      - gear',
     '      - tags',
     '      - aliases',
     '      - summary',
@@ -77,7 +114,17 @@ export async function ensureCharacterBase(app: App, characterFolder: string): Pr
   const folder = characterFolder.trim().replace(/^\/+|\/+$/g, '')
   const path = normalizePath(folder ? `${folder}/${CHARACTER_BASE_NAME}` : CHARACTER_BASE_NAME)
   const existing = app.vault.getAbstractFileByPath(path)
-  if (existing instanceof TFile) return existing
+  if (existing instanceof TFile) {
+    // v1.15.0：仅升级由本插件旧模板生成的 base（带 mazi-template 标记），
+    // 用户自建或大幅改写的 base 一律不碰。
+    const content = await app.vault.cachedRead(existing)
+    if (content.includes('# mazi-template:')) {
+      if (!content.includes(BASE_VERSION_LINE)) {
+        await app.vault.modify(existing, buildCharacterBaseYaml())
+      }
+    }
+    return existing
+  }
   await ensureFolder(app, folder)
   return await app.vault.create(path, buildCharacterBaseYaml())
 }

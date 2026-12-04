@@ -356,7 +356,19 @@ function toDraft(character: Character): CharacterDraft {
     relations: character.relations.map((r) => ({ ...r })),
     aliases: [...character.aliases],
     want: character.want,
-    need: character.need
+    need: character.need,
+    // v1.15.0：保留用户手填的扩展字段，避免 AI 补充时清空
+    personality: character.personality,
+    ability: character.ability,
+    faction: character.faction,
+    weight: [...character.weight],
+    heat: character.heat,
+    appearance: character.appearance,
+    voice: character.voice,
+    secret: character.secret,
+    weakness: character.weakness,
+    allegiance: character.allegiance,
+    gear: character.gear
   }
 }
 

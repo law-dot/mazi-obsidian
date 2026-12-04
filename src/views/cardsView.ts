@@ -156,9 +156,21 @@ export class CardsView extends ItemView {
 
     const columns: { key: string; label: string; width?: string }[] = [
       { key: 'name', label: '姓名' },
-      { key: 'role', label: '定位' },
+      { key: 'weight', label: '角色权重' },
+      { key: 'heat', label: '热度' },
+      { key: 'role', label: '职业' },
       { key: 'gender', label: '性别' },
       { key: 'age', label: '年龄' },
+      { key: 'personality', label: '性格' },
+      { key: 'ability', label: '能力' },
+      { key: 'faction', label: '派别' },
+      { key: 'appearance', label: '外貌' },
+      { key: 'voice', label: '说话风格' },
+      { key: 'secret', label: '秘密' },
+      { key: 'weakness', label: '弱点' },
+      { key: 'allegiance', label: '立场' },
+      { key: 'gear', label: '信物' },
+      { key: 'aliases', label: '别称' },
       { key: 'tags', label: '标签' },
       { key: 'summary', label: '简介' },
       { key: 'chapters', label: '出场' },
@@ -206,28 +218,60 @@ export class CardsView extends ItemView {
       const c = row.character
       const tr = tbody.createEl('tr')
       tr.addEventListener('click', () => this.plugin.openCharacter(c))
-      tr.createEl('td', { cls: 'mazi-col-name', text: c.name })
-      tr.createEl('td', { text: c.role })
-      tr.createEl('td', { text: c.gender })
-      tr.createEl('td', { text: c.age })
-      const tagTd = tr.createEl('td', { cls: 'mazi-col-tags' })
-      for (const tag of c.tags.slice(0, 5)) {
-        tagTd.createEl('span', { cls: 'mazi-tag', text: tag })
+      for (const col of columns) {
+        const td = tr.createEl('td')
+        switch (col.key) {
+          case 'name':
+            td.addClass('mazi-col-name')
+            td.setText(c.name)
+            break
+          case 'weight': {
+            for (const w of c.weight) td.createEl('span', { cls: 'mazi-weight-tag', text: w })
+            break
+          }
+          case 'heat':
+            if (c.heat > 0) {
+              td.addClass('mazi-cell-heat')
+              td.setText('★'.repeat(c.heat) + '☆'.repeat(5 - c.heat))
+            }
+            break
+          case 'chapters':
+            td.setText(String(row.chapters))
+            break
+          case 'relations':
+            td.setText(String(c.relations.length))
+            break
+          case 'tags': {
+            td.addClass('mazi-col-tags')
+            for (const tag of c.tags.slice(0, 5)) {
+              td.createEl('span', { cls: 'mazi-tag', text: tag })
+            }
+            if (c.tags.length > 5) td.createSpan({ text: ` +${c.tags.length - 5}` })
+            break
+          }
+          case 'summary':
+            td.addClass('mazi-col-summary')
+            td.setText(c.summary)
+            break
+          default: {
+            const value = (c as unknown as Record<string, string>)[col.key] ?? ''
+            td.setText(value)
+          }
+        }
       }
-      if (c.tags.length > 5) tagTd.createSpan({ text: ` +${c.tags.length - 5}` })
-      tr.createEl('td', { cls: 'mazi-col-summary', text: c.summary })
-      tr.createEl('td', { text: String(row.chapters) })
-      tr.createEl('td', { text: String(c.relations.length) })
     }
   }
 
-  /** 列表排序取值：name/role/gender/age/summary 直接取字段，chapters/relations 取预计算值 */
+  /** 列表排序取值：普通字段直接取，数组/数字/预计算值单独处理 */
   private sortValue(row: { character: Character; chapters: number }, key: string): string | number {
     const c = row.character
     switch (key) {
       case 'chapters': return row.chapters
       case 'relations': return c.relations.length
       case 'tags': return c.tags.join(' ')
+      case 'weight': return c.weight.join(' ')
+      case 'aliases': return c.aliases.join(' ')
+      case 'heat': return c.heat
       default: return (c as unknown as Record<string, string>)[key] ?? ''
     }
   }
@@ -601,11 +645,47 @@ export class CardsView extends ItemView {
       const badge = head.createEl('span', { cls: 'mazi-badge', text: firstRole })
       if (firstRole !== character.role) badge.setAttribute('title', character.role)
     }
+    // v1.15.0：热度星级（右上角黄星）
+    if (character.heat > 0) {
+      const heat = head.createDiv({ cls: 'mazi-card-heat' })
+      heat.setAttribute('aria-label', `热度 ${character.heat} 星`)
+      heat.createSpan({ text: '★'.repeat(character.heat) })
+      heat.createSpan({ cls: 'mazi-heat-off', text: '★'.repeat(5 - character.heat) })
+    }
+
+    // v1.15.0：别名（姓名后的小字）
+    if (character.aliases.length > 0) {
+      body.createEl('div', {
+        cls: 'mazi-card-alias',
+        text: `又名 ${character.aliases.join('、')}`
+      })
+    }
 
     const meta = [character.gender, character.age ? `${character.age} 岁` : '']
       .filter(Boolean)
       .join(' · ')
     if (meta) body.createEl('div', { cls: 'mazi-card-meta', text: meta })
+
+    // v1.15.0：卡片常驻的扩展字段（性格 / 能力 / 派别 / 外貌）
+    const addField = (label: string, value: string, cls = 'mazi-card-field'): void => {
+      if (!value.trim()) return
+      const row = body.createDiv({ cls })
+      row.createEl('span', { cls: 'mazi-field-label', text: `${label}：` })
+      row.createSpan({ text: value })
+    }
+    addField('性格', character.personality)
+    addField('能力', character.ability)
+    addField('派别', character.faction)
+    addField('外貌', character.appearance)
+
+    // v1.15.0：角色权重标签（彩色）
+    if (character.weight.length > 0) {
+      const weightRow = body.createDiv({ cls: 'mazi-card-weight' })
+      for (const w of character.weight) {
+        weightRow.createEl('span', { cls: 'mazi-weight-tag', text: w })
+      }
+    }
+
     if (character.summary) body.createEl('div', { cls: 'mazi-card-summary', text: character.summary })
 
     if (character.tags.length > 0) {
@@ -636,9 +716,23 @@ export class CardsView extends ItemView {
       if (this.filters.role && character.role !== this.filters.role) return false
       if (this.filters.tag && !character.tags.includes(this.filters.tag)) return false
       if (!query) return true
-      const haystack = [character.name, character.summary, character.role, ...character.tags]
-        .join(' ')
-        .toLowerCase()
+      const haystack = [
+        character.name,
+        character.summary,
+        character.role,
+        character.personality,
+        character.ability,
+        character.faction,
+        character.appearance,
+        character.voice,
+        character.secret,
+        character.weakness,
+        character.allegiance,
+        character.gear,
+        ...character.aliases,
+        ...character.weight,
+        ...character.tags
+      ].join(' ').toLowerCase()
       return haystack.includes(query)
     })
   }

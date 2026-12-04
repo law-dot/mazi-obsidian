@@ -50,7 +50,19 @@ export class CharacterStore {
       relations: asRelations(fm.relations),
       aliases: asStringArray(fm.aliases),
       want: asString(fm.want),
-      need: asString(fm.need)
+      need: asString(fm.need),
+      // v1.15.0 扩展字段：旧卡缺失时给安全默认值
+      personality: asString(fm.personality),
+      ability: asString(fm.ability),
+      faction: asString(fm.faction),
+      weight: asStringArray(fm.weight),
+      heat: clampHeat(fm.heat),
+      appearance: asString(fm.appearance),
+      voice: asString(fm.voice),
+      secret: asString(fm.secret),
+      weakness: asString(fm.weakness),
+      allegiance: asString(fm.allegiance),
+      gear: asString(fm.gear)
     }
   }
 
@@ -136,6 +148,20 @@ export class CharacterStore {
         .filter(Boolean)
       fm.want = draft.want.trim()
       fm.need = draft.need.trim()
+      // v1.15.0 扩展字段
+      fm.personality = draft.personality.trim()
+      fm.ability = draft.ability.trim()
+      fm.faction = draft.faction.trim()
+      fm.weight = draft.weight
+        .map((item) => item.trim())
+        .filter(Boolean)
+      fm.heat = clampHeat(draft.heat)
+      fm.appearance = draft.appearance.trim()
+      fm.voice = draft.voice.trim()
+      fm.secret = draft.secret.trim()
+      fm.weakness = draft.weakness.trim()
+      fm.allegiance = draft.allegiance.trim()
+      fm.gear = draft.gear.trim()
       fm.relations = draft.relations
         .filter((item) => item.target.trim())
         .map((item) => ({
@@ -180,6 +206,13 @@ function buildAvatarEmbed(raw: string): string {
   }
   // 是一个文件路径（比如 "素材/头像.png"）
   return `![[${raw}]]`
+}
+
+/** 热度星级：钳制到 0–5 整数，非法值归零 */
+function clampHeat(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return 0
+  return Math.max(0, Math.min(5, Math.round(n)))
 }
 
 function asString(value: unknown): string {

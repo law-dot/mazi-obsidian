@@ -297,6 +297,84 @@ body.theme-dark {
   flex-shrink: 0;
 }
 
+/* ========== v1.15.0 角色扩展字段 ========== */
+/* 热度星级 */
+.mazi-card-heat {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+  letter-spacing: 1px;
+  color: #e8b400;
+  white-space: nowrap;
+}
+.mazi-card-heat .mazi-heat-off {
+  color: var(--text-faint);
+}
+
+/* 别名小字 */
+.mazi-card-alias {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+/* 扩展字段行 */
+.mazi-card-field {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.mazi-field-label {
+  color: var(--text-faint);
+}
+
+/* 角色权重标签（彩色） */
+.mazi-card-weight,
+.mazi-col-tags > .mazi-weight-tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mazi-weight-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  white-space: nowrap;
+}
+
+/* 表单：权重多选 / 热度星级 */
+.mazi-weight-picker,
+.mazi-heat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mazi-heat-star {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 2px;
+  color: var(--text-faint);
+}
+.mazi-heat-star.is-on {
+  color: #e8b400;
+}
+
+/* 列表视图热度单元格 */
+.mazi-cell-heat {
+  color: #e8b400;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
 .mazi-card-head {
   display: flex;
   align-items: flex-start;
@@ -378,9 +456,17 @@ body.theme-dark {
 }
 
 .mazi-char-table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: var(--font-ui-smaller);
+}
+
+/* v1.15.0：长文本列限宽+省略，避免把表格撑得过宽 */
+.mazi-char-table .mazi-col-summary,
+.mazi-char-table td:nth-child(n + 7) {
+  max-width: 220px;
+  overflow-wrap: anywhere;
 }
 
 .mazi-char-table th,

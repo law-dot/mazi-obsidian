@@ -9,7 +9,7 @@ import {
   TFile
 } from 'obsidian'
 import type MaziPlugin from '../main'
-import type { Character, CharacterDraft, Relation } from '../types'
+import { WEIGHT_OPTIONS, type Character, type CharacterDraft, type Relation } from '../types'
 import { EMPTY_DRAFT } from '../types'
 import { findSimilarNames } from '../utils/nameSimilarity'
 import {
@@ -122,14 +122,55 @@ export class CharacterModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('定位')
-      .setDesc('主角、配角、反派…用于筛选')
+      .setName('职业')
+      .setDesc('角色的谋生行当或身份，如：打匠、大夫、绸缎商')
       .addText((text) =>
         text
-          .setPlaceholder('如：主角')
+          .setPlaceholder('如：打匠')
           .setValue(this.draft.role)
           .onChange((value) => (this.draft.role = value))
       )
+
+    // v1.15.0：卡片常驻的扩展字段
+    new Setting(contentEl)
+      .setName('性格')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：沉稳多疑')
+          .setValue(this.draft.personality)
+          .onChange((value) => (this.draft.personality = value))
+      )
+    new Setting(contentEl)
+      .setName('能力')
+      .setDesc('擅长的本事，多个用顿号分隔')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：铁剑术、易容')
+          .setValue(this.draft.ability)
+          .onChange((value) => (this.draft.ability = value))
+      )
+    new Setting(contentEl)
+      .setName('所属派别')
+      .addText((text) =>
+        text
+          .setPlaceholder('如：铁剑门')
+          .setValue(this.draft.faction)
+          .onChange((value) => (this.draft.faction = value))
+      )
+    new Setting(contentEl)
+      .setName('外貌特征')
+      .setDesc('显著外貌或标志物，写正文时用来防止前后写崩')
+      .setClass('mazi-wide-setting')
+      .addTextArea((area) => {
+        area.inputEl.addClass('mazi-auto-grow')
+        this.attachAutoGrow(area.inputEl)
+        area
+          .setPlaceholder('如：左眉一道旧疤，常穿青布长衫')
+          .setValue(this.draft.appearance)
+          .onChange((value) => (this.draft.appearance = value))
+      })
+    this.renderWeightSetting(contentEl)
+    this.renderHeatSetting(contentEl)
 
     new Setting(contentEl).setName('标签').addText((text) => {
       this.tagInput = text.inputEl
@@ -185,12 +226,105 @@ export class CharacterModal extends Modal {
         area.setValue(this.draft.need).onChange((value) => (this.draft.need = value))
       })
 
+    // v1.15.0：仅存 frontmatter + 列表视图可见的补充资料，默认折叠
+    const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
+    dossier.createEl('summary', {
+      cls: 'mazi-guidance-summary',
+      text: '更多资料 · 说话风格 / 秘密 / 弱点 / 立场 / 信物（选填）'
+    })
+    dossier.createDiv({
+      cls: 'mazi-guidance-subhint',
+      text: '这些内容不在卡片上显示，可在角色列表视图里查看。'
+    })
+    const dossierField = (
+      name: string,
+      desc: string,
+      placeholder: string,
+      key: 'voice' | 'secret' | 'weakness' | 'allegiance' | 'gear'
+    ): void => {
+      new Setting(dossier)
+        .setName(name)
+        .setDesc(desc)
+        .setClass('mazi-wide-setting')
+        .addTextArea((area) => {
+          area.inputEl.addClass('mazi-auto-grow')
+          this.attachAutoGrow(area.inputEl)
+          area
+            .setPlaceholder(placeholder)
+            .setValue(this.draft[key])
+            .onChange((value) => (this.draft[key] = value))
+        })
+    }
+    dossierField('说话风格', '口头禅、语气、用词习惯，写对白时防千人一面', '如：说话简短，常以“嗯”开头', 'voice')
+    dossierField('秘密 / 底牌', '隐藏的真相，伏笔与反转的燃料', '如：实为前朝遗孤', 'secret')
+    dossierField('弱点 / 软肋', '可被击穿的点，用于制造冲突和成长', '如：惧水，因幼年溺水', 'weakness')
+    dossierField('立场 / 阵营', '冲突中站在哪一边，与“所属派别”不同', '如：拥太子，暗通北境', 'allegiance')
+    dossierField('兵器 / 信物', '可填 [[物品卡名]] 引用现有物品卡', '如：[[青锋剑]]', 'gear')
+
     new Setting(contentEl).setName('标记色').addColorPicker((picker) =>
       picker.setValue(this.draft.color || '#5B8FF9').onChange((value) => (this.draft.color = value))
     )
 
     this.renderRelations(contentEl)
     this.renderFooter(contentEl)
+  }
+
+  /** v1.15.0：角色权重标签多选（男一/女一/男二/女二/主角/配角/龙套/路人） */
+  private renderWeightSetting(parent: HTMLElement): void {
+    const setting = new Setting(parent)
+      .setName('角色权重')
+      .setDesc('可多选。卡片上以彩色标签显示，列表视图可筛选。')
+    const wrap = setting.controlEl.createDiv({ cls: 'mazi-weight-picker' })
+    const rerender = (): void => {
+      wrap.empty()
+      for (const option of WEIGHT_OPTIONS) {
+        const active = this.draft.weight.includes(option)
+        const chip = wrap.createEl('button', {
+          cls: `mazi-chip${active ? ' is-active' : ''}`,
+          text: option
+        })
+        chip.addEventListener('click', () => {
+          if (active) {
+            this.draft.weight = this.draft.weight.filter((w) => w !== option)
+          } else {
+            this.draft.weight = [...this.draft.weight, option]
+          }
+          rerender()
+        })
+      }
+    }
+    rerender()
+  }
+
+  /** v1.15.0：热度星级 1–5，点击切换，再点当前星清零 */
+  private renderHeatSetting(parent: HTMLElement): void {
+    const setting = new Setting(parent)
+      .setName('热度')
+      .setDesc('角色重要性，1–5 颗星。卡片右上角以黄星显示。')
+    const wrap = setting.controlEl.createDiv({ cls: 'mazi-heat-picker' })
+    const rerender = (): void => {
+      wrap.empty()
+      for (let n = 1; n <= 5; n++) {
+        const filled = n <= this.draft.heat
+        const star = wrap.createEl('button', {
+          cls: `mazi-heat-star${filled ? ' is-on' : ''}`,
+          text: '★'
+        })
+        star.setAttribute('aria-label', `${n} 星`)
+        star.addEventListener('click', () => {
+          this.draft.heat = this.draft.heat === n ? 0 : n
+          rerender()
+        })
+      }
+      if (this.draft.heat > 0) {
+        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: '清除' })
+        clear.addEventListener('click', () => {
+          this.draft.heat = 0
+          rerender()
+        })
+      }
+    }
+    rerender()
   }
 
   onClose(): void {
@@ -422,6 +556,17 @@ function toDraft(character: Character): CharacterDraft {
     relations: character.relations.map((relation: Relation) => ({ ...relation })),
     aliases: [...character.aliases],
     want: character.want,
-    need: character.need
+    need: character.need,
+    personality: character.personality,
+    ability: character.ability,
+    faction: character.faction,
+    weight: [...character.weight],
+    heat: character.heat,
+    appearance: character.appearance,
+    voice: character.voice,
+    secret: character.secret,
+    weakness: character.weakness,
+    allegiance: character.allegiance,
+    gear: character.gear
   }
 }

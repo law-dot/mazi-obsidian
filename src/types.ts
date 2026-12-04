@@ -25,7 +25,35 @@ export interface Character {
   want: string
   /** 人物弧线 · 内在需求（Need）：选填，无感引导用 */
   need: string
+  /** v1.15.0：以下为扩展字段，全部存 frontmatter，旧卡缺失时为空 */
+  /** 性格 */
+  personality: string
+  /** 能力 */
+  ability: string
+  /** 所属派别 */
+  faction: string
+  /** 角色权重标签（男一/女一/男二/女二/主角/配角/龙套/路人），多选 */
+  weight: string[]
+  /** 热度星级 0–5，0 表示未设置 */
+  heat: number
+  /** 外貌特征 */
+  appearance: string
+  /** 说话风格（仅 frontmatter + 列表视图） */
+  voice: string
+  /** 秘密 / 底牌（仅 frontmatter + 列表视图） */
+  secret: string
+  /** 弱点 / 软肋（仅 frontmatter + 列表视图） */
+  weakness: string
+  /** 立场 / 阵营（仅 frontmatter + 列表视图） */
+  allegiance: string
+  /** 兵器 / 信物引用（仅 frontmatter + 列表视图） */
+  gear: string
 }
+
+/** 角色权重可选标签（男一/女一/男二/女二/主角/配角/龙套/路人） */
+export const WEIGHT_OPTIONS = [
+  '男一', '女一', '男二', '女二', '主角', '配角', '龙套', '路人'
+] as const
 
 /** 表单里的临时数据，与 Character 解耦，避免带着 TFile 到处跑 */
 export interface CharacterDraft {
@@ -41,6 +69,17 @@ export interface CharacterDraft {
   aliases: string[]
   want: string
   need: string
+  personality: string
+  ability: string
+  faction: string
+  weight: string[]
+  heat: number
+  appearance: string
+  voice: string
+  secret: string
+  weakness: string
+  allegiance: string
+  gear: string
 }
 
 export const EMPTY_DRAFT: CharacterDraft = {
@@ -55,5 +94,16 @@ export const EMPTY_DRAFT: CharacterDraft = {
   relations: [],
   aliases: [],
   want: '',
-  need: ''
+  need: '',
+  personality: '',
+  ability: '',
+  faction: '',
+  weight: [],
+  heat: 0,
+  appearance: '',
+  voice: '',
+  secret: '',
+  weakness: '',
+  allegiance: '',
+  gear: ''
 }
