@@ -9,6 +9,7 @@ import type MaziPlugin from '../main'
 import {
   applyCharacterCandidates,
   formatInferredFields,
+  type ApplyResult,
   type CharacterAction
 } from '../aiCharacterExtractor'
 
@@ -16,6 +17,10 @@ export class AiCharacterCandidateModal extends Modal {
   private selected = new Map<string, boolean>()
   private listEl!: HTMLElement
   private confirmBtn!: HTMLButtonElement
+  /** v1.10.1：写入进行中，防止重复点击；面板在写入完成前不再关闭 */
+  private busy = false
+  private finished = false
+  private resultEl: HTMLElement | null = null
 
   constructor(
     private plugin: MaziPlugin,
@@ -61,12 +66,14 @@ export class AiCharacterCandidateModal extends Modal {
   }
 
   private setAll(value: boolean): void {
+    if (this.busy || this.finished) return
     for (const action of this.actions) this.selected.set(action.id, value)
     this.renderList()
     this.updateConfirmButton()
   }
 
   private updateConfirmButton(): void {
+    if (this.busy || this.finished) return
     const count = this.actions.filter((a) => this.selected.get(a.id)).length
     this.confirmBtn.textContent = `确认并写入（${count}）`
     this.confirmBtn.disabled = count === 0
@@ -88,6 +95,7 @@ export class AiCharacterCandidateModal extends Modal {
       const head = row.createDiv({ cls: 'mazi-ai-extract-head' })
       const check = head.createEl('input', { attr: { type: 'checkbox' } })
       check.checked = this.selected.get(action.id) ?? false
+      check.disabled = this.busy || this.finished
       check.addEventListener('change', () => {
         this.selected.set(action.id, check.checked)
         this.updateConfirmButton()
@@ -150,24 +158,110 @@ export class AiCharacterCandidateModal extends Modal {
     cell.createSpan({ cls: 'mazi-ai-extract-field-value', text: value || '—' })
   }
 
+  /**
+   * v1.10.1：不再提前 close()——之前写入一结束面板就消失，用户只能看到一句模糊的
+   * Notice，写入其实已经落盘（例如三张角色卡都已生成）却被报成失败，无法核对也无法重试。
+   * 现在写入中禁用按钮，完成后在面板内逐条显示回执；失败时把具体原因直接摆出来。
+   */
   private async confirm(): Promise<void> {
+    if (this.finished) {
+      this.close()
+      return
+    }
+    if (this.busy) return
     const chosen = this.actions.filter((a) => this.selected.get(a.id))
     if (chosen.length === 0) return
-    this.close()
+
+    this.busy = true
+    this.confirmBtn.disabled = true
+    this.confirmBtn.textContent = '正在写入…'
+    this.listEl.querySelectorAll('input[type="checkbox"]').forEach((el) => {
+      ;(el as HTMLInputElement).disabled = true
+    })
+
     try {
       const result = await applyCharacterCandidates(this.plugin, chosen)
-      this.plugin.refreshViews()
+      // 刷新视图是事后动作，独立容错：绝不能让它把已成功的写入报成失败
+      try {
+        this.plugin.refreshViews()
+      } catch (err) {
+        console.warn('[mazi] AI 角色写入后刷新视图失败（数据已写入）', err)
+      }
+      this.renderResult(result)
+      this.busy = false
+      this.finished = true
+      this.confirmBtn.disabled = false
+      this.confirmBtn.textContent = '完成'
+
       const parts = [`新建 ${result.created}`, `补充 ${result.updated}`, `跳过 ${result.skipped}`]
       if (result.failed) parts.push(`失败 ${result.failed}`)
-      new Notice(`AI 角色写入完成：${parts.join('、')}`)
+      let notice = `AI 角色写入完成：${parts.join('、')}`
       if (result.errors.length) {
+        // 直接把原因放进提示，不再让用户去开发者控制台翻
+        notice += `；${result.errors.slice(0, 2).join('；')}`
+        if (result.errors.length > 2) notice += ` 等 ${result.errors.length} 项，详见面板`
         console.error('[mazi] AI 角色写入失败项', result.errors)
-        new Notice(`有 ${result.failed} 项写入失败，详情见开发者控制台`)
       }
+      new Notice(notice, result.failed ? 10000 : 5000)
     } catch (err) {
-      new Notice(`AI 角色写入失败：${(err as Error).message}`)
+      const message = err instanceof Error
+        ? err.message
+        : (typeof err === 'string' ? err : JSON.stringify(err ?? '未知错误'))
+      this.busy = false
+      this.confirmBtn.disabled = false
+      this.confirmBtn.textContent = '重试写入'
+      this.renderFailure(message)
+      new Notice(`AI 角色写入失败：${message}`, 10000)
       console.error('[mazi] AI 角色写入失败', err)
     }
+  }
+
+  /** 逐条写入回执：成功/补充/跳过/失败都可见，失败项直接附原因 */
+  private renderResult(result: ApplyResult): void {
+    this.listEl.empty()
+    this.resultEl = this.listEl.createDiv({ cls: 'mazi-ai-extract-result' })
+    this.resultEl.createDiv({
+      cls: 'mazi-ai-extract-result-summary',
+      text: `写入结果：新建 ${result.created} · 补充 ${result.updated} · 跳过 ${result.skipped} · 失败 ${result.failed}`
+    })
+    const icons: Record<string, string> = {
+      created: '✓', updated: '✓', skipped: '—', failed: '✗'
+    }
+    const labels: Record<string, string> = {
+      created: '已新建', updated: '已补充', skipped: '已跳过', failed: '失败'
+    }
+    for (const detail of result.details) {
+      const row = this.resultEl.createDiv({
+        cls: `mazi-ai-extract-result-row is-${detail.status}`
+      })
+      const text = `${icons[detail.status]} ${detail.name}（${detail.kind === 'new' ? '新建卡' : '补充已有卡'}）— ${labels[detail.status]}`
+      row.createSpan({ text })
+      if (detail.error) row.createDiv({ cls: 'mazi-ai-extract-result-error', text: `原因：${detail.error}` })
+    }
+    this.resultEl.createDiv({
+      cls: 'mazi-ai-extract-hint',
+      text: '角色卡已写进库内；视图刷新不影响写入结果。点「完成」关闭本面板。'
+    })
+  }
+
+  /** 整体异常：保留面板与候选项，让用户可以重试，而不是关掉面板只留一句提示 */
+  private renderFailure(message: string): void {
+    if (this.resultEl) this.resultEl.remove()
+    this.resultEl = this.contentEl.createDiv({ cls: 'mazi-ai-extract-result is-failure' })
+    this.resultEl.createDiv({
+      cls: 'mazi-ai-extract-result-summary',
+      text: '写入过程发生异常，已勾选的候选仍保留在下方，可调整后重试。'
+    })
+    this.resultEl.createDiv({ cls: 'mazi-ai-extract-result-error', text: `原因：${message}` })
+    const back = this.resultEl.createEl('button', { text: '返回候选清单' })
+    back.addEventListener('click', () => {
+      this.resultEl?.remove()
+      this.resultEl = null
+      this.renderList()
+      this.updateConfirmButton()
+    })
+    // 把结果块挪到候选清单之前，保证错误信息一打开就能看见
+    this.contentEl.insertBefore(this.resultEl, this.listEl)
   }
 
   onClose(): void {

@@ -1492,18 +1492,31 @@ export default class MaziPlugin extends Plugin {
     new MaziMenuModal(this.app, this).open()
   }
 
-  /** 角色/伏笔/时间线改动后，让已打开的面板重新读取数据 */
+  /**
+   * 角色/伏笔/时间线改动后，让已打开的面板重新读取数据。
+   *
+   * v1.10.1：每个视图刷新独立容错。**视图渲染属于「事后刷新」，绝不是写入事务的一部分**——
+   * 之前某个视图 render 抛错会一路冒泡到调用方（例如 AI 角色写入），把已经成功的写入
+   * 误报成「写入失败」。这里逐个隔离，任一面板刷新失败只记日志，不影响其它面板与调用方。
+   */
   refreshViews(): void {
-    void this.refreshCompletionIndex()
-    this.app.workspace.getLeavesOfType(VIEW_TYPE_CARDS).forEach((leaf) => {
-      ;(leaf.view as CardsView).render()
-    })
-    this.app.workspace.getLeavesOfType(VIEW_TYPE_GRAPH).forEach((leaf) => {
-      ;(leaf.view as GraphView).render()
-    })
-    this.app.workspace.getLeavesOfType(VIEW_TYPE_FORESHADOWING).forEach((leaf) => {
-      ;(leaf.view as ForeshadowingView).reload()
-    })
+    const safe = (label: string, job: () => void): void => {
+      try {
+        job()
+      } catch (err) {
+        console.warn(`[mazi] 刷新${label}失败（不影响已写入的数据）`, err)
+      }
+    }
+    safe('补全索引', () => void this.refreshCompletionIndex())
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CARDS)) {
+      safe('角色卡片', () => (leaf.view as CardsView).render())
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_GRAPH)) {
+      safe('关系图', () => (leaf.view as GraphView).render())
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FORESHADOWING)) {
+      safe('伏笔面板', () => void (leaf.view as ForeshadowingView).reload())
+    }
     // 时间线视图会在 onOpen 时读取一次，但时间线数据文件没有 vault.on('change') 触发
     // 所以这里只在明确需要时通过 reload 按钮手动刷新
   }

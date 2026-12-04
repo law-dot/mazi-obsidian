@@ -4210,3 +4210,51 @@ input.mazi-ai-search-input:focus {
     grid-column: auto;
   }
 }
+
+/* ===== AI 角色提取 · 写入回执（v1.10.1） ===== */
+.mazi-ai-extract-result {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+.mazi-ai-extract-result.is-failure {
+  border-color: var(--text-error);
+}
+.mazi-ai-extract-result-summary {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text-normal);
+}
+.mazi-ai-extract-result-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.mazi-ai-extract-result-row:last-of-type {
+  border-bottom: none;
+}
+.mazi-ai-extract-result-row.is-created,
+.mazi-ai-extract-result-row.is-updated {
+  color: var(--text-success);
+}
+.mazi-ai-extract-result-row.is-skipped {
+  color: var(--text-muted);
+}
+.mazi-ai-extract-result-row.is-failed {
+  color: var(--text-error);
+}
+.mazi-ai-extract-result-error {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  color: var(--text-error);
+}
+.mazi-ai-extract-result > button {
+  margin-top: 10px;
+}

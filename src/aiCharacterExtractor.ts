@@ -91,12 +91,21 @@ export interface ExtractResult {
   truncated: boolean
 }
 
+/** v1.10.1：逐条写入回执，供候选面板显示，不必再让用户去开发者控制台找原因 */
+export interface ApplyDetail {
+  name: string
+  kind: 'new' | 'update'
+  status: 'created' | 'updated' | 'skipped' | 'failed'
+  error?: string
+}
+
 export interface ApplyResult {
   created: number
   updated: number
   skipped: number
   failed: number
   errors: string[]
+  details: ApplyDetail[]
 }
 
 export const CHARACTER_EXTRACT_SYSTEM_PROMPT = `你是一位严谨的长篇小说设定整理助手。你的任务是从【当前这一章】里提取值得建立角色卡的人物，并输出结构化候选。
@@ -506,7 +515,14 @@ export async function applyCharacterCandidates(
   plugin: MaziPlugin,
   actions: CharacterAction[]
 ): Promise<ApplyResult> {
-  const result: ApplyResult = { created: 0, updated: 0, skipped: 0, failed: 0, errors: [] }
+  const result: ApplyResult = {
+    created: 0,
+    updated: 0,
+    skipped: 0,
+    failed: 0,
+    errors: [],
+    details: []
+  }
   // 本批次已写入的名字/别名，弥补 metadataCache 可能尚未刷新的窗口
   const writtenKeys = new Set<string>()
   const keysOf = (candidate: AiCharacterCandidate): string[] =>
@@ -516,6 +532,9 @@ export async function applyCharacterCandidates(
   const remember = (candidate: AiCharacterCandidate): void => {
     for (const key of keysOf(candidate)) writtenKeys.add(key)
   }
+  const record = (action: CharacterAction, status: ApplyDetail['status'], error?: string): void => {
+    result.details.push({ name: action.candidate.name, kind: action.kind, status, ...(error ? { error } : {}) })
+  }
 
   for (const action of actions) {
     try {
@@ -524,31 +543,41 @@ export async function applyCharacterCandidates(
         const existing = characters.find((c) => c.file.path === action.existingPath)
         if (!existing) {
           result.skipped += 1
+          record(action, 'skipped', '找不到原角色卡，可能已被移走或改名')
           continue
         }
         const merged = mergeExistingCharacterWithCandidate(existing, action.candidate)
         if (!merged) {
           result.skipped += 1
+          record(action, 'skipped', '重新核对后已无新信息，略过')
           continue
         }
         await plugin.store.update(existing, merged.draft)
         remember(action.candidate)
         result.updated += 1
+        record(action, 'updated')
       } else {
         if (
           seenInBatch(action.candidate) ||
           findExactCharacter(action.candidate.name, action.candidate.aliases, characters)
         ) {
           result.skipped += 1
+          record(action, 'skipped', '同名角色已存在，避免重复建卡')
           continue
         }
         await plugin.store.create(action.draft)
         remember(action.candidate)
         result.created += 1
+        record(action, 'created')
       }
     } catch (err) {
+      // 尽量给出可判断的原因；err 偶尔不是 Error（例如 Obsidian 抛字符串）
+      const message = err instanceof Error
+        ? err.message
+        : (typeof err === 'string' ? err : JSON.stringify(err ?? '未知错误'))
       result.failed += 1
-      result.errors.push(`${action.candidate.name}：${(err as Error).message}`)
+      result.errors.push(`${action.candidate.name}：${message}`)
+      record(action, 'failed', message)
     }
   }
   return result
