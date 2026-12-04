@@ -289,6 +289,14 @@ body.theme-dark {
   overflow-y: auto;
 }
 
+/* v1.14.2：正文子元素保持自然高度，禁止 flex 压缩。
+   否则带 overflow:hidden 的简介（line-clamp）min-height 被视为 0，
+   内容多时会被单独压成半行，而其它行撑出滚动条 —— 表现为简介只露上半截。
+   超出部分统一由 .mazi-card-body 滚动解决。 */
+.mazi-card-body > * {
+  flex-shrink: 0;
+}
+
 .mazi-card-head {
   display: flex;
   align-items: flex-start;
