@@ -167,6 +167,17 @@ body.theme-dark {
   white-space: nowrap;
 }
 
+/* 卡片大小视图切换（小 / 大） */
+.mazi-card-size-switch {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mazi-card-size-switch .mazi-chip {
+  padding: 2px 8px;
+}
+
 .mazi-empty-state {
   display: flex;
   flex-direction: column;
@@ -178,10 +189,25 @@ body.theme-dark {
 }
 
 /* ========== 角色卡片 ========== */
-/* 网格：每列固定最小宽度，排不下自然换行；整网格滚动（卡片固定高，缩窄不再压扁） */
+/* 视图两档：小=240×388，大=340×550，均近似黄金矩形（高≈宽×1.618）。
+   头像栏按黄金分割线占约 38%，正文滚动区约 62%；头像加大以完整显示人脸。 */
+.mazi-card-grid {
+  --mazi-card-w: 240px;
+  --mazi-card-h: 388px;
+  --mazi-media-h: 148px;
+  --mazi-initial-font: 62px;
+}
+.mazi-card-grid.is-large {
+  --mazi-card-w: 340px;
+  --mazi-card-h: 550px;
+  --mazi-media-h: 210px;
+  --mazi-initial-font: 90px;
+}
+
+/* 网格：固定列宽保证黄金比例，排不下换行；整网格滚动 */
 .mazi-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mazi-card-w)), var(--mazi-card-w)));
   grid-auto-rows: min-content;
   gap: 14px;
   flex: 1 1 auto;
@@ -189,15 +215,16 @@ body.theme-dark {
   overflow-y: auto;
   overflow-x: hidden;
   align-content: start;
+  justify-items: start;
   padding: 2px 2px 12px;
 }
 
-/* 卡片固定高度：头像栏 + 可滚动正文，面板再窄也保持同样高度 */
+/* 卡片固定黄金矩形尺寸：头像栏 + 可滚动正文，面板再窄也不压扁 */
 .mazi-card {
-  --mazi-card-height: 248px;
   display: flex;
   flex-direction: column;
-  height: var(--mazi-card-height);
+  width: 100%;
+  height: var(--mazi-card-h);
   min-height: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
@@ -215,8 +242,8 @@ body.theme-dark {
 /* 头像栏：固定高度，全部卡片统一。无头像=强调色底+首字；有头像=强调色边框 */
 .mazi-card-media {
   position: relative;
-  flex: 0 0 88px;
-  height: 88px;
+  flex: 0 0 var(--mazi-media-h);
+  height: var(--mazi-media-h);
   overflow: hidden;
   background: var(--mazi-accent, var(--interactive-accent));
 }
@@ -244,7 +271,7 @@ body.theme-dark {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 40px;
+  font-size: var(--mazi-initial-font, 62px);
   font-weight: 600;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);

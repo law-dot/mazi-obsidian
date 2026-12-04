@@ -33,6 +33,8 @@ export class CardsView extends ItemView {
   private filters: CardFilters = { query: '', gender: '', role: '', tag: '' }
   /** v1.13.0：标签筛选栏默认收起为单行，避免标签多了占满面板 */
   private tagsExpanded = false
+  /** v1.13.1：卡片视图大小两档（小/大），切换只改布局不改数据 */
+  private cardSize: 'small' | 'large' = 'small'
   private renderTimer: number | null = null
   private reverseIndex: ReverseIndex = { byCharacter: new Map(), byScene: new Map(), byItem: new Map() }
   /** v1.10.0：当前章 AI 角色提取的运行状态，按钮兼作「停止」 */
@@ -108,7 +110,9 @@ export class CardsView extends ItemView {
     this.renderToolbar(root, characters)
 
     const visible = this.applyFilters(characters)
-    const grid = root.createDiv({ cls: 'mazi-card-grid' })
+    const grid = root.createDiv({
+      cls: `mazi-card-grid is-${this.cardSize}`
+    })
 
     if (visible.length === 0) {
       if (characters.length === 0) {
@@ -194,6 +198,24 @@ export class CardsView extends ItemView {
       cls: 'mazi-count',
       text: `${characters.length} 个角色`
     })
+
+    // v1.13.1：卡片视图大小两档切换（小 / 大）
+    const sizeSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
+    for (const [mode, label] of [
+      ['small', '▦ 小'],
+      ['large', '▤ 大']
+    ] as const) {
+      const btn = sizeSwitch.createEl('button', {
+        cls: `mazi-chip${this.cardSize === mode ? ' is-active' : ''}`,
+        text: label
+      })
+      btn.setAttribute('aria-label', mode === 'small' ? '小卡片视图' : '大卡片视图')
+      btn.addEventListener('click', () => {
+        if (this.cardSize === mode) return
+        this.cardSize = mode
+        this.render()
+      })
+    }
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
