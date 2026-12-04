@@ -33,7 +33,11 @@ import {
   nextOrder,
   parseName
 } from '../utils/chapterNaming'
-import { reorderChapterFiles } from '../utils/chapterReorder'
+import {
+  reorderChapterFiles,
+  renumberWholeBook,
+  type RenumberMode
+} from '../utils/chapterReorder'
 
 export const VIEW_TYPE_CHAPTER_TREE = 'mazi-chapter-tree'
 
@@ -80,6 +84,66 @@ class ConfirmModal extends Modal {
       this.close()
       this.onConfirm()
     })
+  }
+}
+
+/** 全书重新编号：选择章节编号模式 */
+class RenumberBookModal extends Modal {
+  constructor(app: App, private volumeCount: number, private onPick: (mode: RenumberMode) => void) {
+    super(app)
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    titleEl.setText('全书重新编号')
+    contentEl.createEl('p', {
+      cls: 'mazi-muted',
+      text: `将把全书 ${this.volumeCount} 卷的卷序号重排为 001、002、003…（连续）。章节编号请选择一种模式：`
+    })
+
+    const opt = (
+      title: string,
+      desc: string,
+      mode: RenumberMode
+    ) => {
+      const card = contentEl.createDiv()
+      card.style.cssText =
+        'border:1px solid var(--background-modifier-border);border-radius:6px;padding:12px;margin-top:10px;cursor:pointer;'
+      const t = card.createDiv()
+      t.textContent = title
+      t.style.cssText = 'font-weight:600;font-size:14px;margin-bottom:4px;'
+      const d = card.createDiv()
+      d.textContent = desc
+      d.style.cssText = 'font-size:12px;color:var(--text-muted);line-height:1.5;'
+      const pick = () => {
+        this.close()
+        this.onPick(mode)
+      }
+      card.addEventListener('click', pick)
+      card.addEventListener('mouseenter', () => {
+        card.style.background = 'var(--background-modifier-hover)'
+      })
+      card.addEventListener('mouseleave', () => {
+        card.style.background = 'none'
+      })
+      return card
+    }
+
+    opt(
+      '① 全书连续编号',
+      '章节序号跨卷累加，全书唯一：第一卷 001–010，第二卷 011–020…（长篇小说通用）',
+      'global'
+    )
+    opt(
+      '② 每卷独立编号',
+      '每卷章节都从 001 重起：第一卷 001–010，第二卷 001–015…',
+      'perVolume'
+    )
+
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
   }
 }
 
@@ -473,6 +537,10 @@ export class ChapterTreeView extends ItemView {
     const refreshBtn = mkBtn('⟳ 刷新')
     refreshBtn.addEventListener('click', () => this.scanAndRender())
 
+    const renumberAllBtn = mkBtn('🔢 全书重新编号')
+    renumberAllBtn.title = '按当前卷顺序与章顺序，统一重排卷序号与章节序号'
+    renumberAllBtn.addEventListener('click', () => this.renumberBook())
+
     const linkBtn = mkBtn('🔍 扫描转链接')
     linkBtn.title = '扫描正文，把已建立的角色/场景/物品名转成链接'
     linkBtn.addEventListener('click', () => {
@@ -791,6 +859,41 @@ export class ChapterTreeView extends ItemView {
       await this.scanAndRender()
     } catch (err) {
       new Notice(`重新编号失败：${(err as Error).message}`)
+      await this.scanAndRender()
+    }
+  }
+
+  /** 全书重新编号：先选模式，再确认（会批量改卷名 + 章名 + 同步大纲） */
+  private renumberBook(): void {
+    if (this.volumes.length === 0) {
+      new Notice('还没有卷，无需重编号')
+      return
+    }
+    new RenumberBookModal(this.app, this.volumes.length, (mode) => {
+      const modeLabel = mode === 'global' ? '全书连续编号' : '每卷独立编号'
+      const totalChapters = this.volumes.reduce((n, v) => n + v.chapters.length, 0)
+      const msg =
+        `将按当前卷顺序把 ${this.volumes.length} 卷重排为连续卷号，并按「${modeLabel}」重排 ${totalChapters} 章。` +
+        `章节标题保留，正文与各卷大纲设定不变；此操作会批量重命名文件并同步大纲链接。是否继续？`
+      new ConfirmModal(this.app, msg, '开始重编号', () => {
+        void this.doRenumberBook(mode)
+      }).open()
+    }).open()
+  }
+
+  private async doRenumberBook(mode: RenumberMode): Promise<void> {
+    try {
+      const result = await renumberWholeBook({
+        app: this.app,
+        volumes: this.volumes.map((v) => ({ folder: v.folder, chapters: v.chapters })),
+        mode
+      })
+      new Notice(
+        `全书重编号完成：卷 ${result.volumesRenamed} 个 · 章 ${result.chaptersRenamed} 章`
+      )
+      await this.scanAndRender()
+    } catch (err) {
+      new Notice(`全书重编号失败：${(err as Error).message}`)
       await this.scanAndRender()
     }
   }
