@@ -347,6 +347,82 @@ body.theme-dark {
   color: var(--text-faint);
 }
 
+/* ========== 角色列表（表格）视图 ========== */
+.mazi-list-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.mazi-char-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-smaller);
+}
+
+.mazi-char-table th,
+.mazi-char-table td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--background-modifier-border);
+  vertical-align: top;
+}
+
+.mazi-char-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background-secondary-alt);
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mazi-char-table thead th:hover {
+  color: var(--text-normal);
+}
+
+.mazi-char-table thead th.is-sorted {
+  color: var(--interactive-accent);
+}
+
+.mazi-sort-arrow {
+  margin-left: 4px;
+  font-size: 9px;
+}
+
+.mazi-sort-arrow.is-hidden {
+  visibility: hidden;
+}
+
+.mazi-char-table tbody tr {
+  cursor: pointer;
+}
+
+.mazi-char-table tbody tr:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mazi-char-table .mazi-col-name {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-normal);
+}
+
+.mazi-char-table .mazi-col-tags {
+  max-width: 220px;
+}
+
+.mazi-char-table .mazi-col-summary {
+  min-width: 180px;
+  max-width: 340px;
+  color: var(--text-muted);
+}
+
 /* ========== 角色面板 ========== */
 .mazi-character-modal {
   min-width: 420px;

@@ -5,6 +5,7 @@ import { buildReverseIndex, chaptersForCharacter, type ReverseIndex } from '../u
 import { renderChapterLinks } from '../utils/chapterLinks'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { AiCharacterCandidateModal } from '../ui/aiCharacterCandidateModal'
+import { ensureCharacterBase } from '../utils/characterBase'
 import { AiRequestAbortedError, type AiClientConfig } from '../aiClient'
 import type { ChapterMeta } from '../chapterMetaStore'
 import {
@@ -35,6 +36,10 @@ export class CardsView extends ItemView {
   private tagsExpanded = false
   /** v1.13.1：卡片视图大小两档（小/大），切换只改布局不改数据 */
   private cardSize: 'small' | 'large' = 'small'
+  /** v1.14.0：视图模式——卡片网格 / 表格列表 */
+  private viewMode: 'grid' | 'list' = 'grid'
+  /** v1.14.0：列表排序字段与方向 */
+  private listSort: { key: string; asc: boolean } = { key: 'name', asc: true }
   private renderTimer: number | null = null
   private reverseIndex: ReverseIndex = { byCharacter: new Map(), byScene: new Map(), byItem: new Map() }
   /** v1.10.0：当前章 AI 角色提取的运行状态，按钮兼作「停止」 */
@@ -110,9 +115,6 @@ export class CardsView extends ItemView {
     this.renderToolbar(root, characters)
 
     const visible = this.applyFilters(characters)
-    const grid = root.createDiv({
-      cls: `mazi-card-grid is-${this.cardSize}`
-    })
 
     if (visible.length === 0) {
       if (characters.length === 0) {
@@ -135,8 +137,98 @@ export class CardsView extends ItemView {
       return
     }
 
-    for (const character of visible) {
-      this.renderCard(grid, character)
+    if (this.viewMode === 'list') {
+      this.renderList(root, visible)
+    } else {
+      const grid = root.createDiv({
+        cls: `mazi-card-grid is-${this.cardSize}`
+      })
+      for (const character of visible) {
+        this.renderCard(grid, character)
+      }
+    }
+  }
+
+  /** v1.14.0：表格列表视图，列头可排序，行点击打开角色卡 */
+  private renderList(parent: HTMLElement, characters: Character[]): void {
+    const host = parent.createDiv({ cls: 'mazi-list-view' })
+    const table = host.createEl('table', { cls: 'mazi-char-table' })
+
+    const columns: { key: string; label: string; width?: string }[] = [
+      { key: 'name', label: '姓名' },
+      { key: 'role', label: '定位' },
+      { key: 'gender', label: '性别' },
+      { key: 'age', label: '年龄' },
+      { key: 'tags', label: '标签' },
+      { key: 'summary', label: '简介' },
+      { key: 'chapters', label: '出场' },
+      { key: 'relations', label: '关系' }
+    ]
+
+    const thead = table.createEl('thead')
+    const headRow = thead.createEl('tr')
+    for (const col of columns) {
+      const th = headRow.createEl('th', { text: col.label })
+      if (col.width) th.style.width = col.width
+      const active = this.listSort.key === col.key
+      if (active) th.addClass('is-sorted')
+      th.createSpan({
+        cls: `mazi-sort-arrow${active ? '' : ' is-hidden'}`,
+        text: this.listSort.asc ? '▲' : '▼'
+      })
+      th.setAttribute('aria-label', `按${col.label}排序`)
+      th.addEventListener('click', () => {
+        if (this.listSort.key === col.key) {
+          this.listSort.asc = !this.listSort.asc
+        } else {
+          this.listSort = { key: col.key, asc: true }
+        }
+        this.render()
+      })
+    }
+
+    // 预计算每行的可排序值（出场次数来自反查索引，关系数取 relations 长度）
+    const rows = characters.map((c) => ({
+      character: c,
+      chapters: chaptersForCharacter(this.reverseIndex, c.name).length
+    }))
+    const key = this.listSort.key
+    const dir = this.listSort.asc ? 1 : -1
+    rows.sort((a, b) => {
+      const av = this.sortValue(a, key)
+      const bv = this.sortValue(b, key)
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir
+      return String(av).localeCompare(String(bv), 'zh-Hans-CN') * dir
+    })
+
+    const tbody = table.createEl('tbody')
+    for (const row of rows) {
+      const c = row.character
+      const tr = tbody.createEl('tr')
+      tr.addEventListener('click', () => this.plugin.openCharacter(c))
+      tr.createEl('td', { cls: 'mazi-col-name', text: c.name })
+      tr.createEl('td', { text: c.role })
+      tr.createEl('td', { text: c.gender })
+      tr.createEl('td', { text: c.age })
+      const tagTd = tr.createEl('td', { cls: 'mazi-col-tags' })
+      for (const tag of c.tags.slice(0, 5)) {
+        tagTd.createEl('span', { cls: 'mazi-tag', text: tag })
+      }
+      if (c.tags.length > 5) tagTd.createSpan({ text: ` +${c.tags.length - 5}` })
+      tr.createEl('td', { cls: 'mazi-col-summary', text: c.summary })
+      tr.createEl('td', { text: String(row.chapters) })
+      tr.createEl('td', { text: String(c.relations.length) })
+    }
+  }
+
+  /** 列表排序取值：name/role/gender/age/summary 直接取字段，chapters/relations 取预计算值 */
+  private sortValue(row: { character: Character; chapters: number }, key: string): string | number {
+    const c = row.character
+    switch (key) {
+      case 'chapters': return row.chapters
+      case 'relations': return c.relations.length
+      case 'tags': return c.tags.join(' ')
+      default: return (c as unknown as Record<string, string>)[key] ?? ''
     }
   }
 
@@ -199,23 +291,49 @@ export class CardsView extends ItemView {
       text: `${characters.length} 个角色`
     })
 
-    // v1.13.1：卡片视图大小两档切换（小 / 大）
-    const sizeSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
+    // v1.14.0：视图模式切换（卡片网格 / 表格列表）
+    const viewSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
     for (const [mode, label] of [
-      ['small', '▦ 小'],
-      ['large', '▤ 大']
+      ['grid', '▦ 卡片'],
+      ['list', '☰ 列表']
     ] as const) {
-      const btn = sizeSwitch.createEl('button', {
-        cls: `mazi-chip${this.cardSize === mode ? ' is-active' : ''}`,
+      const btn = viewSwitch.createEl('button', {
+        cls: `mazi-chip${this.viewMode === mode ? ' is-active' : ''}`,
         text: label
       })
-      btn.setAttribute('aria-label', mode === 'small' ? '小卡片视图' : '大卡片视图')
+      btn.setAttribute('aria-label', mode === 'grid' ? '卡片视图' : '列表视图')
       btn.addEventListener('click', () => {
-        if (this.cardSize === mode) return
-        this.cardSize = mode
+        if (this.viewMode === mode) return
+        this.viewMode = mode
         this.render()
       })
     }
+
+    // v1.13.1：卡片视图大小两档切换（小 / 大），仅卡片视图下有意义
+    if (this.viewMode === 'grid') {
+      const sizeSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
+      for (const [mode, label] of [
+        ['small', '▦ 小'],
+        ['large', '▤ 大']
+      ] as const) {
+        const btn = sizeSwitch.createEl('button', {
+          cls: `mazi-chip${this.cardSize === mode ? ' is-active' : ''}`,
+          text: label
+        })
+        btn.setAttribute('aria-label', mode === 'small' ? '小卡片视图' : '大卡片视图')
+        btn.addEventListener('click', () => {
+          if (this.cardSize === mode) return
+          this.cardSize = mode
+          this.render()
+        })
+      }
+    }
+
+    // v1.14.0：用 Obsidian 原生 Bases 打开角色库（生成 .base 文件，幂等）
+    const dbBtn = actions.createEl('button', { cls: 'mazi-chip', text: '🗄 数据库' })
+    dbBtn.setAttribute('aria-label', '用 Obsidian Bases 打开角色库')
+    dbBtn.setAttribute('title', '生成并用 Obsidian 原生 Bases 打开角色库.base（可在表内排序/筛选/编辑）')
+    dbBtn.addEventListener('click', () => void this.openCharacterBase())
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
@@ -397,6 +515,17 @@ export class CardsView extends ItemView {
     }
   }
 
+  /** v1.14.0：生成（若不存在）角色库.base 并用 Obsidian 原生 Bases 在新标签打开 */
+  private async openCharacterBase(): Promise<void> {
+    try {
+      const folder = this.plugin.data.settings.characterFolder
+      const file = await ensureCharacterBase(this.app, folder)
+      await this.app.workspace.getLeaf('tab').openFile(file)
+    } catch (err) {
+      new Notice(`打开角色数据库失败：${(err as Error).message}`)
+    }
+  }
+
   private renderFacetSelect(
     parent: HTMLElement,
     label: string,
@@ -416,15 +545,28 @@ export class CardsView extends ItemView {
     })
   }
 
-  /** 只重绘网格，避免搜索时输入框失焦 */
+  /** 只重绘结果区，避免搜索时输入框失焦 */
   private renderCardsOnly(): void {
+    const visible = this.applyFilters(this.plugin.store.list())
+    if (this.viewMode === 'list') {
+      const old = this.contentEl.querySelector('.mazi-list-view')
+      if (!(old instanceof HTMLElement)) {
+        this.render()
+        return
+      }
+      const host = old.parentElement
+      old.remove()
+      if (host instanceof HTMLElement && visible.length > 0) {
+        this.renderList(host, visible)
+      }
+      return
+    }
     const grid = this.contentEl.querySelector('.mazi-card-grid')
     if (!(grid instanceof HTMLElement)) {
       this.render()
       return
     }
     grid.empty()
-    const visible = this.applyFilters(this.plugin.store.list())
     for (const character of visible) {
       this.renderCard(grid, character)
     }
