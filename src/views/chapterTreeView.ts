@@ -30,6 +30,7 @@ import {
   formatVolumeName,
   normalizeChapterName,
   normalizeVolumeName,
+  nextOrder,
   parseName
 } from '../utils/chapterNaming'
 import { reorderChapterFiles } from '../utils/chapterReorder'
@@ -53,6 +54,33 @@ function naturalCompare(a: string, b: string): number {
   const nb = leadingNumber(b)
   if (na !== nb) return na - nb
   return a.localeCompare(b, 'zh-CN')
+}
+
+/** 批量操作确认弹窗 */
+class ConfirmModal extends Modal {
+  constructor(
+    app: App,
+    private message: string,
+    private confirmText: string,
+    private onConfirm: () => void
+  ) {
+    super(app)
+  }
+
+  onOpen(): void {
+    const { contentEl, titleEl } = this
+    titleEl.setText('请确认')
+    contentEl.createEl('p', { text: this.message })
+    const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
+    footer.createDiv({ cls: 'mazi-footer-spacer' })
+    const cancel = footer.createEl('button', { text: '取消' })
+    cancel.addEventListener('click', () => this.close())
+    const ok = footer.createEl('button', { cls: 'mod-cta', text: this.confirmText })
+    ok.addEventListener('click', () => {
+      this.close()
+      this.onConfirm()
+    })
+  }
 }
 
 /** 新建卷弹窗 */
@@ -85,8 +113,8 @@ class NewVolumeModal extends Modal {
     input.style.width = '100%'
     input.focus()
 
-    // 用户只填标题；序号与「第X卷」由程序按现有卷数派生，不可手填
-    const nextNum = this.volumes.length + 1
+    // 用户只填标题；序号与「第X卷」按已有卷的最大编号派生，避免跳号时错位
+    const nextNum = nextOrder(this.volumes.map((v) => v.name))
     const preview = contentEl.createDiv()
     preview.style.cssText = 'font-size:12px;color:var(--text-faint);margin-top:4px;'
     const updateName = () => {
@@ -166,7 +194,7 @@ class NewChapterModal extends Modal {
       text: `目标：${this.volumePath}/`
     })
 
-    // 章节名：用户只填标题，序号与「第X章」由程序按卷内顺序派生
+    // 章节名：用户只填标题，序号与「第X章」按卷内已有最大编号派生
     const nameLabel = contentEl.createEl('label', { text: '章节名 *' })
     nameLabel.style.cssText = 'display:block;font-size:13px;margin-top:8px;margin-bottom:4px;'
     const nameInput = contentEl.createEl('input', {
@@ -175,7 +203,7 @@ class NewChapterModal extends Modal {
       placeholder: '例如：旧书阁'
     })
     nameInput.style.cssText = 'width:100%;padding:6px 10px;font-size:14px;'
-    const nextNum = this.existingChapterNames.length + 1
+    const nextNum = nextOrder(this.existingChapterNames)
     nameInput.value = '新章节'
     const preview = contentEl.createDiv()
     preview.style.cssText = 'font-size:12px;color:var(--text-faint);margin-top:4px;'
@@ -511,6 +539,9 @@ export class ChapterTreeView extends ItemView {
     }
 
     mkIconBtn('＋', '在此卷下新建章节', () => this.createChapterInVolume(vol.folder))
+    mkIconBtn('🔢', '重新编号：消除本卷跳号（按当前顺序重排为 001、002…）', () =>
+      this.renumberVolume(vol)
+    )
     mkIconBtn('📄', '打开本卷大纲（通看整卷设定）', () => {
       void (async () => {
         try {
@@ -729,6 +760,37 @@ export class ChapterTreeView extends ItemView {
       new Notice('章节顺序已更新')
     } catch (err) {
       new Notice(`排序失败：${(err as Error).message}`)
+      await this.scanAndRender()
+    }
+  }
+
+  /** 按当前显示顺序把本卷章节重排为连续编号，消除跳号（复用拖拽的两阶段重命名 + 大纲同步） */
+  private renumberVolume(vol: Volume): void {
+    const ordered = [...vol.chapters]
+    if (ordered.length < 2) {
+      new Notice('本卷不足两章，无需重排')
+      return
+    }
+    const hasGap = ordered.some((f, i) => parseName(f.basename).order !== i + 1)
+    const msg = hasGap
+      ? `本卷「${vol.folder.name}」共 ${ordered.length} 章，编号存在跳号或重复。将按当前显示顺序重排为 001、002、003…（章节标题保留，正文与大纲设定不变）。是否继续？`
+      : `本卷「${vol.folder.name}」共 ${ordered.length} 章，编号已连续。仍要按当前顺序重新编号吗？`
+    new ConfirmModal(this.app, msg, '重新编号', () => {
+      void this.doRenumberVolume(vol, ordered)
+    }).open()
+  }
+
+  private async doRenumberVolume(vol: Volume, ordered: TFile[]): Promise<void> {
+    try {
+      const result = await reorderChapterFiles(this.app, vol.folder.path, ordered)
+      if (!result) {
+        new Notice('编号已连续，无需改动')
+        return
+      }
+      new Notice(`已重新编号 ${result.length} 章`)
+      await this.scanAndRender()
+    } catch (err) {
+      new Notice(`重新编号失败：${(err as Error).message}`)
       await this.scanAndRender()
     }
   }

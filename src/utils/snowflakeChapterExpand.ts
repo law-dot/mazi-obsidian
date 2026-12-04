@@ -1,5 +1,10 @@
 import { App, TFile, TFolder } from 'obsidian'
-import { chapterTitle, formatChapterName, parseName } from './chapterNaming'
+import {
+  chapterTitle,
+  formatChapterName,
+  nextOrder,
+  parseName
+} from './chapterNaming'
 import {
   isVolumeOutlinePath,
   writeChapterOutlineToVolume
@@ -70,14 +75,15 @@ export function summaryFromCardBody(body: string): string {
 
 /** 计算卷内下一个章节序号：取现有最大序号 +1（删章后不复用空号，避免与旧 Wiki 链接冲突） */
 function nextChapterOrder(volumeFolder: TFolder, chapterRoot: string): number {
-  let max = 0
-  for (const child of volumeFolder.children) {
-    if (!(child instanceof TFile) || child.extension !== 'md') continue
-    if (isVolumeOutlinePath(child.path, chapterRoot)) continue
-    const n = parseName(child.basename).order
-    if (n > max) max = n
-  }
-  return max + 1
+  const names = volumeFolder.children
+    .filter(
+      (child): child is TFile =>
+        child instanceof TFile &&
+        child.extension === 'md' &&
+        !isVolumeOutlinePath(child.path, chapterRoot)
+    )
+    .map((child) => child.basename)
+  return nextOrder(names)
 }
 
 /** 生成不与现有文件冲突的章节文件路径 */

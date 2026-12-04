@@ -16,6 +16,7 @@ import {
   formatChapterName,
   normalizeChapterName,
   normalizeVolumeName,
+  nextOrder,
   parseName
 } from '../utils/chapterNaming'
 import {
@@ -502,7 +503,7 @@ export class OutlineView extends ItemView {
     const existing = this.entries
       .filter((e) => e.volumeName === volumeName)
       .map((e) => e.file.basename)
-    const suggestNum = existing.length + 1
+    const suggestNum = nextOrder(existing)
     new TextPromptModal(this.app, {
       title: '新建章节',
       label: '章节名',

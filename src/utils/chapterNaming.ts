@@ -102,6 +102,25 @@ export function normalizeVolumeName(input: string, fallbackOrder: number): strin
   return formatVolumeName(p.order > 0 ? p.order : fallbackOrder, p.title)
 }
 
+/**
+ * 取一组名称里的最大序号（兼容无前缀、两位编号、跳号等历史格式）。
+ * 新建卷 / 章节必须用它算下一个序号，绝不能用「文件数量 + 1」——
+ * 卷内一旦有跳号、导入旧章或手改编号，数量就不等于最大编号。
+ */
+export function maxOrder(names: string[]): number {
+  let max = 0
+  for (const name of names) {
+    const n = parseName(name).order
+    if (n > max) max = n
+  }
+  return max
+}
+
+/** 下一个可用序号 = 已有最大序号 + 1 */
+export function nextOrder(names: string[]): number {
+  return maxOrder(names) + 1
+}
+
 /** 取章节的纯标题（用于正文 H1、导出标题等），不含序号与章号 */
 export function chapterTitle(name: string): string {
   const { title } = parseName(name)
