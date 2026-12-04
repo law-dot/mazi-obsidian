@@ -291,11 +291,15 @@ body.theme-dark {
 
 .mazi-card-head {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
+/* 角色名优先显示：不被徽章挤压，长名自身省略 */
 .mazi-card-name {
+  flex: 0 0 auto;
+  max-width: 100%;
   font-weight: 600;
   font-size: var(--font-ui-medium);
   color: var(--text-normal);
@@ -304,13 +308,18 @@ body.theme-dark {
   white-space: nowrap;
 }
 
+/* 定位徽章：允许收缩与内部换行，长文本不会把角色名挤出 */
 .mazi-badge {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   padding: 1px 6px;
   border-radius: 4px;
   font-size: var(--font-ui-smaller);
   color: var(--text-on-accent);
   background: var(--interactive-accent);
+  white-space: normal;
+  word-break: break-word;
 }
 
 .mazi-card-meta {
@@ -340,6 +349,10 @@ body.theme-dark {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   background: var(--background-modifier-hover);
+  /* v1.14.1：标签文字过长时自动换行，不撑破卡片 */
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .mazi-card-relations {

@@ -595,8 +595,11 @@ export class CardsView extends ItemView {
     const body = card.createDiv({ cls: 'mazi-card-body' })
     const head = body.createDiv({ cls: 'mazi-card-head' })
     head.createEl('div', { cls: 'mazi-card-name', text: character.name })
-    if (character.role) {
-      head.createEl('span', { cls: 'mazi-badge', text: character.role })
+    // v1.14.1：定位徽章只显示第一段，避免长串把角色名挤出；完整内容留在 hover 提示
+    const firstRole = character.role.split(/[,，、;；]/)[0].trim()
+    if (firstRole) {
+      const badge = head.createEl('span', { cls: 'mazi-badge', text: firstRole })
+      if (firstRole !== character.role) badge.setAttribute('title', character.role)
     }
 
     const meta = [character.gender, character.age ? `${character.age} 岁` : '']
