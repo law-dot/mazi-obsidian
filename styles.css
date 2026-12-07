@@ -3877,6 +3877,15 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   color: var(--text-faint); font-size: 12px; line-height: 24px;
   flex-shrink: 0; width: 12px; text-align: center; user-select: none;
 }
+/* v1.16.0：折叠箭头按钮——与圆点同宽占位，点击折叠/展开子树 */
+.mazi-onote-fold {
+  flex-shrink: 0; width: 16px; height: 24px; padding: 0; margin-left: -2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--text-faint);
+  cursor: pointer; border-radius: 3px;
+}
+.mazi-onote-fold:hover { color: var(--interactive-accent); background: var(--background-modifier-hover); }
+.mazi-onote-fold svg { width: 14px; height: 14px; }
 .mazi-onote-text {
   flex: 1; min-width: 0; outline: none; font-size: 14px; line-height: 1.7;
   padding: 2px 4px; border-radius: 4px; white-space: pre-wrap; word-break: break-word;

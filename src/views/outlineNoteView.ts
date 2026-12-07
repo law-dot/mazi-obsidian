@@ -15,8 +15,10 @@ import { formatVolumeName, parseName } from '../utils/chapterNaming'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
   OutlineNoteLine,
+  computeVisibleLineIds,
   makeOutlineBlockId,
   moveLineSubtree,
+  outlineLineHasChildren,
   outlineLinesToTree,
   splitBlockTitle,
   wikiTargetBasename
@@ -44,6 +46,8 @@ export class OutlineNoteView extends ItemView {
   private currentFile: TFile | null = null
   private lines: OutlineNoteLine[] = []
   private mode: Mode = 'list'
+  /** v1.16.0：幕布视图折叠状态（行 id 集合）——纯 UI 状态，不写盘、不入笔记 */
+  private collapsedIds = new Set<string>()
   private suppressModifyUntil = 0
   private saveTimer = 0
   private reloadTimer = 0
@@ -170,6 +174,15 @@ export class OutlineNoteView extends ItemView {
     refreshBtn.title = '从磁盘重新载入当前笔记（丢弃尚未保存的编辑，用于核对外部改动）'
     refreshBtn.addEventListener('click', () => void this.refreshFromDisk())
 
+    if (this.mode === 'list' && this.currentFile) {
+      const foldBtn = actions.createEl('button', { text: '⊟ 全部收拢' })
+      foldBtn.title = '折叠所有有子块的块（只显示顶层）；再点一次全部展开'
+      foldBtn.addEventListener('click', () => this.toggleFoldAll())
+      const unfoldBtn = actions.createEl('button', { text: '⊞ 全部展开' })
+      unfoldBtn.title = '展开所有折叠的块'
+      unfoldBtn.addEventListener('click', () => { this.collapsedIds.clear(); this.render() })
+    }
+
     actions.createEl('span', { cls: 'mazi-onote-sep', text: '│' })
 
     const batchBtn = actions.createEl('button', { text: '批量转章节' })
@@ -252,7 +265,22 @@ export class OutlineNoteView extends ItemView {
       }
       this.lines = [emptyLine]
     }
-    for (const line of this.lines) this.renderLine(board, line)
+    const visible = computeVisibleLineIds(this.lines, this.collapsedIds)
+    for (const line of this.lines) {
+      if (visible.has(line.id)) this.renderLine(board, line)
+    }
+  }
+
+  /** 一键收拢：折叠所有有子块的块；若当前已有折叠则全部展开（ toggled ） */
+  private toggleFoldAll(): void {
+    if (this.collapsedIds.size > 0) {
+      this.collapsedIds.clear()
+    } else {
+      for (const line of this.lines) {
+        if (outlineLineHasChildren(this.lines, line.id)) this.collapsedIds.add(line.id)
+      }
+    }
+    this.render()
   }
 
   private renderLine(parent: HTMLElement, line: OutlineNoteLine): void {
@@ -320,8 +348,24 @@ export class OutlineNoteView extends ItemView {
       tag.setAttribute('title', '整篇笔记的标题块：批量转章节时会跳过，不单独建章；概要请写到子块')
     }
 
-    const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
-    bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
+    // v1.16.0：有子块的块显示折叠箭头（▶ 折叠 / ▼ 展开），无子块仍是圆点。
+    // 箭头与圆点占同一位置，点击箭头只切换 UI 折叠状态，不改数据、不写盘。
+    if (outlineLineHasChildren(this.lines, line.id)) {
+      const collapsed = this.collapsedIds.has(line.id)
+      const fold = row.createEl('button', { cls: 'mazi-onote-fold' })
+      setIcon(fold, collapsed ? 'chevron-right' : 'chevron-down')
+      fold.setAttribute('title', `${collapsed ? '展开' : '折叠'}子块（第 ${line.depth + 1} 层）`)
+      fold.addEventListener('click', (e) => {
+        e.stopPropagation()
+        if (this.collapsedIds.has(line.id)) this.collapsedIds.delete(line.id)
+        else this.collapsedIds.add(line.id)
+        this.scheduleSave()
+        this.render()
+      })
+    } else {
+      const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
+      bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
+    }
 
     // 已转章节：用 link 图标替代裸字符，悬浮显示目标章节（不再显示 ^o-xxx 串）
     if (line.chapterLink) {
@@ -439,15 +483,18 @@ export class OutlineNoteView extends ItemView {
     }
 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      // 仅当光标在首/末行时移动焦点到相邻块，体验更接近大纲编辑器
+      // 仅当光标在首/末行时移动焦点到相邻可见块（v1.16.0：跳过被折叠隐藏的行）
       const sel = window.getSelection()
       const caretAtStart = sel?.anchorOffset === 0
       const caretAtEnd = sel?.anchorOffset === (el.textContent ?? '').length
       if ((e.key === 'ArrowUp' && caretAtStart) || (e.key === 'ArrowDown' && caretAtEnd)) {
-        const target = this.lines[idx + (e.key === 'ArrowUp' ? -1 : 1)]
-        if (target) {
+        const dir = e.key === 'ArrowUp' ? -1 : 1
+        const visible = computeVisibleLineIds(this.lines, this.collapsedIds)
+        for (let j = idx + dir; j >= 0 && j < this.lines.length; j += dir) {
+          if (!visible.has(this.lines[j].id)) continue
           e.preventDefault()
-          this.focusLine(target.id, e.key === 'ArrowUp' ? 'end' : 'start')
+          this.focusLine(this.lines[j].id, dir < 0 ? 'end' : 'start')
+          break
         }
       }
     }

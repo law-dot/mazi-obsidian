@@ -260,6 +260,39 @@ export function wikiTargetBasename(target: string): string {
  * 这里做温和拆分：只认「：」「:」「。」，且分隔符前标题不超过 30 字才拆；
  * 否则原样返回，避免误伤正常的长标题。
  */
+/**
+ * v1.16.0：判断某行是否有子块（扁平 depth 序列里，下一行更深即有子块）。
+ * 幕布视图据此决定显示圆点还是折叠箭头。
+ */
+export function outlineLineHasChildren(lines: OutlineNoteLine[], id: string): boolean {
+  const i = lines.findIndex((l) => l.id === id)
+  return i >= 0 && i + 1 < lines.length && lines[i + 1].depth > lines[i].depth
+}
+
+/**
+ * v1.16.0：计算幕布视图中可见的行 id（折叠子树整体隐藏）。
+ *
+ * 折叠屏障栈：遍历扁平 depth 序列，collapsedIds 里的行其子树被折叠。
+ * - 遇到 depth <= 栈顶的行，说明已走出该折叠子树，弹栈（可能连弹多层）；
+ * - 栈非空 → 当前行处于某个折叠子树内 → 隐藏；
+ * - 否则可见，且若本行被折叠则把它的 depth 入栈。
+ * 纯函数、无副作用，折叠状态由调用方以 Set 传入（纯 UI 状态，不写盘）。
+ */
+export function computeVisibleLineIds(
+  lines: OutlineNoteLine[],
+  collapsedIds: ReadonlySet<string>
+): Set<string> {
+  const visible = new Set<string>()
+  const stack: number[] = []
+  for (const line of lines) {
+    while (stack.length > 0 && line.depth <= stack[stack.length - 1]) stack.pop()
+    if (stack.length > 0) continue
+    visible.add(line.id)
+    if (collapsedIds.has(line.id)) stack.push(line.depth)
+  }
+  return visible
+}
+
 export function splitBlockTitle(text: string): { title: string; summary: string } {
   const raw = (text || '').trim()
   if (!raw) return { title: '', summary: '' }
