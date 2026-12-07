@@ -368,6 +368,99 @@ body.theme-dark {
   color: #e8b400;
 }
 
+/* v1.18.0：物品流转/状态轨迹编辑区 */
+.mazi-timeline-editor {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary-alt);
+}
+.mazi-timeline-editor-head {
+  display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px;
+}
+.mazi-timeline-editor-title { font-size: 14px; font-weight: 500; }
+.mazi-timeline-editor-hint { font-size: 12px; color: var(--text-faint); }
+.mazi-timeline-list { display: flex; flex-direction: column; gap: 8px; }
+.mazi-timeline-empty { font-size: 12px; color: var(--text-faint); padding: 6px 0; }
+.mazi-timeline-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 8px; align-items: start;
+  padding: 8px; border-radius: 6px;
+  background: var(--background-primary);
+  border-left: 3px solid var(--interactive-accent);
+}
+.mazi-timeline-row.type-state { border-left-color: var(--text-success); }
+.mazi-timeline-no {
+  font-size: 12px; color: var(--text-faint); text-align: center;
+  line-height: 28px; font-variant-numeric: tabular-nums;
+}
+.mazi-timeline-fields { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.mazi-timeline-type { width: 100%; }
+.mazi-timeline-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mazi-timeline-arrow { color: var(--text-faint); flex-shrink: 0; }
+.mazi-timeline-input {
+  flex: 1; min-width: 0; padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px; background: var(--background-primary);
+  font-size: 13px; color: var(--text-normal);
+}
+.mazi-timeline-reason, .mazi-timeline-chapter { width: 100%; flex: none; }
+.mazi-timeline-ops { display: flex; flex-direction: column; gap: 4px; }
+.mazi-timeline-ops button {
+  width: 26px; height: 24px; padding: 0; cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px; background: var(--background-secondary);
+}
+.mazi-timeline-ops button:disabled { opacity: 0.35; cursor: default; }
+.mazi-timeline-add { margin-top: 8px; width: 100%; cursor: pointer; }
+
+/* v1.18.0：卡片上的轨迹摘要 */
+.mazi-card-timeline-summary {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--text-faint);
+  padding: 3px 0; border-top: 1px dashed var(--background-modifier-border);
+}
+.mazi-card-timeline-tag {
+  flex-shrink: 0; padding: 1px 5px; border-radius: 3px;
+  background: var(--interactive-accent); color: var(--text-on-accent);
+}
+.mazi-card-state { color: var(--text-success); }
+
+/* v1.18.0：轨迹时间线弹窗 */
+.mazi-timeline-modal { max-width: 620px; }
+.mazi-timeline-modal-head { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.mazi-timeline-snapshot {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 12px; border-radius: 6px;
+  background: var(--background-secondary-alt);
+}
+.mazi-timeline-snapshot-label { font-size: 11px; color: var(--text-faint); }
+.mazi-timeline-snapshot-value { font-size: 14px; font-weight: 500; }
+.mazi-timeline-chain { margin-bottom: 12px; }
+.mazi-timeline-chain-title { font-size: 12px; color: var(--text-faint); margin-bottom: 5px; }
+.mazi-timeline-chain-nodes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mazi-timeline-chain-node {
+  padding: 3px 9px; border-radius: 12px;
+  background: var(--interactive-accent); color: var(--text-on-accent); font-size: 13px;
+}
+.mazi-timeline-chain-node.is-state { background: var(--text-success); color: var(--background-primary); }
+.mazi-timeline-chain-arrow { color: var(--text-faint); }
+.mazi-timeline-log { border-left: 2px solid var(--background-modifier-border); margin-left: 6px; padding-left: 14px; }
+.mazi-timeline-log-row { position: relative; padding: 0 0 14px 0; }
+.mazi-timeline-log-dot {
+  position: absolute; left: -20px; top: 1px;
+  font-size: 12px; color: var(--interactive-accent);
+}
+.mazi-timeline-log-row.type-state .mazi-timeline-log-dot { color: var(--text-success); }
+.mazi-timeline-log-title { font-size: 13px; font-weight: 500; }
+.mazi-timeline-log-reason { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.mazi-timeline-log-chapter {
+  display: inline-block; margin-top: 3px; font-size: 11px;
+  color: var(--text-accent); text-decoration: none; cursor: pointer;
+}
+.mazi-timeline-log-chapter:hover { text-decoration: underline; }
+
 /* 表单：角色多选下拉（v1.15.2）——点击触发器展开复选面板，末尾可自定义 */
 .mazi-role-dropdown {
   position: relative;

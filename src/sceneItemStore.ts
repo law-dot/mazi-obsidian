@@ -1,4 +1,12 @@
 import { App, TFile } from 'obsidian'
+import { isMaziBlockCorrupt, warnMaziCorrupt, warnMaziSaveBlocked } from './utils/maziBlock'
+import {
+  ItemEvent,
+  ITEM_TIMELINE_PATTERN,
+  normalizeEvents,
+  parseItemTimeline,
+  upsertTimelineBlock
+} from './utils/itemTimeline'
 
 export interface SceneEntry {
   file: TFile
@@ -49,6 +57,8 @@ export interface ItemEntry {
   heat: number
   /** v1.17.0：标签（用于卡片标签行与筛选栏） */
   tags: string[]
+  /** v1.18.0：流转/状态轨迹事件流（存正文 mazi-item-timeline 块） */
+  events: ItemEvent[]
 }
 
 export interface ItemDraft {
@@ -64,6 +74,8 @@ export interface ItemDraft {
   color: string
   heat: number
   tags: string[]
+  /** v1.18.0：流转/状态轨迹事件流 */
+  events: ItemEvent[]
 }
 
 /** v1.17.0：热度钳制到 0–5，与角色卡 clampHeat 同口径 */
@@ -227,7 +239,10 @@ export class ItemStore {
         avatar: (fm['avatar'] as string) || '',
         color: (fm['color'] as string) || '',
         heat: clampItemHeat(fm['heat']),
-        tags: arr(fm['tags'])
+        tags: arr(fm['tags']),
+        events: isMaziBlockCorrupt(body, ITEM_TIMELINE_PATTERN)
+          ? (warnMaziCorrupt(`物品「${(fm['name'] as string) || f.basename}」轨迹`), [])
+          : parseItemTimeline(body)
       })
     }
     return out
@@ -285,10 +300,20 @@ tags: ${make(d.tags)}
     let body = ''
     try {
       const raw = await this.app.vault.read(file)
+      // v1.18.0：轨迹块损坏时拒绝写入，保护用户原文（与雪花板同口径）
+      if (isMaziBlockCorrupt(raw, ITEM_TIMELINE_PATTERN)) {
+        warnMaziSaveBlocked(`物品「${d.name || file.basename}」轨迹`)
+        throw new Error('轨迹数据块 JSON 损坏，已拒绝写入以保护原文')
+      }
       const m = raw.match(/^---\n[\s\S]*?\n---\n/)
       body = m ? raw.slice(m[0].length) : raw
-    } catch { /* ignore */ }
-    await this.app.vault.modify(file, fm + (body.startsWith('\n') ? body : '\n' + body))
+    } catch (err) {
+      if ((err as Error)?.message?.includes('轨迹数据块')) throw err
+      /* ignore */
+    }
+    // v1.18.0：把事件流写进正文 mazi-item-timeline 块（正文唯一真源）
+    const bodyWithTimeline = upsertTimelineBlock(body, normalizeEvents(d.events || []))
+    await this.app.vault.modify(file, fm + (bodyWithTimeline.startsWith('\n') ? bodyWithTimeline : '\n' + bodyWithTimeline))
   }
 }
 

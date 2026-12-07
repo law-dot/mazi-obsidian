@@ -2,6 +2,11 @@ import { App, Modal, normalizePath, Notice, Setting, TFile } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { ItemDraft, ItemEntry } from '../sceneItemStore'
 import { clampItemHeat } from '../sceneItemStore'
+import {
+  ItemEvent,
+  makeItemEventId,
+  normalizeEvents
+} from '../utils/itemTimeline'
 import { ImagePickerModal } from './characterModal'
 
 /** 分类回退色：仅当用户未设置标记色（color 为空）时用于头像/卡片 */
@@ -44,7 +49,8 @@ export class ItemModal extends Modal {
           avatar: existing.avatar || '',
           color: existing.color || '',
           heat: clampItemHeat(existing.heat),
-          tags: [...(existing.tags || [])]
+          tags: [...(existing.tags || [])],
+          events: normalizeEvents(existing.events || [])
         }
       : {
           name: '',
@@ -58,7 +64,8 @@ export class ItemModal extends Modal {
           avatar: '',
           color: '',
           heat: 0,
-          tags: []
+          tags: [],
+          events: []
         }
   }
 
@@ -163,6 +170,9 @@ export class ItemModal extends Modal {
         ta.setPlaceholder('卡片上显示的短描述')
         ta.onChange((v) => (this.draft.summary = v))
       })
+
+    // v1.18.0：流转与状态轨迹事件流
+    this.renderTimelineSection(contentEl)
 
     // v1.17.0：折叠的补充资料，对齐角色卡「更多资料」区
     const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
@@ -275,6 +285,110 @@ export class ItemModal extends Modal {
       }
     }
     rerender()
+  }
+
+  /** v1.18.0：流转/状态轨迹编辑区——事件列表可增删改，章节锚点可选章节 */
+  private renderTimelineSection(parent: HTMLElement): void {
+    const wrap = parent.createDiv({ cls: 'mazi-timeline-editor' })
+    const head = wrap.createDiv({ cls: 'mazi-timeline-editor-head' })
+    head.createEl('span', { cls: 'mazi-timeline-editor-title', text: '流转与状态轨迹' })
+    head.createEl('span', {
+      cls: 'mazi-timeline-editor-hint',
+      text: '记录这件物品在故事里的易手与状态变化，卡片会显示最新快照'
+    })
+
+    const list = wrap.createDiv({ cls: 'mazi-timeline-list' })
+    const rerender = (): void => {
+      list.empty()
+      if (this.draft.events.length === 0) {
+        list.createEl('div', {
+          cls: 'mazi-timeline-empty',
+          text: '还没有轨迹事件。点「＋ 添加事件」记第一笔。'
+        })
+      }
+      this.draft.events.forEach((ev, idx) => {
+        const row = list.createDiv({ cls: `mazi-timeline-row type-${ev.type}` })
+        const no = row.createEl('span', { cls: 'mazi-timeline-no', text: `${idx + 1}` })
+
+        const mid = row.createDiv({ cls: 'mazi-timeline-fields' })
+        const typeSel = mid.createEl('select', { cls: 'dropdown mazi-timeline-type' })
+        typeSel.createEl('option', { value: 'transfer', text: '流转（谁→谁）' })
+        typeSel.createEl('option', { value: 'state', text: '状态（完好→损坏…）' })
+        typeSel.value = ev.type
+        typeSel.addEventListener('change', () => {
+          this.draft.events[idx].type = typeSel.value === 'state' ? 'state' : 'transfer'
+          rerender()
+        })
+
+        const pair = mid.createDiv({ cls: 'mazi-timeline-pair' })
+        const from = pair.createEl('input', {
+          cls: 'mazi-timeline-input',
+          attr: { type: 'text', placeholder: ev.type === 'transfer' ? '原持有者' : '原状态' }
+        })
+        from.value = ev.from
+        from.addEventListener('input', () => (this.draft.events[idx].from = from.value))
+        pair.createEl('span', { cls: 'mazi-timeline-arrow', text: '→' })
+        const to = pair.createEl('input', {
+          cls: 'mazi-timeline-input',
+          attr: { type: 'text', placeholder: ev.type === 'transfer' ? '新持有者' : '新状态' }
+        })
+        to.value = ev.to
+        to.addEventListener('input', () => (this.draft.events[idx].to = to.value))
+
+        const reason = mid.createEl('input', {
+          cls: 'mazi-timeline-input mazi-timeline-reason',
+          attr: { type: 'text', placeholder: '原因/说明（选填），如：雨夜赠予、被夺走、断为两截' }
+        })
+        reason.value = ev.reason
+        reason.addEventListener('input', () => (this.draft.events[idx].reason = reason.value))
+
+        const chapter = mid.createEl('input', {
+          cls: 'mazi-timeline-input mazi-timeline-chapter',
+          attr: { type: 'text', placeholder: '章节锚点（选填），如：003-第三章-雨夜' }
+        })
+        chapter.value = ev.chapter
+        chapter.addEventListener('input', () => (this.draft.events[idx].chapter = chapter.value))
+
+        const ops = row.createDiv({ cls: 'mazi-timeline-ops' })
+        const up = ops.createEl('button', { text: '↑' })
+        up.setAttribute('aria-label', '上移')
+        up.disabled = idx === 0
+        up.addEventListener('click', () => {
+          const arr = this.draft.events
+          ;[arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]
+          rerender()
+        })
+        const down = ops.createEl('button', { text: '↓' })
+        down.setAttribute('aria-label', '下移')
+        down.disabled = idx === this.draft.events.length - 1
+        down.addEventListener('click', () => {
+          const arr = this.draft.events
+          ;[arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]
+          rerender()
+        })
+        const del = ops.createEl('button', { cls: 'mod-warning', text: '✕' })
+        del.setAttribute('aria-label', '删除事件')
+        del.addEventListener('click', () => {
+          this.draft.events.splice(idx, 1)
+          rerender()
+        })
+      })
+    }
+    rerender()
+
+    const add = wrap.createEl('button', { cls: 'mazi-timeline-add', text: '＋ 添加事件' })
+    add.addEventListener('click', () => {
+      const ev: ItemEvent = {
+        id: makeItemEventId(),
+        type: this.draft.events.length ? this.draft.events[this.draft.events.length - 1].type : 'transfer',
+        chapter: '',
+        from: this.draft.events.length ? this.draft.events[this.draft.events.length - 1].to : this.draft.owner,
+        to: '',
+        reason: ''
+      }
+      this.draft.events.push(ev)
+      rerender()
+    })
   }
 
   private avatarSrc(raw: string): string | null {

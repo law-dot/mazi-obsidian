@@ -2,10 +2,12 @@ import { ItemView as ObsidianItemView, Menu, Notice, setIcon, TAbstractFile, TFi
 import type MaziPlugin from '../main'
 import type { ItemEntry } from '../sceneItemStore'
 import { ItemModal } from '../ui/itemModal'
+import { ItemTimelineModal } from '../ui/itemTimelineModal'
 import { buildReverseIndex, chaptersForItem, type ReverseIndex } from '../utils/reverseIndex'
 import { renderChapterLinks } from '../utils/chapterLinks'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { ensureItemBase } from '../utils/itemBase'
+import { currentOwner, currentState, describeEvent, ItemEvent } from '../utils/itemTimeline'
 
 export const VIEW_TYPE_ITEM = 'mazi-item-view'
 
@@ -253,7 +255,8 @@ export class ItemView extends ObsidianItemView {
       if (this.filters.category && e.category !== this.filters.category) return false
       if (this.filters.tag && !(e.tags || []).includes(this.filters.tag)) return false
       if (!q) return true
-      const hay = `${e.name} ${e.category} ${e.owner} ${e.appearance} ${e.ability} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')}`.toLowerCase()
+      const eventText = (e.events || []).map((ev) => `${ev.from} ${ev.to} ${ev.reason} ${ev.chapter}`).join(' ')
+      const hay = `${e.name} ${e.category} ${e.owner} ${e.appearance} ${e.ability} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')} ${eventText}`.toLowerCase()
       return hay.includes(q)
     })
   }
@@ -267,6 +270,8 @@ export class ItemView extends ObsidianItemView {
       { key: 'category', label: '分类' },
       { key: 'heat', label: '热度' },
       { key: 'owner', label: '持有者' },
+      { key: 'currentOwner', label: '当前持有者' },
+      { key: 'currentState', label: '当前状态' },
       { key: 'ability', label: '能力效果' },
       { key: 'appearance', label: '外观' },
       { key: 'tags', label: '标签' },
@@ -328,6 +333,12 @@ export class ItemView extends ObsidianItemView {
           case 'chapters':
             td.setText(String(row.chapters))
             break
+          case 'currentOwner':
+            td.setText(currentOwner(e.events || []) || e.owner)
+            break
+          case 'currentState':
+            td.setText(currentState(e.events || []))
+            break
           case 'tags':
             td.addClass('mazi-col-tags')
             for (const tag of (e.tags || []).slice(0, 5)) td.createEl('span', { cls: 'mazi-tag', text: tag })
@@ -352,6 +363,8 @@ export class ItemView extends ObsidianItemView {
       case 'tags': return (e.tags || []).join(' ')
       case 'aliases': return (e.aliases || []).join(' ')
       case 'relatedCharacters': return (e.relatedCharacters || []).join(' ')
+      case 'currentOwner': return currentOwner(e.events || [])
+      case 'currentState': return currentState(e.events || [])
       default: return (e as unknown as Record<string, string>)[key] ?? ''
     }
   }
@@ -402,8 +415,14 @@ export class ItemView extends ObsidianItemView {
     if (entry.aliases.length > 0) {
       body.createEl('div', { cls: 'mazi-card-alias', text: `又名 ${entry.aliases.join('、')}` })
     }
-    if (entry.owner) {
-      body.createEl('div', { cls: 'mazi-card-meta', text: `持有者：${entry.owner}` })
+    // v1.18.0：当前持有者/状态优先取轨迹末值，回退到静态字段
+    const owner = currentOwner(entry.events || []) || entry.owner
+    const state = currentState(entry.events || [])
+    if (owner) {
+      body.createEl('div', { cls: 'mazi-card-meta', text: `持有者：${owner}` })
+    }
+    if (state) {
+      body.createEl('div', { cls: 'mazi-card-meta mazi-card-state', text: `状态：${state}` })
     }
     if (entry.ability) {
       const row = body.createDiv({ cls: 'mazi-card-field' })
@@ -434,11 +453,22 @@ export class ItemView extends ObsidianItemView {
     const chapters = chaptersForItem(this.reverseIndex, entry.name)
     if (chapters.length > 0) renderChapterLinks(body, chapters, this.app, { maxShow: 3 })
 
+    // v1.18.0：轨迹摘要（最近一笔），点开完整时间线
+    if ((entry.events || []).length > 0) {
+      const last = entry.events[entry.events.length - 1]
+      const sum = body.createEl('div', { cls: 'mazi-card-timeline-summary' })
+      sum.createEl('span', { cls: 'mazi-card-timeline-tag', text: last.type === 'transfer' ? '流转' : '状态' })
+      sum.createSpan({ text: describeEvent(last) + `（共 ${entry.events.length} 笔）` })
+    }
+
     const actions = card.createDiv({ cls: 'mazi-card-actions' })
     const addAct = (txt: string, cb: () => void) => {
       const b = actions.createEl('button', { text: txt })
       b.dataset.action = 'act'
       b.addEventListener('click', (ev) => { ev.stopPropagation(); cb() })
+    }
+    if ((entry.events || []).length > 0) {
+      addAct('⏱', () => this.showTimeline(entry))
     }
     addAct('✎', () => new ItemModal(this.app, this.plugin, entry, () => this.debouncedScan()).open())
     addAct('🗑', () => this.confirmDelete(entry))
@@ -454,10 +484,17 @@ export class ItemView extends ObsidianItemView {
     return file instanceof TFile ? file : null
   }
 
+  private showTimeline(entry: ItemEntry): void {
+    new ItemTimelineModal(this.app, entry).open()
+  }
+
   private showContext(entry: ItemEntry, ev: MouseEvent) {
     const m = new Menu()
     m.addItem((mi) => mi.setTitle('打开文件').onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
     m.addItem((mi) => mi.setTitle('编辑').onClick(() => new ItemModal(this.app, this.plugin, entry, () => this.debouncedScan()).open()))
+    if ((entry.events || []).length > 0) {
+      m.addItem((mi) => mi.setTitle('查看轨迹').onClick(() => this.showTimeline(entry)))
+    }
     m.addSeparator()
     m.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
     m.showAtPosition({ x: ev.clientX, y: ev.clientY })
