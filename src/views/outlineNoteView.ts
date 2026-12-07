@@ -261,6 +261,16 @@ export class OutlineNoteView extends ItemView {
     row.style.paddingLeft = `${line.depth * 22}px`
     row.draggable = true
 
+    // v1.15.3：层级连接线——在左侧缩进区按层级画竖线（绝对定位，不参与 flex，不挡交互）。
+    // 每列竖线由相邻行的同列竖线首尾相接形成连续树状线，子树末尾自然断开。
+    if (line.depth > 0) {
+      const guides = row.createDiv({ cls: 'mazi-onote-guides' })
+      for (let level = 0; level < line.depth; level++) {
+        const guide = guides.createDiv({ cls: 'mazi-onote-guide' })
+        guide.style.left = `${level * 22 + 11}px`
+      }
+    }
+
     // 拖动手柄：只有从这里按下才启动拖拽，避免与正文 contenteditable 冲突
     const grip = row.createEl('span', { cls: 'mazi-onote-grip' })
     setIcon(grip, 'grip-vertical')
