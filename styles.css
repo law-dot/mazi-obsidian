@@ -3864,22 +3864,13 @@ body.mazi-hide-system .tree-item[data-mazi-system='1'] {
   padding: 3px 6px; border-radius: 5px; min-height: 30px;
 }
 .mazi-onote-line:hover { background: var(--background-modifier-hover); }
-/* v1.15.4：树形连接线——左侧缩进区内按层级排列的彩色竖线 + 拐角横线（主题强调色） */
+/* v1.15.5：层级连接线——左侧缩进区内按层级排列的主题强调色竖线（整行贯穿，首尾相接） */
 .mazi-onote-guides {
   position: absolute; top: 0; bottom: 0; left: 0; right: 0;
   pointer-events: none; overflow: hidden; border-radius: 5px;
 }
-/* 竖干：默认止于行中线（末端 last）；through 列贯穿整行 */
 .mazi-onote-guide {
-  position: absolute; top: 0; height: 50%; width: 2px;
-  background: var(--interactive-accent); opacity: 0.85;
-}
-.mazi-onote-guide.is-through {
-  height: auto; bottom: 0;
-}
-/* 拐角横线：从竖干向右拐向本行内容，止于内容起点前，不压住拖动柄 */
-.mazi-onote-elbow {
-  position: absolute; top: 50%; width: 17px; height: 2px;
+  position: absolute; top: 0; bottom: 0; width: 2px;
   background: var(--interactive-accent); opacity: 0.85;
 }
 .mazi-onote-bullet {

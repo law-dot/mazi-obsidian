@@ -14,9 +14,7 @@ import { listVolumes } from '../utils/chapterOutlineSync'
 import { formatVolumeName, parseName } from '../utils/chapterNaming'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
-  GuideFlag,
   OutlineNoteLine,
-  computeGuideFlags,
   makeOutlineBlockId,
   moveLineSubtree,
   outlineLinesToTree,
@@ -254,33 +252,22 @@ export class OutlineNoteView extends ItemView {
       }
       this.lines = [emptyLine]
     }
-    const guides = computeGuideFlags(this.lines)
-    this.lines.forEach((line, i) => this.renderLine(board, line, guides[i]))
+    for (const line of this.lines) this.renderLine(board, line)
   }
 
-  private renderLine(parent: HTMLElement, line: OutlineNoteLine, guideFlags: GuideFlag[] = []): void {
+  private renderLine(parent: HTMLElement, line: OutlineNoteLine): void {
     const row = parent.createDiv({ cls: 'mazi-onote-line' })
     row.dataset.id = line.id
     row.style.paddingLeft = `${line.depth * 22}px`
     row.draggable = true
 
-    // v1.15.4：树形连接线——左侧缩进区按层级画主题强调色的竖线 + 拐角横线（├/└）。
-    // 竖线绝对定位、不参与 flex、不挡交互；'through' 列贯穿整行，'last' 列止于行中心并拐弯。
+    // v1.15.5：层级连接线——左侧缩进区按层级画主题强调色的竖线（整行贯穿、首尾相接）。
+    // 绝对定位、不参与 flex、不挡交互；用户不想要拐角横线，故只保留竖线。
     if (line.depth > 0) {
       const guidesLayer = row.createDiv({ cls: 'mazi-onote-guides' })
       for (let level = 0; level < line.depth; level++) {
-        const flag = guideFlags[level] ?? 'last'
-        const x = level * 22 + 11
-        // 竖干：through 列贯穿整行；last 列止于行中心（供本层拐弯）
-        const stem = guidesLayer.createDiv({
-          cls: `mazi-onote-guide${flag === 'through' ? ' is-through' : ''}`
-        })
-        stem.style.left = `${x}px`
-        // 拐角横线：只在本行自己所在的列（最右一列）画，从竖干拐向圆点方向
-        if (level === line.depth - 1) {
-          const elbow = guidesLayer.createDiv({ cls: 'mazi-onote-elbow' })
-          elbow.style.left = `${x}px`
-        }
+        const stem = guidesLayer.createDiv({ cls: 'mazi-onote-guide' })
+        stem.style.left = `${level * 22 + 11}px`
       }
     }
 
