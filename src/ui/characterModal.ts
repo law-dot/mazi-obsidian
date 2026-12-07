@@ -24,17 +24,7 @@ import {
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg|bmp)$/i
 
-/** v1.15.1：职业预设（下拉候选用，用户可通过「＋ 自定义…」随时新增） */
-const OCCUPATION_PRESETS = [
-  '铁匠', '木匠', '石匠', '瓦匠', '打匠', '绣娘', '裁缝', '织工',
-  '丫鬟', '女仆', '书童', '管家', '嬷嬷', '护院', '家丁', '轿夫', '车夫', '船夫',
-  '掌柜', '伙计', '账房', '小贩', '商贾', '绸缎商', '当铺掌柜', '牙人',
-  '大夫', '郎中', '药师', '稳婆', '媒婆', '厨子', '茶博士', '更夫',
-  '捕快', '衙役', '仵作', '师爷', '幕僚', '书吏', '镖师', '更卒',
-  '先生', '塾师', '书生', '秀才', '举人', '进士', '官员', '县令', '幕宾',
-  '道士', '和尚', '尼姑', '算命先生', '琴师', '画师', '说书人', '伶人',
-  '农夫', '渔夫', '猎户', '樵夫', '牧童', '乞丐', '船工', '脚夫'
-]
+/** v1.15.2：职业下拉哨兵值。职业选项只列库内已用过的，未用过的一律走「＋ 自定义…」 */
 const CUSTOM_OCCUPATION = '__custom__'
 
 /** 从库内图片中挑一张作为头像；素材目录内的图片排在最前 */
@@ -276,13 +266,14 @@ export class CharacterModal extends Modal {
     this.renderFooter(contentEl)
   }
 
-  /** v1.15.1：职业下拉。选项 = 预设职业 + 库内已有职业（去重）+ 「＋ 自定义…」 */
+  /** v1.15.2：职业下拉。选项 = 库内已用过的职业（去重）+ 当前值 + 「＋ 自定义…」。
+   *  未标记过的职业不预置，需用户自定义输入；与「角色」是两个独立字段。 */
   private renderOccupationSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
       .setName('职业')
-      .setDesc('谋生行当，如铁匠、丫鬟、女仆。可从下拉选，也可自定义新增；与「角色」是两个独立字段。')
+      .setDesc('谋生行当，如铁匠、丫鬟、女仆。下拉只列出已用过的职业，新职业请选「＋ 自定义…」输入；与「角色」是两个独立字段。')
 
-    // 库内已经用过的职业（含用户此前自定义新增的），一起并入候选
+    // 只收集库内已经用过的职业；未标记过的不预置，走自定义
     const used = new Set<string>()
     try {
       for (const c of this.plugin.store.list()) {
@@ -290,9 +281,9 @@ export class CharacterModal extends Modal {
         if (v) used.add(v)
       }
     } catch {
-      // 扫描失败不影响表单，仍可用预设与自定义
+      // 扫描失败不影响表单，仍可用当前值与自定义
     }
-    const options = [...new Set([...OCCUPATION_PRESETS, ...used])]
+    const options = [...used]
     if (this.draft.role.trim() && !options.includes(this.draft.role.trim())) {
       options.unshift(this.draft.role.trim())
     }
@@ -340,32 +331,99 @@ export class CharacterModal extends Modal {
     })
   }
 
-  /** v1.15.1：「角色」字段——主角/配角/龙套/路人/男一/女一…叙事定位，多选。
-   *  与「职业」分开：职业是谋生行当，角色是在故事里的定位。 */
+  /** v1.15.2：「角色」多选下拉——主角/配角/龙套/路人/男一/女一…叙事定位。
+   *  保留多选语义（一个角色可同时是「主角」和「男一」），改为可展开下拉呈现，
+   *  末尾「＋ 自定义…」允许用户自己输入角色标记。与「职业」是两个独立字段。 */
   private renderRoleWeightSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
       .setName('角色')
-      .setDesc('在故事里的定位，可多选。卡片上以彩色标签显示；职业请填在上面「职业」字段。')
-    const wrap = setting.controlEl.createDiv({ cls: 'mazi-weight-picker' })
-    const rerender = (): void => {
-      wrap.empty()
-      for (const option of WEIGHT_OPTIONS) {
+      .setDesc('在故事里的定位，可多选。点击展开选择，也可自定义输入；与「职业」是两个独立字段。')
+
+    // 选项 = 预设 + 库内已有的自定义角色标记（去重）
+    const options: string[] = [...WEIGHT_OPTIONS]
+    try {
+      for (const c of this.plugin.store.list()) {
+        for (const w of c.weight || []) {
+          const v = (w || '').trim()
+          if (v && !options.includes(v)) options.push(v)
+        }
+      }
+    } catch {
+      // 扫描失败仍可用预设与自定义
+    }
+    for (const w of this.draft.weight) {
+      const v = (w || '').trim()
+      if (v && !options.includes(v)) options.push(v)
+    }
+
+    const wrap = setting.controlEl.createDiv({ cls: 'mazi-role-dropdown' })
+    const trigger = wrap.createEl('button', {
+      cls: 'mazi-role-dropdown-trigger',
+      type: 'button'
+    })
+    const summary = trigger.createSpan({ cls: 'mazi-role-dropdown-summary' })
+    trigger.createSpan({ cls: 'mazi-role-dropdown-arrow', text: '▾' })
+    const panel = wrap.createDiv({ cls: 'mazi-role-dropdown-panel' })
+    panel.style.display = 'none'
+
+    const syncSummary = (): void => {
+      summary.textContent = this.draft.weight.length ? this.draft.weight.join('、') : '未填'
+      trigger.toggleClass('is-placeholder', this.draft.weight.length === 0)
+    }
+
+    const renderPanel = (): void => {
+      panel.empty()
+      for (const option of options) {
         const active = this.draft.weight.includes(option)
-        const chip = wrap.createEl('button', {
-          cls: `mazi-chip${active ? ' is-active' : ''}`,
-          text: option
-        })
-        chip.addEventListener('click', () => {
-          if (active) {
+        const row = panel.createDiv({ cls: `mazi-role-option${active ? ' is-active' : ''}` })
+        const cb = row.createEl('input', { type: 'checkbox' }) as HTMLInputElement
+        cb.checked = active
+        row.createSpan({ cls: 'mazi-role-option-label', text: option })
+        row.addEventListener('click', (evt) => {
+          evt.preventDefault()
+          if (this.draft.weight.includes(option)) {
             this.draft.weight = this.draft.weight.filter((w) => w !== option)
           } else {
             this.draft.weight = [...this.draft.weight, option]
           }
-          rerender()
+          cb.checked = this.draft.weight.includes(option)
+          row.toggleClass('is-active', cb.checked)
+          syncSummary()
         })
       }
+      const customRow = panel.createDiv({
+        cls: 'mazi-role-option mazi-role-option-custom'
+      })
+      customRow.createSpan({ text: '＋ 自定义…' })
+      customRow.addEventListener('click', () => {
+        panel.style.display = 'none'
+        new TextPromptModal(this.app, {
+          title: '自定义角色标记',
+          label: '角色标记',
+          placeholder: '如：反派、丑角、幕后黑手',
+          validate: (v) => (v.trim() ? null : '角色标记不能为空'),
+          onSubmit: (v) => {
+            const val = v.trim()
+            if (!val) return
+            if (!options.includes(val)) options.push(val)
+            if (!this.draft.weight.includes(val)) {
+              this.draft.weight = [...this.draft.weight, val]
+            }
+            syncSummary()
+          }
+        }).open()
+      })
     }
-    rerender()
+
+    trigger.addEventListener('click', () => {
+      if (panel.style.display === 'none') {
+        renderPanel()
+        panel.style.display = ''
+      } else {
+        panel.style.display = 'none'
+      }
+    })
+    syncSummary()
   }
 
   /** v1.15.0：热度星级 1–5，点击切换，再点当前星清零 */

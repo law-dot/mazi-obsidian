@@ -368,6 +368,70 @@ body.theme-dark {
   color: #e8b400;
 }
 
+/* 表单：角色多选下拉（v1.15.2）——点击触发器展开复选面板，末尾可自定义 */
+.mazi-role-dropdown {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 140px;
+}
+.mazi-role-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mazi-role-dropdown-trigger.is-placeholder .mazi-role-dropdown-summary {
+  color: var(--text-faint);
+}
+.mazi-role-dropdown-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.mazi-role-dropdown-panel {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  padding: 4px;
+  margin-top: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mazi-role-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.mazi-role-option:hover {
+  background: var(--background-modifier-hover);
+}
+.mazi-role-option.is-active {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.mazi-role-option input[type='checkbox'] {
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mazi-role-option-custom {
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  margin-top: 2px;
+  color: var(--text-accent);
+}
+
 /* 列表视图热度单元格 */
 .mazi-cell-heat {
   color: #e8b400;
