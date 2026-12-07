@@ -1,8 +1,10 @@
 import { App, Modal, normalizePath, Notice, Setting, TFile } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { ItemDraft, ItemEntry } from '../sceneItemStore'
+import { clampItemHeat } from '../sceneItemStore'
 import { ImagePickerModal } from './characterModal'
 
+/** 分类回退色：仅当用户未设置标记色（color 为空）时用于头像/卡片 */
 const CAT_COLORS: Record<string, string> = {
   武器: '#E8684A',
   防具: '#5D7092',
@@ -14,6 +16,9 @@ const CAT_COLORS: Record<string, string> = {
   其他: '#999999'
 }
 
+export const ITEM_DEFAULT_COLOR = '#5B8FF9'
+
+/** v1.17.0：物品弹窗整套 UI 对齐角色卡——标记色强调 + 热度 + 标签 + 折叠更多资料 */
 export class ItemModal extends Modal {
   private draft: ItemDraft
   private avatarEl!: HTMLElement
@@ -25,7 +30,7 @@ export class ItemModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑物品' : '新建物品')
+    this.titleEl.setText(existing ? this.draftName(existing) : '新建物品')
     this.draft = existing
       ? {
           name: existing.name,
@@ -36,7 +41,10 @@ export class ItemModal extends Modal {
           relatedCharacters: [...existing.relatedCharacters],
           summary: existing.summary,
           aliases: [...existing.aliases],
-          avatar: existing.avatar || ''
+          avatar: existing.avatar || '',
+          color: existing.color || '',
+          heat: clampItemHeat(existing.heat),
+          tags: [...(existing.tags || [])]
         }
       : {
           name: '',
@@ -47,16 +55,26 @@ export class ItemModal extends Modal {
           relatedCharacters: [],
           summary: '',
           aliases: [],
-          avatar: ''
+          avatar: '',
+          color: '',
+          heat: 0,
+          tags: []
         }
   }
 
+  private draftName(entry: ItemEntry): string { return entry.name || '物品' }
+
+  /** 当前生效的强调色：用户标记色优先，否则按分类回退 */
+  private accentColor(): string {
+    return (this.draft.color || '').trim() || CAT_COLORS[this.draft.category] || ITEM_DEFAULT_COLOR
+  }
+
   onOpen(): void {
-    const { contentEl } = this
+    const { contentEl, titleEl } = this
     contentEl.empty()
     contentEl.addClass('mazi-character-modal')
 
-    // 与角色弹窗一致的圆形头像头部
+    // 与角色弹窗一致的圆形头像头部（强调色由标记色/分类色驱动）
     this.renderHeader(contentEl)
 
     new Setting(contentEl)
@@ -65,7 +83,10 @@ export class ItemModal extends Modal {
         text
           .setValue(this.draft.name)
           .setPlaceholder('如：青云剑')
-          .onChange((v) => (this.draft.name = v))
+          .onChange((v) => {
+            this.draft.name = v
+            titleEl.setText(this.existing ? v || '物品' : '新建物品')
+          })
       )
 
     new Setting(contentEl)
@@ -86,6 +107,7 @@ export class ItemModal extends Modal {
     const cats = this.plugin.itemStore?.categories || []
     new Setting(contentEl)
       .setName('分类')
+      .setDesc('用于筛选与默认强调色；设置标记色后以标记色为准')
       .addDropdown((dd) => {
         for (const c of cats) dd.addOption(c, c)
         dd.setValue(this.draft.category || '其他')
@@ -100,35 +122,74 @@ export class ItemModal extends Modal {
       .addText((text) =>
         text
           .setValue(this.draft.owner)
-          .setPlaceholder('如：李云飞')
+          .setPlaceholder('如：沈砚')
           .onChange((v) => (this.draft.owner = v))
       )
 
+    // v1.17.0：标记色（强调色）——与角色卡的「标记色」同口径，驱动头像与卡片
     new Setting(contentEl)
-      .setName('外观')
-      .setDesc('颜色、材质、纹饰等')
+      .setName('标记色')
+      .setDesc('物品卡头像与卡片的强调色。留空则按分类使用默认颜色。')
+      .addColorPicker((picker) =>
+        picker.setValue(this.accentColor()).onChange((value) => {
+          this.draft.color = value
+          this.updateAvatarPreview()
+        })
+      )
+
+    this.renderHeatSetting(contentEl)
+
+    new Setting(contentEl)
+      .setName('标签')
+      .addText((text) =>
+        text
+          .setPlaceholder('逗号分隔，如：随身, 信物, 前朝遗物')
+          .setValue(this.draft.tags.join(', '))
+          .onChange((v) => {
+            this.draft.tags = v
+              .split(/[,，、]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          })
+      )
+
+    new Setting(contentEl)
+      .setName('一句话简介')
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
-        ta.setValue(this.draft.appearance)
-        ta.setPlaceholder('颜色、材质、纹饰等')
-        ta.onChange((v) => (this.draft.appearance = v))
+        ta.setValue(this.draft.summary)
+        ta.setPlaceholder('卡片上显示的短描述')
+        ta.onChange((v) => (this.draft.summary = v))
       })
 
-    new Setting(contentEl)
-      .setName('能力/效果')
-      .setDesc('有什么用？能做什么？')
-      .setClass('mazi-wide-setting')
-      .addTextArea((ta) => {
-        ta.inputEl.addClass('mazi-auto-grow')
-        this.attachAutoGrow(ta.inputEl)
-        ta.setValue(this.draft.ability)
-        ta.setPlaceholder('有什么用？能做什么？')
-        ta.onChange((v) => (this.draft.ability = v))
-      })
-
-    new Setting(contentEl)
+    // v1.17.0：折叠的补充资料，对齐角色卡「更多资料」区
+    const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
+    dossier.createEl('summary', {
+      cls: 'mazi-guidance-summary',
+      text: '更多资料 · 外观 / 能力效果 / 关联角色（选填）'
+    })
+    dossier.createDiv({
+      cls: 'mazi-guidance-subhint',
+      text: '这些内容在物品卡的展开区与数据库里查看，可留空。'
+    })
+    const longField = (name: string, desc: string, placeholder: string, key: 'appearance' | 'ability'): void => {
+      new Setting(dossier)
+        .setName(name)
+        .setDesc(desc)
+        .setClass('mazi-wide-setting')
+        .addTextArea((ta) => {
+          ta.inputEl.addClass('mazi-auto-grow')
+          this.attachAutoGrow(ta.inputEl)
+          ta.setPlaceholder(placeholder)
+          ta.setValue(this.draft[key])
+          ta.onChange((v) => (this.draft[key] = v))
+        })
+    }
+    longField('外观', '颜色、材质、纹饰等', '颜色、材质、纹饰等', 'appearance')
+    longField('能力/效果', '有什么用？能做什么？', '有什么用？能做什么？', 'ability')
+    new Setting(dossier)
       .setName('关联角色')
       .setDesc('逗号或空格分隔')
       .addText((text) =>
@@ -142,18 +203,7 @@ export class ItemModal extends Modal {
           )
       )
 
-    new Setting(contentEl)
-      .setName('简介')
-      .setClass('mazi-wide-setting')
-      .addTextArea((ta) => {
-        ta.inputEl.addClass('mazi-auto-grow')
-        this.attachAutoGrow(ta.inputEl)
-        ta.setValue(this.draft.summary)
-        ta.setPlaceholder('一句话描述这个物品')
-        ta.onChange((v) => (this.draft.summary = v))
-      })
-
-    // 与角色弹窗一致的底部操作区
+    // 与角色弹窗一致的底部操作区（编辑态多一个「打开笔记」）
     this.renderFooter(contentEl)
   }
 
@@ -192,8 +242,39 @@ export class ItemModal extends Modal {
       img.style.objectPosition = 'center top'
     } else {
       this.avatarEl.setText((this.draft.name || '?').slice(0, 1))
-      this.avatarEl.style.setProperty('--mazi-avatar-color', CAT_COLORS[this.draft.category] || '#999999')
+      this.avatarEl.style.setProperty('--mazi-avatar-color', this.accentColor())
     }
+  }
+
+  /** v1.17.0：热度星级 1–5，再点当前星清零（与角色卡一致） */
+  private renderHeatSetting(parent: HTMLElement): void {
+    const setting = new Setting(parent)
+      .setName('热度')
+      .setDesc('物品重要性，1–5 颗星。卡片右上角以黄星显示。')
+    const wrap = setting.controlEl.createDiv({ cls: 'mazi-heat-picker' })
+    const rerender = (): void => {
+      wrap.empty()
+      for (let n = 1; n <= 5; n++) {
+        const filled = n <= this.draft.heat
+        const star = wrap.createEl('button', {
+          cls: `mazi-heat-star${filled ? ' is-on' : ''}`,
+          text: '★'
+        })
+        star.setAttribute('aria-label', `${n} 星`)
+        star.addEventListener('click', () => {
+          this.draft.heat = this.draft.heat === n ? 0 : n
+          rerender()
+        })
+      }
+      if (this.draft.heat > 0) {
+        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: '清除' })
+        clear.addEventListener('click', () => {
+          this.draft.heat = 0
+          rerender()
+        })
+      }
+    }
+    rerender()
   }
 
   private avatarSrc(raw: string): string | null {
@@ -219,12 +300,21 @@ export class ItemModal extends Modal {
 
   private renderFooter(parent: HTMLElement): void {
     const footer = parent.createDiv({ cls: 'mazi-modal-footer' })
+
+    if (this.existing) {
+      const open = footer.createEl('button', { text: '打开笔记' })
+      open.addEventListener('click', () => {
+        void this.app.workspace.getLeaf(false).openFile(this.existing!.file)
+        this.close()
+      })
+    }
+
     const spacer = footer.createDiv({ cls: 'mazi-footer-spacer' })
     spacer.setAttribute('aria-hidden', 'true')
     footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
     footer
       .createEl('button', { cls: 'mod-cta', text: this.existing ? '保存' : '创建' })
-      .addEventListener('click', () => this.doSave())
+      .addEventListener('click', () => void this.doSave())
   }
 
   async doSave(): Promise<void> {
@@ -239,6 +329,7 @@ export class ItemModal extends Modal {
       } else {
         await store.create(this.draft)
       }
+      this.plugin.refreshViews()
       this.onDone?.()
       this.close()
     } catch (err) {

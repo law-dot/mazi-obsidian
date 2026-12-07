@@ -43,6 +43,12 @@ export interface ItemEntry {
   body: string
   aliases: string[]
   avatar: string
+  /** v1.17.0：标记色（强调色），空=未设置，展示时回退到分类色 */
+  color: string
+  /** v1.17.0：热度星级 0–5，0=未设置 */
+  heat: number
+  /** v1.17.0：标签（用于卡片标签行与筛选栏） */
+  tags: string[]
 }
 
 export interface ItemDraft {
@@ -55,6 +61,16 @@ export interface ItemDraft {
   summary: string
   aliases: string[]
   avatar: string
+  color: string
+  heat: number
+  tags: string[]
+}
+
+/** v1.17.0：热度钳制到 0–5，与角色卡 clampHeat 同口径 */
+export function clampItemHeat(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return 0
+  return Math.max(0, Math.min(5, Math.round(n)))
 }
 
 const SCENE_CATS = ['自然景观', '城镇村落', '建筑内景', '修炼场所', '战场', '秘境', '其他']
@@ -208,7 +224,10 @@ export class ItemStore {
         summary: (fm['summary'] as string) || extractBody(body),
         body,
         aliases: arr(fm['aliases']),
-        avatar: (fm['avatar'] as string) || ''
+        avatar: (fm['avatar'] as string) || '',
+        color: (fm['color'] as string) || '',
+        heat: clampItemHeat(fm['heat']),
+        tags: arr(fm['tags'])
       })
     }
     return out
@@ -258,6 +277,9 @@ relatedCharacters: ${make(d.relatedCharacters)}
 summary: ${ys(d.summary)}
 aliases: ${make(d.aliases)}
 avatar: ${ys(d.avatar || '')}
+color: ${ys(d.color || '')}
+heat: ${clampItemHeat(d.heat)}
+tags: ${make(d.tags)}
 ---
 `
     let body = ''
