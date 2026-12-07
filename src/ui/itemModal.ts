@@ -50,6 +50,7 @@ export class ItemModal extends Modal {
           color: existing.color || '',
           heat: clampItemHeat(existing.heat),
           tags: [...(existing.tags || [])],
+          boundary: existing.boundary || '',
           events: normalizeEvents(existing.events || [])
         }
       : {
@@ -65,6 +66,7 @@ export class ItemModal extends Modal {
           color: '',
           heat: 0,
           tags: [],
+          boundary: '',
           events: []
         }
   }
@@ -178,13 +180,13 @@ export class ItemModal extends Modal {
     const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
     dossier.createEl('summary', {
       cls: 'mazi-guidance-summary',
-      text: '更多资料 · 外观 / 能力效果 / 关联角色（选填）'
+      text: '更多资料 · 外观 / 能力效果 / 能力边界 / 关联角色（选填）'
     })
     dossier.createDiv({
       cls: 'mazi-guidance-subhint',
       text: '这些内容在物品卡的展开区与数据库里查看，可留空。'
     })
-    const longField = (name: string, desc: string, placeholder: string, key: 'appearance' | 'ability'): void => {
+    const longField = (name: string, desc: string, placeholder: string, key: 'appearance' | 'ability' | 'boundary'): void => {
       new Setting(dossier)
         .setName(name)
         .setDesc(desc)
@@ -199,6 +201,12 @@ export class ItemModal extends Modal {
     }
     longField('外观', '颜色、材质、纹饰等', '颜色、材质、纹饰等', 'appearance')
     longField('能力/效果', '有什么用？能做什么？', '有什么用？能做什么？', 'ability')
+    longField(
+      '能力边界 / 使用代价',
+      'v1.19.0：这件东西「做不到什么」或「用了要付出什么代价」。AI 一致性分析会据此核对正文有没有越界，防战力崩坏。',
+      '如：不能主动伤人；每用一次折损三年寿元；只能在月夜生效',
+      'boundary'
+    )
     new Setting(dossier)
       .setName('关联角色')
       .setDesc('逗号或空格分隔')

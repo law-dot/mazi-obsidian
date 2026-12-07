@@ -328,6 +328,9 @@ body.theme-dark {
 .mazi-field-label {
   color: var(--text-faint);
 }
+/* v1.19.0：物品能力边界/代价，用警示色区分于普通字段 */
+.mazi-card-boundary { color: var(--text-warning); }
+.mazi-card-boundary .mazi-field-label { color: var(--text-warning); }
 
 /* 角色权重标签（彩色） */
 .mazi-card-weight,

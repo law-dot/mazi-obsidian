@@ -256,7 +256,7 @@ export class ItemView extends ObsidianItemView {
       if (this.filters.tag && !(e.tags || []).includes(this.filters.tag)) return false
       if (!q) return true
       const eventText = (e.events || []).map((ev) => `${ev.from} ${ev.to} ${ev.reason} ${ev.chapter}`).join(' ')
-      const hay = `${e.name} ${e.category} ${e.owner} ${e.appearance} ${e.ability} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')} ${eventText}`.toLowerCase()
+      const hay = `${e.name} ${e.category} ${e.owner} ${e.appearance} ${e.ability} ${e.boundary} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')} ${eventText}`.toLowerCase()
       return hay.includes(q)
     })
   }
@@ -273,6 +273,7 @@ export class ItemView extends ObsidianItemView {
       { key: 'currentOwner', label: '当前持有者' },
       { key: 'currentState', label: '当前状态' },
       { key: 'ability', label: '能力效果' },
+      { key: 'boundary', label: '能力边界/代价' },
       { key: 'appearance', label: '外观' },
       { key: 'tags', label: '标签' },
       { key: 'relatedCharacters', label: '关联角色' },
@@ -433,6 +434,12 @@ export class ItemView extends ObsidianItemView {
       const row = body.createDiv({ cls: 'mazi-card-field' })
       row.createEl('span', { cls: 'mazi-field-label', text: '外观：' })
       row.createSpan({ text: entry.appearance })
+    }
+    // v1.19.0：能力边界/代价（防战力崩坏的关键约束，单独一行突出）
+    if (entry.boundary) {
+      const row = body.createDiv({ cls: 'mazi-card-field mazi-card-boundary' })
+      row.createEl('span', { cls: 'mazi-field-label', text: '边界：' })
+      row.createSpan({ text: entry.boundary })
     }
     if (entry.summary) body.createEl('div', { cls: 'mazi-card-summary', text: entry.summary })
 

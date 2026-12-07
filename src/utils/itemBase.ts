@@ -2,8 +2,8 @@ import { App, normalizePath, TFile } from 'obsidian'
 
 /** 物品库 .base 文件名（放在物品目录下） */
 export const ITEM_BASE_NAME = '物品库.base'
-/** v1.17.0：生成模板版本标记，用于升级旧版自动生成的 base */
-const BASE_TEMPLATE_VERSION = 'v1.17.0'
+/** v1.19.0：生成模板版本标记，用于升级旧版自动生成的 base */
+const BASE_TEMPLATE_VERSION = 'v1.19.0'
 const BASE_VERSION_LINE = `# mazi-template: ${BASE_TEMPLATE_VERSION}`
 
 /** 生成物品库 .base 的 YAML（Obsidian 原生 Bases，按 mazi-type: item 筛选） */
@@ -28,6 +28,8 @@ export function buildItemBaseYaml(): string {
     '    displayName: 持有者',
     '  ability:',
     '    displayName: 能力效果',
+    '  boundary:',
+    '    displayName: 能力边界/代价',
     '  appearance:',
     '    displayName: 外观',
     '  relatedCharacters:',
@@ -49,6 +51,7 @@ export function buildItemBaseYaml(): string {
     '      - color',
     '      - owner',
     '      - ability',
+    '      - boundary',
     '      - appearance',
     '      - relatedCharacters',
     '      - tags',

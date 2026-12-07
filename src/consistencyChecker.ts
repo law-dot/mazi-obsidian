@@ -112,6 +112,108 @@ export async function scanNameMismatchEvidence(
   return out
 }
 
+/* ---------- 物品命名一致性（v1.19.0）----------
+ * 场景：章节 frontmatter 声明某物品（如「青云剑」）出场，但正文一次都没用这个名字，
+ * 通篇用了另一个未登记的相似名字（如「青锋剑」「玄云剑」）。
+ * 与角色命名不同，物品名没有「姓」，改用「共有字」判定相似：声明名与候选至少共享一个汉字，
+ * 且候选带常见器物后缀（剑/刀/印/鼎…）或长度相近。铁证阈值与角色同口径。
+ */
+
+export interface ItemNameMismatchEvidence {
+  chapter: string
+  filePath: string
+  declaredName: string
+  actualName: string
+  declaredCount: number
+  actualCount: number
+}
+
+/** 器物常见后缀：候选词以此结尾时更像专名，减少「青云之上」这类普通词干扰 */
+const ITEM_NAME_SUFFIX = /[剑刀枪戟弓箭斧钺盾甲乙胄印玺鼎炉镜环佩玉珠钗簪扇琴笛箫钟鼓旗铃符箓丹药草石玉璧玦珮囊匣盒卷册函瓶盏壶杖鞭锤戈矛钺戟冠袍衣甲裙]/
+
+/**
+ * 纯函数：判断一章是否存在「声明物品名 vs 正文实际用名」的命名不一致。
+ * registeredNames 为物品库已登记名（含别名）；未登记的替代名才算改名嫌疑。
+ */
+export function detectItemNameMismatch(
+  body: string,
+  declared: string[],
+  registeredNames: Set<string>
+): ItemNameMismatchEvidence[] {
+  const plain = stripFrontmatter(body)
+  if (plain.length < 200) return []
+  const out: ItemNameMismatchEvidence[] = []
+  const seen = new Set<string>()
+
+  // 物品名 2–4 字且无「姓」可锚定，用滑动窗口：对每个位置取「以器物字结尾的最长 2–4 字片段」，
+  // 避免贪婪匹配把「青锋剑」切成「他握紧青 / 锋剑」而统计不到完整专名。
+  const counts = new Map<string, number>()
+  const chars = Array.from(plain)
+  for (let i = 0; i < chars.length; i++) {
+    for (let len = 4; len >= 2; len--) {
+      const seg = chars.slice(i, i + len).join('')
+      if (seg.length < len || !/^[\u4e00-\u9fa5]+$/.test(seg)) continue
+      if (!ITEM_NAME_SUFFIX.test(seg[seg.length - 1])) continue
+      if (registeredNames.has(seg)) continue
+      counts.set(seg, (counts.get(seg) || 0) + 1)
+      break // 取到最长即以该片段为准，避免子串重复计数
+    }
+  }
+
+  for (const raw of declared) {
+    const name = (raw || '').trim()
+    if (name.length < 2) continue
+    if (plain.includes(name)) continue // 声明名出现过，不算矛盾
+    // 候选须与声明名共享至少一个汉字（防「青云剑→烈焰刀」这种完全不同的两件物品误报）
+    const chars = new Set(name.split(''))
+    let ranked = Array.from(counts.entries())
+      .filter(([w]) => w !== name && Array.from(w).some((c) => chars.has(c)))
+      .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    // 去掉被更高频长词包含的短词（如「锋剑」被「青锋剑」包含）
+    ranked = ranked.filter(([w, c], idx) =>
+      !ranked.some(([other, oc], j) => j !== idx && oc >= c && other.includes(w) && other.length > w.length)
+    )
+    if (!ranked.length) continue
+    const [topWord, topCount] = ranked[0]
+    if (topCount < 8) continue
+    if (ranked.length > 1 && topCount < ranked[1][1] * 2) continue
+    const key = `${name}::${topWord}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      chapter: '', filePath: '', declaredName: name, actualName: topWord,
+      declaredCount: 0, actualCount: topCount
+    })
+  }
+  return out
+}
+
+/** 全库扫描物品命名不一致证据（确定性检查与 AI 语义分析共用） */
+export async function scanItemNameMismatchEvidence(
+  plugin: MaziPlugin
+): Promise<ItemNameMismatchEvidence[]> {
+  const chapters = await plugin.chapterMetaStore!.scan()
+  const registered = new Set<string>()
+  for (const it of await plugin.itemStore!.scan()) {
+    registered.add(it.name)
+    for (const a of it.aliases || []) registered.add(a)
+  }
+  const out: ItemNameMismatchEvidence[] = []
+  for (const ch of chapters) {
+    let body = ''
+    try {
+      body = await plugin.app.vault.cachedRead(ch.file)
+    } catch {
+      continue
+    }
+    const found = detectItemNameMismatch(body, ch.items || [], registered)
+    for (const f of found) {
+      out.push({ ...f, chapter: ch.chapter, filePath: ch.file.path })
+    }
+  }
+  return out
+}
+
 export class ConsistencyChecker {
   constructor(private app: App, private plugin: MaziPlugin) {}
 
@@ -124,6 +226,8 @@ export class ConsistencyChecker {
     issues.push(...(await this.checkEmptyChapters()))
     issues.push(...(await this.checkCharacterStateConflict()))
     issues.push(...(await this.checkCharacterNameMismatch()))
+    issues.push(...(await this.checkItemNameMismatch()))
+    issues.push(...(await this.checkItemMissingBoundary()))
     return issues
   }
 
@@ -288,6 +392,44 @@ export class ConsistencyChecker {
       filePath: e.filePath,
       detail: `已登记角色名：${e.declaredName} · 正文实际用名：${e.actualName}（出现 ${e.actualCount} 次）`
     }))
+  }
+
+  /** v1.19.0：物品命名不一致——章节声明物品名正文 0 次、通篇用未登记相似名 */
+  private async checkItemNameMismatch(): Promise<Issue[]> {
+    let evidence: ItemNameMismatchEvidence[]
+    try {
+      evidence = await scanItemNameMismatchEvidence(this.plugin)
+    } catch {
+      return []
+    }
+    return evidence.map((e) => ({
+      type: '物品命名不一致',
+      severity: 'error',
+      message:
+        `「${e.chapter}」涉及物品标注为「${e.declaredName}」，` +
+        `但正文 0 次使用该名，通篇写作「${e.actualName}」（${e.actualCount} 次），疑似改名或笔误`,
+      filePath: e.filePath,
+      detail: `已登记物品名：${e.declaredName} · 正文实际用名：${e.actualName}（出现 ${e.actualCount} 次）`
+    }))
+  }
+
+  /** v1.19.0：重要物品（≥4 星或有能力效果）未写能力边界，提示补充以约束战力 */
+  private async checkItemMissingBoundary(): Promise<Issue[]> {
+    const items = await this.plugin.itemStore!.scan()
+    const issues: Issue[] = []
+    for (const it of items) {
+      if (it.boundary?.trim()) continue
+      const important = it.heat >= 4 || (it.ability || '').trim().length >= 10
+      if (!important) continue
+      issues.push({
+        type: '物品缺能力边界',
+        severity: 'warning',
+        message: `「${it.name}」有明确能力但未写「能力边界/使用代价」，AI 无法据此核对正文是否越界`,
+        filePath: it.file.path,
+        detail: '建议在物品编辑弹窗「更多资料」里补充：做不到什么 / 使用代价 / 生效条件'
+      })
+    }
+    return issues
   }
 
   /** 角色状态冲突：同章同类型多条记录且值不同 */

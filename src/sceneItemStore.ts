@@ -57,6 +57,8 @@ export interface ItemEntry {
   heat: number
   /** v1.17.0：标签（用于卡片标签行与筛选栏） */
   tags: string[]
+  /** v1.19.0：能力边界与使用代价——防战力崩坏，AI 据此核对正文是否越界 */
+  boundary: string
   /** v1.18.0：流转/状态轨迹事件流（存正文 mazi-item-timeline 块） */
   events: ItemEvent[]
 }
@@ -74,6 +76,8 @@ export interface ItemDraft {
   color: string
   heat: number
   tags: string[]
+  /** v1.19.0：能力边界与使用代价 */
+  boundary: string
   /** v1.18.0：流转/状态轨迹事件流 */
   events: ItemEvent[]
 }
@@ -240,6 +244,7 @@ export class ItemStore {
         color: (fm['color'] as string) || '',
         heat: clampItemHeat(fm['heat']),
         tags: arr(fm['tags']),
+        boundary: (fm['boundary'] as string) || '',
         events: isMaziBlockCorrupt(body, ITEM_TIMELINE_PATTERN)
           ? (warnMaziCorrupt(`物品「${(fm['name'] as string) || f.basename}」轨迹`), [])
           : parseItemTimeline(body)
@@ -295,6 +300,7 @@ avatar: ${ys(d.avatar || '')}
 color: ${ys(d.color || '')}
 heat: ${clampItemHeat(d.heat)}
 tags: ${make(d.tags)}
+boundary: ${ys(d.boundary || '')}
 ---
 `
     let body = ''
