@@ -14,7 +14,9 @@ import { listVolumes } from '../utils/chapterOutlineSync'
 import { formatVolumeName, parseName } from '../utils/chapterNaming'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
+  GuideFlag,
   OutlineNoteLine,
+  computeGuideFlags,
   makeOutlineBlockId,
   moveLineSubtree,
   outlineLinesToTree,
@@ -252,22 +254,33 @@ export class OutlineNoteView extends ItemView {
       }
       this.lines = [emptyLine]
     }
-    for (const line of this.lines) this.renderLine(board, line)
+    const guides = computeGuideFlags(this.lines)
+    this.lines.forEach((line, i) => this.renderLine(board, line, guides[i]))
   }
 
-  private renderLine(parent: HTMLElement, line: OutlineNoteLine): void {
+  private renderLine(parent: HTMLElement, line: OutlineNoteLine, guideFlags: GuideFlag[] = []): void {
     const row = parent.createDiv({ cls: 'mazi-onote-line' })
     row.dataset.id = line.id
     row.style.paddingLeft = `${line.depth * 22}px`
     row.draggable = true
 
-    // v1.15.3：层级连接线——在左侧缩进区按层级画竖线（绝对定位，不参与 flex，不挡交互）。
-    // 每列竖线由相邻行的同列竖线首尾相接形成连续树状线，子树末尾自然断开。
+    // v1.15.4：树形连接线——左侧缩进区按层级画主题强调色的竖线 + 拐角横线（├/└）。
+    // 竖线绝对定位、不参与 flex、不挡交互；'through' 列贯穿整行，'last' 列止于行中心并拐弯。
     if (line.depth > 0) {
-      const guides = row.createDiv({ cls: 'mazi-onote-guides' })
+      const guidesLayer = row.createDiv({ cls: 'mazi-onote-guides' })
       for (let level = 0; level < line.depth; level++) {
-        const guide = guides.createDiv({ cls: 'mazi-onote-guide' })
-        guide.style.left = `${level * 22 + 11}px`
+        const flag = guideFlags[level] ?? 'last'
+        const x = level * 22 + 11
+        // 竖干：through 列贯穿整行；last 列止于行中心（供本层拐弯）
+        const stem = guidesLayer.createDiv({
+          cls: `mazi-onote-guide${flag === 'through' ? ' is-through' : ''}`
+        })
+        stem.style.left = `${x}px`
+        // 拐角横线：只在本行自己所在的列（最右一列）画，从竖干拐向圆点方向
+        if (level === line.depth - 1) {
+          const elbow = guidesLayer.createDiv({ cls: 'mazi-onote-elbow' })
+          elbow.style.left = `${x}px`
+        }
       }
     }
 

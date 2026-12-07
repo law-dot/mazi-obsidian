@@ -260,6 +260,35 @@ export function wikiTargetBasename(target: string): string {
  * 这里做温和拆分：只认「：」「:」「。」，且分隔符前标题不超过 30 字才拆；
  * 否则原样返回，避免误伤正常的长标题。
  */
+/**
+ * 幕布视图树形连接线标记（v1.15.4）。
+ *
+ * 返回与 lines 等长的数组，每项长度 = 该行 depth，记录每一行左侧每一列竖线该画成什么：
+ * - 'through'：该祖先列在本行之后还有同层兄弟，竖线要贯穿整行高度（画 ├ 的竖干）；
+ * - 'last'   ：本行是该祖先列的最后一支，竖线止于行中心并向右拐（画 └）；
+ * - 'none'   ：保留值，当前算法不产生（顶层无祖先列）。
+ *
+ * 判定（扁平 depth 序列）：对行 i 的列 c（0-based），从 i+1 向后扫，遇到 depth<=c 的行即停；
+ * 若扫描区间内出现 depth===c+1 的行，说明同层还有后续兄弟 → through，否则 → last。
+ */
+export type GuideFlag = 'through' | 'last' | 'none'
+
+export function computeGuideFlags(lines: OutlineNoteLine[]): GuideFlag[][] {
+  return lines.map((line, i) => {
+    const d = Math.max(0, line.depth)
+    const flags: GuideFlag[] = []
+    for (let c = 0; c < d; c++) {
+      let through = false
+      for (let j = i + 1; j < lines.length; j++) {
+        if (lines[j].depth <= c) break
+        if (lines[j].depth === c + 1) { through = true; break }
+      }
+      flags.push(through ? 'through' : 'last')
+    }
+    return flags
+  })
+}
+
 export function splitBlockTitle(text: string): { title: string; summary: string } {
   const raw = (text || '').trim()
   if (!raw) return { title: '', summary: '' }
