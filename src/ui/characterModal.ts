@@ -12,6 +12,7 @@ import type MaziPlugin from '../main'
 import { WEIGHT_OPTIONS, type Character, type CharacterDraft, type Relation } from '../types'
 import { EMPTY_DRAFT } from '../types'
 import { findSimilarNames } from '../utils/nameSimilarity'
+import { TextPromptModal } from './textPromptModal'
 import {
   dismissNamePair,
   dismissTerm,
@@ -22,6 +23,19 @@ import {
 } from '../utils/guidance'
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg|bmp)$/i
+
+/** v1.15.1：职业预设（下拉候选用，用户可通过「＋ 自定义…」随时新增） */
+const OCCUPATION_PRESETS = [
+  '铁匠', '木匠', '石匠', '瓦匠', '打匠', '绣娘', '裁缝', '织工',
+  '丫鬟', '女仆', '书童', '管家', '嬷嬷', '护院', '家丁', '轿夫', '车夫', '船夫',
+  '掌柜', '伙计', '账房', '小贩', '商贾', '绸缎商', '当铺掌柜', '牙人',
+  '大夫', '郎中', '药师', '稳婆', '媒婆', '厨子', '茶博士', '更夫',
+  '捕快', '衙役', '仵作', '师爷', '幕僚', '书吏', '镖师', '更卒',
+  '先生', '塾师', '书生', '秀才', '举人', '进士', '官员', '县令', '幕宾',
+  '道士', '和尚', '尼姑', '算命先生', '琴师', '画师', '说书人', '伶人',
+  '农夫', '渔夫', '猎户', '樵夫', '牧童', '乞丐', '船工', '脚夫'
+]
+const CUSTOM_OCCUPATION = '__custom__'
 
 /** 从库内图片中挑一张作为头像；素材目录内的图片排在最前 */
 export class ImagePickerModal extends FuzzySuggestModal<TFile> {
@@ -121,15 +135,10 @@ export class CharacterModal extends Modal {
           .onChange((value) => (this.draft.age = value))
       )
 
-    new Setting(contentEl)
-      .setName('职业')
-      .setDesc('角色的谋生行当或身份，如：打匠、大夫、绸缎商')
-      .addText((text) =>
-        text
-          .setPlaceholder('如：打匠')
-          .setValue(this.draft.role)
-          .onChange((value) => (this.draft.role = value))
-      )
+    // v1.15.1：职业改为下拉 + 可自定义新增；「角色」（主角/配角）是独立字段，两者不混
+    this.renderOccupationSetting(contentEl)
+    this.renderRoleWeightSetting(contentEl)
+    this.renderHeatSetting(contentEl)
 
     // v1.15.0：卡片常驻的扩展字段
     new Setting(contentEl)
@@ -169,8 +178,6 @@ export class CharacterModal extends Modal {
           .setValue(this.draft.appearance)
           .onChange((value) => (this.draft.appearance = value))
       })
-    this.renderWeightSetting(contentEl)
-    this.renderHeatSetting(contentEl)
 
     new Setting(contentEl).setName('标签').addText((text) => {
       this.tagInput = text.inputEl
@@ -269,11 +276,76 @@ export class CharacterModal extends Modal {
     this.renderFooter(contentEl)
   }
 
-  /** v1.15.0：角色权重标签多选（男一/女一/男二/女二/主角/配角/龙套/路人） */
-  private renderWeightSetting(parent: HTMLElement): void {
+  /** v1.15.1：职业下拉。选项 = 预设职业 + 库内已有职业（去重）+ 「＋ 自定义…」 */
+  private renderOccupationSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
-      .setName('角色权重')
-      .setDesc('可多选。卡片上以彩色标签显示，列表视图可筛选。')
+      .setName('职业')
+      .setDesc('谋生行当，如铁匠、丫鬟、女仆。可从下拉选，也可自定义新增；与「角色」是两个独立字段。')
+
+    // 库内已经用过的职业（含用户此前自定义新增的），一起并入候选
+    const used = new Set<string>()
+    try {
+      for (const c of this.plugin.store.list()) {
+        const v = (c.role || '').trim()
+        if (v) used.add(v)
+      }
+    } catch {
+      // 扫描失败不影响表单，仍可用预设与自定义
+    }
+    const options = [...new Set([...OCCUPATION_PRESETS, ...used])]
+    if (this.draft.role.trim() && !options.includes(this.draft.role.trim())) {
+      options.unshift(this.draft.role.trim())
+    }
+
+    setting.addDropdown((dd) => {
+      dd.addOption('', '（未填）')
+      for (const option of options) dd.addOption(option, option)
+      dd.addOption(CUSTOM_OCCUPATION, '＋ 自定义…')
+      dd.setValue(this.draft.role || '')
+
+      const addAndSelect = (value: string): void => {
+        const v = value.trim()
+        if (!v) return
+        // 动态把新职业插到「＋ 自定义…」之前，避免重复
+        const selectEl = dd.selectEl
+        const exists = Array.from(selectEl.options).some((o) => o.value === v)
+        if (!exists) {
+          const opt = document.createElement('option')
+          opt.value = v
+          opt.textContent = v
+          const customOpt = Array.from(selectEl.options).find(
+            (o) => o.value === CUSTOM_OCCUPATION
+          )
+          if (customOpt) selectEl.insertBefore(opt, customOpt)
+        }
+        this.draft.role = v
+        dd.setValue(v)
+      }
+
+      dd.onChange((value) => {
+        if (value === CUSTOM_OCCUPATION) {
+          // 先回滚选中项，取消时不会留下「＋ 自定义…」这个非法值
+          dd.setValue(this.draft.role || '')
+          new TextPromptModal(this.app, {
+            title: '自定义职业',
+            label: '职业名称',
+            placeholder: '如：机关师、仵作、盐商',
+            validate: (v) => (v ? null : '职业名称不能为空'),
+            onSubmit: (v) => addAndSelect(v)
+          }).open()
+        } else {
+          this.draft.role = value
+        }
+      })
+    })
+  }
+
+  /** v1.15.1：「角色」字段——主角/配角/龙套/路人/男一/女一…叙事定位，多选。
+   *  与「职业」分开：职业是谋生行当，角色是在故事里的定位。 */
+  private renderRoleWeightSetting(parent: HTMLElement): void {
+    const setting = new Setting(parent)
+      .setName('角色')
+      .setDesc('在故事里的定位，可多选。卡片上以彩色标签显示；职业请填在上面「职业」字段。')
     const wrap = setting.controlEl.createDiv({ cls: 'mazi-weight-picker' })
     const rerender = (): void => {
       wrap.empty()

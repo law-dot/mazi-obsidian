@@ -13,6 +13,8 @@ export interface Character {
   name: string
   gender: string
   age: string
+  /** 职业：谋生行当（铁匠、丫鬟、女仆…）。v1.15.1 起与「角色」彻底分开；
+   *  旧版曾叫「定位」并混入主角/配角，AI 提取也已改为只填职业。 */
   role: string
   tags: string[]
   avatar: string
@@ -32,9 +34,10 @@ export interface Character {
   ability: string
   /** 所属派别 */
   faction: string
-  /** 角色权重标签（男一/女一/男二/女二/主角/配角/龙套/路人），多选 */
+  /** 角色：叙事定位标签（主角/配角/龙套/路人/男一/女一/男二/女二），多选。
+   *  注意与 role（职业）分开：职业是谋生行当，角色是在故事里的定位。 */
   weight: string[]
-  /** 热度星级 0–5，0 表示未设置 */
+  /** 热度星级 0–5，0 表示未设置（角色重要性） */
   heat: number
   /** 外貌特征 */
   appearance: string
@@ -50,7 +53,7 @@ export interface Character {
   gear: string
 }
 
-/** 角色权重可选标签（男一/女一/男二/女二/主角/配角/龙套/路人） */
+/** 角色（叙事定位）可选标签：主角/配角/龙套/路人/男一/女一/男二/女二 */
 export const WEIGHT_OPTIONS = [
   '男一', '女一', '男二', '女二', '主角', '配角', '龙套', '路人'
 ] as const

@@ -156,7 +156,7 @@ export class CardsView extends ItemView {
 
     const columns: { key: string; label: string; width?: string }[] = [
       { key: 'name', label: '姓名' },
-      { key: 'weight', label: '角色权重' },
+      { key: 'weight', label: '角色' },
       { key: 'heat', label: '热度' },
       { key: 'role', label: '职业' },
       { key: 'gender', label: '性别' },
@@ -290,7 +290,7 @@ export class CardsView extends ItemView {
     })
 
     this.renderFacetSelect(bar, '性别', 'gender', uniqueOf(characters, (c) => c.gender))
-    this.renderFacetSelect(bar, '定位', 'role', uniqueOf(characters, (c) => c.role))
+    this.renderFacetSelect(bar, '职业', 'role', uniqueOf(characters, (c) => c.role))
 
     const tagBar = bar.createDiv({
       cls: `mazi-tag-filter${this.tagsExpanded ? ' is-expanded' : ''}`
@@ -639,11 +639,12 @@ export class CardsView extends ItemView {
     const body = card.createDiv({ cls: 'mazi-card-body' })
     const head = body.createDiv({ cls: 'mazi-card-head' })
     head.createEl('div', { cls: 'mazi-card-name', text: character.name })
-    // v1.14.1：定位徽章只显示第一段，避免长串把角色名挤出；完整内容留在 hover 提示
+    // v1.15.1：这里是【职业】徽章（v1.14.1 起只显首段、hover 见全文）。
+    // 「角色」是另一个字段，在下方彩色标签行，两者不要混。
     const firstRole = character.role.split(/[,，、;；]/)[0].trim()
     if (firstRole) {
       const badge = head.createEl('span', { cls: 'mazi-badge', text: firstRole })
-      if (firstRole !== character.role) badge.setAttribute('title', character.role)
+      badge.setAttribute('title', `职业：${character.role}`)
     }
     // v1.15.0：热度星级（右上角黄星）
     if (character.heat > 0) {
@@ -678,7 +679,7 @@ export class CardsView extends ItemView {
     addField('派别', character.faction)
     addField('外貌', character.appearance)
 
-    // v1.15.0：角色权重标签（彩色）
+    // v1.15.1：「角色」标签（彩色）——主角/配角/龙套/路人等叙事定位，与职业分开
     if (character.weight.length > 0) {
       const weightRow = body.createDiv({ cls: 'mazi-card-weight' })
       for (const w of character.weight) {

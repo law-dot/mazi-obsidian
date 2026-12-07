@@ -28,7 +28,7 @@ export type InferableField = (typeof INFERABLE_FIELDS)[number]
 export const INFERENCE_LABELS: Record<InferableField, string> = {
   gender: '性别',
   age: '年龄',
-  role: '定位',
+  role: '职业',
   want: '想要',
   need: '真正需要',
   relations: '人物关系',
@@ -200,14 +200,15 @@ export const CHARACTER_EXTRACT_SYSTEM_PROMPT = `你是一位严谨的长篇小�
 1. 只输出 JSON 数组，不要解释、前后缀、markdown 代码块。没有合适人物就输出 []。
 2. 最多 ${MAX_CANDIDATES} 项。不要把只出现一次的普通名词、地点、组织、物品、泛指人群当成人物。
 3. 每项字段：
-   {"name":"姓名","aliases":["别称"],"gender":"性别","age":"年龄","role":"定位","tags":["标签"],"summary":"一句话简介","want":"外在欲望","need":"内在需求","relations":[{"target":"关系对象","type":"关系类型","note":"备注"}],"evidence":"原文短引文","inferred":["gender"]}
+   {"name":"姓名","aliases":["别称"],"gender":"性别","age":"年龄","role":"职业","tags":["标签"],"summary":"一句话简介","want":"外在欲望","need":"内在需求","relations":[{"target":"关系对象","type":"关系类型","note":"备注"}],"evidence":"原文短引文","inferred":["gender"]}
 4. 字段可以留空字符串或空数组；不得编造姓名、别称和 evidence。evidence 必须来自本章正文，长度不超过 180 字。
 5. name 必须是正文里实际出现、能作为名字的称呼；前后文已登记角色只作为去重背景，不要照抄成新人物。
 6. frontmatter 的声明角色与 POV 只是参考；若与正文冲突，以正文实际写法为准。
-7. 允许合理推断性别、年龄、定位、标签、Want/Need、人物关系，但凡不是正文明确写出的字段，必须把字段名写进 inferred。inferred 只允许 ${INFERABLE_FIELDS.join(', ')}；summary 是概述，不必列入。
-8. summary、want、need 只依据本章，不跨章脑补；推断内容要克制，宁可留空。
-9. 不要输出 source、path、filePath 等路径字段；来源由插件按真实章节补齐。
-10. 不要建议创建、修改、删除任何笔记，不要输出 Markdown，不要输出候选之外的文字。
+7. 允许合理推断性别、年龄、职业、标签、Want/Need、人物关系，但凡不是正文明确写出的字段，必须把字段名写进 inferred。inferred 只允许 ${INFERABLE_FIELDS.join(', ')}；summary 是概述，不必列入。
+8. role 只填【职业 / 谋生行当】，如"铁匠""丫鬟""女仆""大夫""掌柜""镖师"；严禁填"主角""配角""反派""对手"等叙事定位——那是独立的「角色」字段，由作者人工选定，不要写进 role。正文没写明职业就留空。
+9. summary、want、need 只依据本章，不跨章脑补；推断内容要克制，宁可留空。
+10. 不要输出 source、path、filePath 等路径字段；来源由插件按真实章节补齐。
+11. 不要建议创建、修改、删除任何笔记，不要输出 Markdown，不要输出候选之外的文字。
 
 【资料边界】
 ${DATA_BOUNDARY_RULES}`
@@ -439,7 +440,7 @@ export function mergeExistingCharacterWithCandidate(
   }
   fillScalar('gender', '性别', candidate.gender)
   fillScalar('age', '年龄', candidate.age)
-  fillScalar('role', '定位', candidate.role)
+  fillScalar('role', '职业', candidate.role)
   fillScalar('want', '想要', candidate.want)
   fillScalar('need', '真正需要', candidate.need)
   fillScalar('summary', '一句话简介', candidate.summary)

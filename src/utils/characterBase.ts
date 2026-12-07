@@ -2,8 +2,8 @@ import { App, normalizePath, TFile } from 'obsidian'
 
 /** 角色库 .base 文件名（放在角色目录下） */
 export const CHARACTER_BASE_NAME = '角色库.base'
-/** v1.15.0：生成模板版本标记，用于升级旧版自动生成的 base */
-const BASE_TEMPLATE_VERSION = 'v1.15.0'
+/** v1.15.1：生成模板版本标记，用于升级旧版自动生成的 base */
+const BASE_TEMPLATE_VERSION = 'v1.15.1'
 const BASE_VERSION_LINE = `# mazi-template: ${BASE_TEMPLATE_VERSION}`
 
 /**
@@ -24,7 +24,7 @@ export function buildCharacterBaseYaml(): string {
     '  name:',
     '    displayName: 姓名',
     '  weight:',
-    '    displayName: 角色权重',
+    '    displayName: 角色',
     '  heat:',
     '    displayName: 热度',
     '  role:',
