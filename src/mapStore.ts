@@ -273,6 +273,21 @@ export class MapStore {
     parent: string
   ): string {
     const ts = Date.now()
+    // Excalidraw 2.29.x 只认新格式：# Excalidraw Data + ## Drawing 的 ```json 代码块。
+    // 旧格式（# Text Elements + 裸 %%JSON%%）会加载失败并降级为文本页。
+    const scene = {
+      type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: [],
+      appState: {
+        gridSize: null, viewBackgroundColor: '#ffffff',
+        currentItemStrokeColor: '#1e1e1e', currentItemBackgroundColor: 'transparent',
+        currentItemFillStyle: 'hachure', currentItemStrokeWidth: 2,
+        currentItemStrokeStyle: 'solid', currentItemRoughness: 1,
+        currentItemOpacity: 100, currentItemFontFamily: 1, currentItemFontSize: 20,
+        currentItemTextAlign: 'left', currentItemStartArrowhead: null,
+        currentItemEndArrowhead: 'arrow', scrollX: 0, scrollY: 0,
+        zoom: { value: 1 }, theme: 'light'
+      }, files: {}
+    }
     const fm = [
       '---',
       'excalidraw-plugin: parsed',
@@ -283,12 +298,16 @@ export class MapStore {
       `mazi-created-at: ${ts}`,
       '---',
       '',
-      '# Text Elements',
+      '# Excalidraw Data',
+      '',
+      '## Text Elements',
       '',
       '_该地图由码字助手创建，用 Excalidraw 打开后可以手绘。_',
       '',
-      '%%',
-      '{"type":"excalidraw","version":2,"source":"https://excalidraw.com","elements":[],"appState":{"gridSize":null,"viewBackgroundColor":"#ffffff","currentItemStrokeColor":"#1e1e1e","currentItemBackgroundColor":"transparent","currentItemFillStyle":"hachure","currentItemStrokeWidth":2,"currentItemStrokeStyle":"solid","currentItemRoughness":1,"currentItemOpacity":100,"currentItemFontFamily":1,"currentItemFontSize":20,"currentItemTextAlign":"left","currentItemStartArrowhead":null,"currentItemEndArrowhead":"arrow","scrollX":0,"scrollY":0,"zoom":{"value":1},"theme":"light"},"files":{}}',
+      '## Drawing',
+      '```json',
+      JSON.stringify(scene),
+      '```',
       '%%'
     ].join('\n')
     return fm

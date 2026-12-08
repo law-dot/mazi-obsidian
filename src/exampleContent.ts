@@ -1215,7 +1215,7 @@ export function guideIntroContent(settings: MaziSettings): string {
     `| ${q(sceneRoot + '/')} | 4 个场景，含时段、环境、氛围、配图与标记色，可关联 Excalidraw 地图 | 场景面板、地图面板 |`,
     `| ${q(itemRoot + '/')} | 3 件物品 | 物品面板 |`,
     `| ${q(eventRoot + '/')} | 4 个事件，含时间、地点、涉及人物、状态 | 事件面板 |`,
-    `| ${q(mapRoot + '/')} | 1 张空白 Excalidraw 地图模板 | 地图面板 |`,
+    `| ${q(mapRoot + '/')} | 1 张 Excalidraw 地图（青岚镇，含城镇框与旧灯铺/渡口锚点，可直接手绘） | 地图面板 |`,
     `| ${q(snowflakeFolder + '/')} | 一句话梗概、一段式梗概、人物小传（旧版雪花手稿，供迁移参考） | 雪花写作 |`,
     `| ${q(p('systemRoot') || '小说/11-系统数据')} | 时间线、伏笔、角色状态、故事节拍、灵感、待办、补全短语、码字统计 | 各自面板 / 写作首页 |`,
     `| ${q(exportRoot + '/')} | 第一卷导出示例 txt | 导出结果 |`,
@@ -1589,8 +1589,62 @@ export async function generateExampleContent(
     block('mazi-writing-stats', { daily, goal: dailyGoal }))
 
   // ---------- 地图 / 导出 / 回收站 / 快照 ----------
+  // v1.27.4：Excalidraw 2.29.x 只认新格式（# Excalidraw Data + ## Drawing 的 ```json 代码块）。
+  // 旧格式（# Text Elements + 裸 %%JSON%%）会被判为加载失败并降级成文本页。
+  // 示例地图预置少量图形：城镇外框 + 标题 + 旧灯铺/青岚渡口两个锚点。
+  const mapBase = (id: string, x: number, y: number, extra: Record<string, unknown>) => ({
+    id, x, y, width: 0, height: 0, angle: 0,
+    strokeColor: '#1e1e1e', backgroundColor: 'transparent',
+    fillStyle: 'hachure', strokeWidth: 1, strokeStyle: 'solid',
+    roundness: null, roughness: 1, opacity: 100,
+    seed: 1, version: 1, versionNonce: 2, isDeleted: false,
+    groupIds: [], frameId: null, boundElements: null,
+    updated: NOW_TS, link: null, locked: false,
+    ...extra
+  })
+  const mapElements = [
+    mapBase('mazi-town-boundary', 160, 120, {
+      type: 'rectangle', width: 680, height: 460, strokeColor: '#5D7092',
+      backgroundColor: '#e8eef7', fillStyle: 'solid', strokeWidth: 2,
+      roundness: { type: 3 }, seed: 10101, versionNonce: 20202
+    }),
+    mapBase('mazi-town-title', 400, 70, {
+      type: 'text', width: 120, height: 36, strokeColor: '#2b3a55',
+      backgroundColor: 'transparent', strokeWidth: 0,
+      text: '青岚镇', originalText: '青岚镇', rawText: '青岚镇',
+      fontFamily: 1, fontSize: 28, textAlign: 'center', verticalAlign: 'top',
+      containerId: null, autoResize: true, lineHeight: 1.25,
+      seed: 30303, versionNonce: 40404
+    }),
+    mapBase('mazi-lamp-pin', 250, 300, {
+      type: 'ellipse', width: 110, height: 80, strokeColor: '#F6BD16',
+      backgroundColor: '#fdf3d0', fillStyle: 'solid', strokeWidth: 2,
+      seed: 50505, versionNonce: 60606
+    }),
+    mapBase('mazi-lamp-label', 262, 395, {
+      type: 'text', width: 88, height: 24, strokeColor: '#1e1e1e',
+      backgroundColor: 'transparent', strokeWidth: 0,
+      text: '旧灯铺', originalText: '旧灯铺', rawText: '旧灯铺',
+      fontFamily: 1, fontSize: 20, textAlign: 'left', verticalAlign: 'top',
+      containerId: null, autoResize: true, lineHeight: 1.25,
+      seed: 70707, versionNonce: 80808
+    }),
+    mapBase('mazi-dock-pin', 560, 300, {
+      type: 'ellipse', width: 110, height: 80, strokeColor: '#5AD8A6',
+      backgroundColor: '#dcf5ec', fillStyle: 'solid', strokeWidth: 2,
+      seed: 90909, versionNonce: 101010
+    }),
+    mapBase('mazi-dock-label', 572, 395, {
+      type: 'text', width: 110, height: 24, strokeColor: '#1e1e1e',
+      backgroundColor: 'transparent', strokeWidth: 0,
+      text: '青岚渡口', originalText: '青岚渡口', rawText: '青岚渡口',
+      fontFamily: 1, fontSize: 20, textAlign: 'left', verticalAlign: 'top',
+      containerId: null, autoResize: true, lineHeight: 1.25,
+      seed: 111111, versionNonce: 121212
+    })
+  ]
   const mapJson = {
-    type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: [],
+    type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: mapElements,
     appState: {
       gridSize: null, viewBackgroundColor: '#ffffff', currentItemStrokeColor: '#1e1e1e',
       currentItemBackgroundColor: 'transparent', currentItemFillStyle: 'hachure',
@@ -1607,8 +1661,9 @@ export async function generateExampleContent(
     'mazi-map-type: city',
     'mazi-parent: ""',
     'mazi-created-at: ' + NOW_TS
-  ]) + '# Text Elements\n\n_该地图由码字助手创建，用 Excalidraw 打开后可以手绘。_\n\n' +
-    '%%\n' + JSON.stringify(mapJson) + '\n%%\n')
+  ]) + '# Excalidraw Data\n\n## Text Elements\n\n' +
+    '青岚镇 ^mazi-town-title\n\n旧灯铺 ^mazi-lamp-label\n\n青岚渡口 ^mazi-dock-label\n\n' +
+    '## Drawing\n```json\n' + JSON.stringify(mapJson) + '\n```\n%%\n')
 
   const vol1 = VOLUMES[0]
   const exportLines = ['《' + vol1.name + '》', '']
