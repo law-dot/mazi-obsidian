@@ -2,6 +2,10 @@ import { App, normalizePath, TFile } from 'obsidian'
 import { SnowflakeBoard } from '../snowflakeBoardStore'
 
 /**
+ * @deprecated 零引用，当前无任何调用点（v1.26.0 收官自查确认）。雪花 v2 的唯一入口是
+ * snowflakeTreeView.ts，Canvas 快照导出功能已不再挂载。保留作历史参考，勿在新代码中调用；
+ * 如需恢复导出能力，先确认 UI 挂载点再启用。
+ *
  * 雪花 v2 → Obsidian 原生 Canvas 的【单向导出快照】。
  *
  * 设计原则：canvas 是「死」快照，插件只写不读。

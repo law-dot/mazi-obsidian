@@ -3,6 +3,8 @@ import type { OutlineNoteStore } from '../outlineNoteStore'
 import { isVolumeOutlinePath } from './volumeOutline'
 
 /**
+ * @deprecated 零引用，当前无任何调用点（v1.26.0 收官自查复核确认）。
+ *
  * 【0.0.71 起已废弃，勿调用】大纲笔记 ↔ 章节的双向联动逻辑。
  *
  * 单向方案拍板后，大纲笔记=设计期、章节大纲=维护期唯一真源，转换即交接，

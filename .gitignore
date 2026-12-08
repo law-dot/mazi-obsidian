@@ -13,6 +13,9 @@ main.js.map
 .idea/
 .DS_Store
 
+# 测试打包中间产物（npm test 时生成）
+tests/.core.test.cjs
+
 # 日志
 *.log
 npm-debug.log*
