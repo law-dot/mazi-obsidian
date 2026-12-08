@@ -7,7 +7,7 @@ import {
   type ChatMessage
 } from './aiClient'
 import { SerialQueue } from './utils/serialQueue'
-import { AI_MEMORY_FILE, LEGACY_AI_MEMORY_FILE } from './utils/aiPaths'
+import { aiMemoryFilePath, AI_DATA_LEAF, AI_MEMORY_LEAF, LEGACY_AI_MEMORY_FILE } from './utils/aiPaths'
 import { escapeDataDelimiter } from './aiSkills'
 
 /** 记忆文件的读→改→写全部走队列，防与用户编辑/其它写入并发覆盖 */
@@ -65,13 +65,17 @@ const SUMMARY_MSG_CHARS = 800
 
 /**
  * 记忆文件路径（库内相对路径）。
- * v1.9.0：默认值迁到 `AI数据/AI记忆.md`；若用户设过自定义路径则照旧尊重。
- * 迁移逻辑会把「仍是旧默认值」的配置同步改写，但这里也兼容旧值兜底，
- * 防止迁移未跑（如用户直接覆盖安装）时读不到记忆。
+ * v1.23.0：默认值跟随 systemRoot，即 `<systemRoot>/AI数据/AI记忆.md`；
+ * 用户设过自定义路径则照旧尊重。旧默认值（`AI记忆.md` 或库根 `AI数据/AI记忆.md`）
+ * 一律解析到当前动态默认，防止迁移未跑（直接覆盖安装）时读不到记忆。
  */
 export function memoryPath(plugin: MaziPlugin): string {
   const raw = (plugin.data.settings.aiMemoryPath || '').trim()
-  if (!raw || raw === LEGACY_AI_MEMORY_FILE) return AI_MEMORY_FILE
+  const sysRoot = (plugin.data.settings.systemRoot || '').trim()
+  const isDefault = !raw
+    || raw === LEGACY_AI_MEMORY_FILE
+    || raw === `${AI_DATA_LEAF}/${AI_MEMORY_LEAF}`
+  if (isDefault) return aiMemoryFilePath(sysRoot)
   return raw
 }
 
@@ -219,7 +223,10 @@ function normalizePath(path: string): string {
 export function isAiWritablePath(plugin: MaziPlugin, path: string): boolean {
   const clean = normalizePath(path)
   if (!clean) return false
-  // 关键数据黑名单：按「字段名」取配置值，防止记忆路径被指到章节/设定/系统目录
+  // 白名单优先：记忆文件是唯一可写路径。v1.23.0 起它位于 systemRoot/AI数据 下，
+  // 而 systemRoot 本身在黑名单里，故必须先放行记忆文件，否则记忆写入会被自己挡掉。
+  if (clean === normalizePath(memoryPath(plugin))) return true
+  // 关键数据黑名单：按「字段名」取配置值，防止路径被指到章节/设定/系统目录
   const settings = plugin.data.settings as unknown as Record<string, unknown>
   for (const key of PROTECTED_PATH_KEYS) {
     const raw = settings[key]
@@ -227,8 +234,7 @@ export function isAiWritablePath(plugin: MaziPlugin, path: string): boolean {
     if (!protectedPath) continue
     if (clean === protectedPath || clean.startsWith(`${protectedPath}/`)) return false
   }
-  // 白名单硬编码：只有当前配置的记忆文件本身
-  return clean === normalizePath(memoryPath(plugin))
+  return false
 }
 
 /** 提案单条：一个分区 + 一个 bullet 条目 */

@@ -2,9 +2,10 @@ import { Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } fr
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
-import { isAiChatPath, AI_CHAT_FOLDER } from './utils/aiChatPath'
+import { isAiChatPath } from './utils/aiChatPath'
 import {
-  isAiDataPath, AI_DATA_FOLDER, AI_MEMORY_FILE,
+  isAiDataPath, aiDataRoot, aiChatFolder, aiMemoryFilePath,
+  AI_DATA_LEAF, AI_MEMORY_LEAF,
   LEGACY_AI_CHAT_FOLDER, LEGACY_AI_MEMORY_FILE, ensureFolder
 } from './utils/aiPaths'
 import { CharacterStore } from './store'
@@ -191,6 +192,8 @@ export interface PluginData {
   aiChatSummaries?: Record<string, AiChatSummary>
   /** v1.9.0：AI 产物是否已从库根迁入 AI数据/（对话+记忆，只做一次，成功才写） */
   aiDataMigratedV2?: boolean
+  /** v1.23.0：AI 产物是否已从库根 AI数据/ 迁入 <systemRoot>/AI数据/（只做一次，成功才写） */
+  aiDataMigratedV3?: boolean
 }
 
 export default class MaziPlugin extends Plugin {
@@ -213,7 +216,8 @@ export default class MaziPlugin extends Plugin {
     aiScopeDocPath: '',
     aiScopeDocManual: false,
     aiChatSummaries: {},
-    aiDataMigratedV2: false
+    aiDataMigratedV2: false,
+    aiDataMigratedV3: false
   }
   store!: CharacterStore
   foreshadowingStore!: ForeshadowingStore
@@ -357,7 +361,10 @@ export default class MaziPlugin extends Plugin {
       this.app,
       () => this.outlineNoteDirPath()
     )
-    this.aiChatStore = new AiChatStore(this.app)
+    this.aiChatStore = new AiChatStore(
+      this.app,
+      () => normalizeVaultPath(this.data.settings.systemRoot || '')
+    )
     // v1.6.0：项目记忆文件不存在时按模板创建；关闭记忆则不主动建文件
     if (this.data.settings.aiMemoryEnabled) void ensureMemoryFile(this)
     this.exporter = new Exporter(this.app, () => this.data.settings.projectName)
@@ -430,8 +437,11 @@ export default class MaziPlugin extends Plugin {
       () => normalizeVaultPath(this.data.settings.systemRoot || ''),
       () => this.data.settings.hideSystemFolder === true,
       () => this.warnSystemFolderClick(),
-      // v1.9.0：AI 产物已全部收进 AI数据/（对话、记忆、分析报告），隐藏开关只需列这一个根
-      () => [normalizeVaultPath(AI_DATA_FOLDER)]
+      // v1.23.0：AI 产物收进 <systemRoot>/AI数据/；同时列库根 AI数据 兼容迁移前残留
+      () => [
+        normalizeVaultPath(aiDataRoot(this.data.settings.systemRoot || '')),
+        AI_DATA_LEAF
+      ]
     )
 
     // 补全索引：启动后构建一次，卡片或常用语变化时延迟重建
@@ -1473,7 +1483,9 @@ export default class MaziPlugin extends Plugin {
       aiScope: saved?.aiScope ?? 'vault',
       aiScopeDocPath: saved?.aiScopeDocPath ?? '',
       aiScopeDocManual: saved?.aiScopeDocManual === true,
-      aiChatSummaries: saved?.aiChatSummaries ?? {}
+      aiChatSummaries: saved?.aiChatSummaries ?? {},
+      aiDataMigratedV2: saved?.aiDataMigratedV2 === true,
+      aiDataMigratedV3: saved?.aiDataMigratedV3 === true
     }
     this.cleanSettings()
   }
@@ -2006,99 +2018,119 @@ export default class MaziPlugin extends Plugin {
   }
 
   /**
-   * v1.9.0：把库根 `AI对话/` 与 `AI记忆.md` 迁入 `AI数据/`（对话→AI数据/AI对话，
-   * 记忆→AI数据/AI记忆.md，仅当配置仍是旧默认值时）。
+   * v1.23.0：把 AI 产物从库根迁到 `<systemRoot>/AI数据/`，兼容三种历史布局：
+   * - v1.8 及以前：库根 `AI对话/` + `AI记忆.md`
+   * - v1.9~1.22：库根 `AI数据/`（内含 AI对话/、AI记忆.md、分析报告/）
+   * - 已是新位置：无事可做，直接打 marker
    *
    * 安全策略：
    * - 单飞（aiDataMigration 字段防重入）+ 幂等（marker 成功后只跑一次）；
    * - 先复制全部文件到新路径并逐字节校验，全部成功后才把旧文件移进回收站（可恢复，不硬删）；
+   * - 目标已存在且内容不同时保留内容更丰富的一方，避免启动期 ensureMemoryFile
+   *   先建了空模板、随后迁移覆盖掉用户真实记忆；
    * - 任何一步失败都不写 marker，旧文件保持不动，下次启动重试；
-   * - 目标已存在时跳过创建（上次部分迁移的残留），但仍参与校验与旧文件清理；
    * - 用户自定义记忆路径（非旧默认值）一律不动，尊重用户。
    */
   async migrateAiDataV2(): Promise<void> {
     if (this.aiDataMigration) return this.aiDataMigration
-    this.aiDataMigration = this.doMigrateAiDataV2()
+    this.aiDataMigration = this.doMigrateAiDataV3()
     return this.aiDataMigration
   }
 
-  private async doMigrateAiDataV2(): Promise<void> {
-    if (this._unloaded || this.data.aiDataMigratedV2) return
+  private async doMigrateAiDataV3(): Promise<void> {
+    if (this._unloaded || this.data.aiDataMigratedV3) return
 
+    const newRoot = aiDataRoot(normalizeVaultPath(this.data.settings.systemRoot || ''))
+    const legacyRoot = this.app.vault.getAbstractFileByPath(AI_DATA_LEAF)
     const legacyChat = this.app.vault.getAbstractFileByPath(LEGACY_AI_CHAT_FOLDER)
-    const memoryRaw = (this.data.settings.aiMemoryPath || '').trim()
-    const memoryIsLegacy = !memoryRaw || memoryRaw === LEGACY_AI_MEMORY_FILE
-    const legacyMemory = memoryIsLegacy
-      ? this.app.vault.getAbstractFileByPath(LEGACY_AI_MEMORY_FILE)
-      : null
+    const legacyMemory = this.app.vault.getAbstractFileByPath(LEGACY_AI_MEMORY_FILE)
 
-    // 没有可迁移的东西：直接打标记，省得每次启动都检查
-    if (!(legacyChat instanceof TFolder) && !(legacyMemory instanceof TFile)) {
+    const jobs: { file: TFile; target: string }[] = []
+    const samePath = (a: string, b: string) =>
+      normalizeVaultPath(a) === normalizeVaultPath(b)
+
+    // 来源 A：库根 AI数据/（v1.9~1.22）。仅当新旧根不同路径时才收，避免自我复制+自我删除
+    if (legacyRoot instanceof TFolder && !samePath(legacyRoot.path, newRoot)) {
+      for (const child of [...legacyRoot.children]) {
+        if (child instanceof TFile) {
+          jobs.push({ file: child, target: `${newRoot}/${child.name}` })
+        } else if (child instanceof TFolder) {
+          for (const f of [...child.children]) {
+            if (f instanceof TFile && f.extension === 'md') {
+              jobs.push({ file: f, target: `${newRoot}/${child.name}/${f.name}` })
+            }
+          }
+        }
+      }
+    }
+    // 来源 B：更早的库根 AI对话/（v1.8 及以前）
+    if (legacyChat instanceof TFolder && !samePath(legacyChat.path, `${newRoot}/${LEGACY_AI_CHAT_FOLDER}`)) {
+      for (const child of [...legacyChat.children]) {
+        if (child instanceof TFile && child.extension === 'md') {
+          jobs.push({ file: child, target: `${newRoot}/${LEGACY_AI_CHAT_FOLDER}/${child.name}` })
+        }
+      }
+    }
+    // 来源 C：更早的库根 AI记忆.md（v1.8 及以前）
+    if (legacyMemory instanceof TFile && !samePath(legacyMemory.path, `${newRoot}/${AI_MEMORY_LEAF}`)) {
+      jobs.push({ file: legacyMemory, target: `${newRoot}/${AI_MEMORY_LEAF}` })
+    }
+
+    // 无可迁移内容：打标记（同时把 V2 也标记，V3 已涵盖其布局）
+    if (jobs.length === 0) {
+      this.data.aiDataMigratedV3 = true
       this.data.aiDataMigratedV2 = true
       await this.savePluginData()
       return
     }
 
-    const copiedLegacy: TFile[] = []
+    const moved: TFile[] = []
     try {
-      // 1) 确保目标目录逐级存在
-      await ensureFolder(this.app, AI_CHAT_FOLDER)
-
-      // 2) 复制对话 md，逐个校验内容一致
-      if (legacyChat instanceof TFolder) {
-        for (const child of [...legacyChat.children]) {
-          if (!(child instanceof TFile) || child.extension !== 'md') continue
-          const targetPath = `${AI_CHAT_FOLDER}/${child.name}`
-          const existing = this.app.vault.getAbstractFileByPath(targetPath)
-          const content = await this.app.vault.read(child)
-          if (existing instanceof TFile) {
-            const back = await this.app.vault.read(existing)
-            if (back !== content) throw new Error(`目标文件已存在且内容不同：${targetPath}`)
-          } else {
-            const created = await this.app.vault.create(targetPath, content)
-            const back = await this.app.vault.read(created)
-            if (back !== content) throw new Error(`复制校验失败：${targetPath}`)
-          }
-          copiedLegacy.push(child)
-        }
-      }
-
-      // 3) 复制记忆文件（仅配置仍指向旧默认位置时）
-      if (legacyMemory instanceof TFile) {
-        const existing = this.app.vault.getAbstractFileByPath(AI_MEMORY_FILE)
-        const content = await this.app.vault.read(legacyMemory)
+      for (const { file, target } of jobs) {
+        const content = await this.app.vault.read(file)
+        const existing = this.app.vault.getAbstractFileByPath(target)
         if (existing instanceof TFile) {
           const back = await this.app.vault.read(existing)
-          if (back !== content) throw new Error(`记忆目标已存在且内容不同：${AI_MEMORY_FILE}`)
+          if (back !== content) {
+            // 保留内容更丰富的一方；源更丰富则覆写目标后再校验
+            if (content.length > back.length) {
+              await this.app.vault.modify(existing, content)
+              const verify = await this.app.vault.read(existing)
+              if (verify !== content) throw new Error(`覆写校验失败：${target}`)
+            }
+          }
         } else {
-          const created = await this.app.vault.create(AI_MEMORY_FILE, content)
+          const parent = target.slice(0, target.lastIndexOf('/'))
+          await ensureFolder(this.app, parent)
+          const created = await this.app.vault.create(target, content)
           const back = await this.app.vault.read(created)
-          if (back !== content) throw new Error(`记忆复制校验失败：${AI_MEMORY_FILE}`)
+          if (back !== content) throw new Error(`复制校验失败：${target}`)
+        }
+        moved.push(file)
+      }
+
+      // 全部复制+校验成功，才把旧文件移进回收站（可恢复）
+      for (const file of moved) {
+        await this.app.fileManager.trashFile(file)
+      }
+      // 旧目录若已空，一并移入回收站（不碰残留的非 md 文件）
+      for (const folder of [legacyRoot, legacyChat]) {
+        if (folder instanceof TFolder && folder.children.length === 0) {
+          await this.app.fileManager.trashFile(folder)
         }
       }
 
-      // 4) 全部复制+校验成功，才把旧文件移进回收站（可恢复）
-      for (const file of copiedLegacy) {
-        await this.app.fileManager.trashFile(file)
+      // 同步配置：旧默认记忆路径改为动态默认（空串 = 跟随 systemRoot）
+      const memRaw = (this.data.settings.aiMemoryPath || '').trim()
+      if (!memRaw || memRaw === LEGACY_AI_MEMORY_FILE || memRaw === `${AI_DATA_LEAF}/${AI_MEMORY_LEAF}`) {
+        this.data.settings.aiMemoryPath = ''
       }
-      if (legacyMemory instanceof TFile) {
-        await this.app.fileManager.trashFile(legacyMemory)
-      }
-      // 旧对话目录若已空，也一并移入回收站（只删空目录，不碰里面残留的非 md 文件）
-      if (legacyChat instanceof TFolder && legacyChat.children.length === 0) {
-        await this.app.fileManager.trashFile(legacyChat)
-      }
-
-      // 5) 同步配置：默认记忆路径改写为新值；marker 落盘
-      if (memoryIsLegacy && legacyMemory instanceof TFile) {
-        this.data.settings.aiMemoryPath = AI_MEMORY_FILE
-      }
+      this.data.aiDataMigratedV3 = true
       this.data.aiDataMigratedV2 = true
       await this.savePluginData()
 
-      const n = copiedLegacy.length + (legacyMemory instanceof TFile ? 1 : 0)
-      if (n > 0) {
-        new Notice(`码字助手：已把 ${n} 个 AI 产物迁入「AI数据/」，原文件已移入回收站（可恢复）`, 8000)
+      if (moved.length > 0) {
+        new Notice(`码字助手：已把 ${moved.length} 个 AI 产物迁入「${normalizeVaultPath(newRoot)}」，原文件已移入回收站（可恢复）`, 8000)
       }
     } catch (err) {
       // 失败不写 marker：旧文件仍在，下次启动重试；新文件保留（幂等跳过，不会重复）

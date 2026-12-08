@@ -2,7 +2,7 @@ import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { Issue, Severity } from '../consistencyChecker'
 import {
-  AI_REPORT_FOLDER, ensureFolder, reportFileName
+  aiReportFolder, ensureFolder, reportFileName
 } from '../utils/aiPaths'
 import { analyzeConsistency } from '../aiConsistencyAnalyzer'
 import type { AiClientConfig } from '../aiClient'
@@ -161,8 +161,8 @@ export class ConsistencyView extends ItemView {
       this.render()
       new Notice(
         result.issues.length
-          ? `AI 语义分析完成：发现 ${result.issues.length} 处可疑问题，报告已存入「${AI_REPORT_FOLDER}」`
-          : `AI 语义分析完成：未发现明显语义问题，报告已存入「${AI_REPORT_FOLDER}」`
+          ? `AI 语义分析完成：发现 ${result.issues.length} 处可疑问题，报告已存入「${this.reportFolder()}」`
+          : `AI 语义分析完成：未发现明显语义问题，报告已存入「${this.reportFolder()}」`
       )
     } catch (err) {
       this.bodyEl.empty()
@@ -179,10 +179,15 @@ export class ConsistencyView extends ItemView {
     }
   }
 
+  /** 报告目录（跟随系统数据目录） */
+  private reportFolder(): string {
+    return aiReportFolder((this.plugin.data.settings.systemRoot || '').trim())
+  }
+
   /** 把 AI 分析结果写成 md 报告留痕（唯一写库动作；确定性结果不落盘） */
   private async saveReport(issues: Issue[], contextChars: number): Promise<void> {
     try {
-      await ensureFolder(this.app, AI_REPORT_FOLDER)
+      await ensureFolder(this.app, this.reportFolder())
       const now = new Date()
       const s = this.plugin.data.settings
       const lines: string[] = [
@@ -217,7 +222,7 @@ export class ConsistencyView extends ItemView {
           lines.push('')
         }
       }
-      const path = `${AI_REPORT_FOLDER}/${reportFileName(now)}`
+      const path = `${this.reportFolder()}/${reportFileName(now)}`
       const existing = this.app.vault.getAbstractFileByPath(path)
       if (existing instanceof TFile) {
         await this.app.vault.modify(existing, lines.join('\n'))
@@ -264,7 +269,7 @@ export class ConsistencyView extends ItemView {
     aiHeader.style.cssText =
       'font-size:12px;font-weight:600;color:var(--text-muted);margin:2px 0 8px;display:flex;align-items:center;gap:8px;'
     aiHeader.createSpan({ text: '✦ AI 语义分析（推测性判断，需人工核对）' })
-    const reportLink = aiHeader.createSpan({ text: `报告目录：${AI_REPORT_FOLDER}` })
+    const reportLink = aiHeader.createSpan({ text: `报告目录：${this.reportFolder()}` })
     reportLink.style.cssText =
       'font-size:11px;font-weight:400;color:var(--text-faint);margin-left:auto;'
 

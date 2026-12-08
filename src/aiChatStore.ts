@@ -1,11 +1,11 @@
 import { App, TFile, TFolder } from 'obsidian'
 import type { AiChatSession, ChatMessage } from './aiClient'
 import { SerialQueue } from './utils/serialQueue'
-import { AI_CHAT_FOLDER } from './utils/aiChatPath'
+import { aiChatFolder } from './utils/aiChatPath'
 import { ensureFolder } from './utils/aiPaths'
 
 /**
- * AI 对话历史存储（v1.2.0；v1.9.0 起目录迁到 `AI数据/AI对话/`）
+ * AI 对话历史存储（v1.2.0；v1.9.0 收进 `AI数据/AI对话/`；v1.23.0 跟随 systemRoot）
  *
  * 一会话一个 Markdown 文件，固定在 AI 数据目录内：
  * - 文件是**唯一真源**；data.json 只留当前会话指针 aiChatActiveId。
@@ -137,14 +137,15 @@ function fileName(id: string): string {
 export class AiChatStore {
   private readonly queue = new SerialQueue()
 
-  constructor(private app: App) {}
+  /** systemRoot 取值器：由插件注入，保证始终跟随最新的系统数据目录配置 */
+  constructor(private app: App, private systemRootProvider: () => string = () => '') {}
 
   private folderPath(): string {
-    return AI_CHAT_FOLDER
+    return aiChatFolder(this.systemRootProvider())
   }
 
   private async ensureFolder(): Promise<void> {
-    // v1.9.0：新路径有两级（AI数据/AI对话），必须逐级创建，不能一次 createFolder
+    // 路径有多级（<systemRoot>/AI数据/AI对话），必须逐级创建，不能一次 createFolder
     await ensureFolder(this.app, this.folderPath())
   }
 

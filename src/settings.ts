@@ -185,7 +185,7 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   aiTemperature: 0.3,
   aiMaxOutputTokens: 1800,
   aiMemoryEnabled: true,
-  aiMemoryPath: 'AI数据/AI记忆.md',
+  aiMemoryPath: '',
   aiSummaryEnabled: true,
   aiMemoryAutoSuggest: true,
   aiWriteOutlineL1: false,
@@ -1075,13 +1075,15 @@ export class MaziSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('记忆文件路径')
-      .setDesc('库内相对路径，默认 AI数据/AI记忆.md；也可以指向你自己的长期设定笔记。')
+      .setDesc('库内相对路径，默认 <系统数据目录>/AI数据/AI记忆.md（留空即跟随系统数据目录）；也可以指向你自己的长期设定笔记。')
       .addText((text) => {
         text.inputEl.style.width = '240px'
-        text.setPlaceholder('AI数据/AI记忆.md')
-        text.setValue(this.plugin.data.settings.aiMemoryPath || 'AI数据/AI记忆.md')
+        const sysRoot = (this.plugin.data.settings.systemRoot || '').trim()
+        const defaultPath = sysRoot ? `${sysRoot}/AI数据/AI记忆.md` : 'AI数据/AI记忆.md'
+        text.setPlaceholder(defaultPath)
+        text.setValue(this.plugin.data.settings.aiMemoryPath || '')
         text.onChange((value) => {
-          this.plugin.data.settings.aiMemoryPath = value.trim() || 'AI数据/AI记忆.md'
+          this.plugin.data.settings.aiMemoryPath = value.trim()
           this.save()
         })
       })
