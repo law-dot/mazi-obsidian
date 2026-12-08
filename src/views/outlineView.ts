@@ -39,6 +39,16 @@ import {
   writeChapterOutlineToVolume
 } from '../utils/volumeOutline'
 import { openChapterOutline } from '../ui/chapterOutlineModal'
+import { ChapterOutlineExtractModal } from '../ui/chapterOutlineExtractModal'
+import {
+  extractOutlineFromChapter,
+  extractOutlineFromChapters,
+  type OutlineExtractProgress
+} from '../aiChapterOutlineExtractor'
+import { sliceChapters, resolveCurrentChapter, type ExtractStep } from '../aiCharacterExtractor'
+import type { ChapterMeta } from '../chapterMetaStore'
+import type { AiClientConfig } from '../aiClient'
+import { AiRequestAbortedError } from '../aiClient'
 import { VIEW_TYPE_CHAPTER_TREE } from './chapterTreeView'
 import { VIEW_TYPE_OUTLINE_NOTE } from './outlineNoteView'
 
@@ -76,6 +86,17 @@ export class OutlineView extends ItemView {
   private draggedEntry: OutlineEntry | null = null
   private dragVolume: string | null = null
   private dropIndicator: HTMLDivElement | null = null
+
+  // v1.21.0：AI 提取章节大纲
+  private aiChapters: ChapterMeta[] = []
+  private aiSelectedPath = ''
+  private aiStep: ExtractStep = 5
+  private aiExtracting = false
+  private aiExtractAbort: AbortController | null = null
+  private aiProgressEl: HTMLElement | null = null
+  private aiExtractBtn: HTMLButtonElement | null = null
+  private aiChapterSel: HTMLSelectElement | null = null
+  private aiProgressText = ''
 
   constructor(leaf: WorkspaceLeaf, private plugin: MaziPlugin) {
     super(leaf)
@@ -191,6 +212,13 @@ export class OutlineView extends ItemView {
         return leadingNumber(a.chapterOrder) - leadingNumber(b.chapterOrder)
       })
 
+      // v1.21.0：AI 提取需要的章节元数据（按正文顺序）
+      try {
+        this.aiChapters = await this.plugin.chapterMetaStore!.scan()
+      } catch {
+        this.aiChapters = []
+      }
+
       this.render()
     } catch (err) {
       console.error('[outline] scanAndRender FAILED', err)
@@ -217,6 +245,35 @@ export class OutlineView extends ItemView {
     noteBtn.title = '打开大纲笔记视图，用幕布式缩进写文字大纲，可把块转成章节卡片'
     noteBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:13px;'
     noteBtn.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_OUTLINE_NOTE))
+
+    // v1.21.0：AI 提取章节大纲——批量入口（章节下拉 + 步进 + 提取/停止 + 进度）
+    const aiExtractBtn = top.createEl('button', { text: '✦ AI 提取大纲' })
+    aiExtractBtn.title = '从章节正文提取概要/情节/伏笔，确认后写入卷大纲'
+    aiExtractBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--interactive-accent);border-radius:4px;background:var(--interactive-normal);color:var(--interactive-accent);cursor:pointer;font-size:13px;'
+    aiExtractBtn.addEventListener('click', () => void this.runAiOutlineExtract())
+    this.aiExtractBtn = aiExtractBtn
+
+    const chapterSel = top.createEl('select')
+    chapterSel.title = '起始章节（默认当前章）'
+    chapterSel.style.cssText = 'padding:5px 6px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);font-size:12px;max-width:170px;'
+    chapterSel.createEl('option', { value: '', text: '起始章：当前文档' })
+    for (const m of this.aiChapters) {
+      chapterSel.createEl('option', { value: m.file.path, text: m.chapter })
+    }
+    chapterSel.value = this.aiSelectedPath
+    chapterSel.addEventListener('change', () => { this.aiSelectedPath = chapterSel.value })
+    this.aiChapterSel = chapterSel
+
+    const stepSel = top.createEl('select')
+    stepSel.title = '一次提取多少章'
+    stepSel.style.cssText = 'padding:5px 6px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);font-size:12px;'
+    for (const [value, text] of [['1', '1 章'], ['5', '5 章'], ['10', '10 章'], ['all', '全部']]) {
+      stepSel.createEl('option', { value, text })
+    }
+    stepSel.value = String(this.aiStep)
+    stepSel.addEventListener('change', () => {
+      this.aiStep = (stepSel.value === 'all' ? 'all' : Number(stepSel.value)) as ExtractStep
+    })
 
     const searchInput = top.createEl('input')
     searchInput.type = 'text'
@@ -245,6 +302,16 @@ export class OutlineView extends ItemView {
     refreshBtn.title = '刷新'
     refreshBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:14px;'
     refreshBtn.addEventListener('click', () => { void this.scanAndRender() })
+
+    // v1.21.0：AI 提取进度条（仅在有状态时显示）
+    if (this.aiProgressText) {
+      const prog = root.createDiv()
+      prog.style.cssText = 'padding:6px 16px;font-size:12px;color:var(--text-muted);background:var(--background-secondary-alt);border-bottom:1px solid var(--background-modifier-border);'
+      prog.textContent = this.aiProgressText
+      this.aiProgressEl = prog
+    } else {
+      this.aiProgressEl = null
+    }
 
     let filtered = this.entries
     if (this.filterStatus !== '全部') {
@@ -458,10 +525,20 @@ export class OutlineView extends ItemView {
       wc.style.cssText = 'font-size:12px;color:var(--text-muted);'
     }
 
+    // v1.21.0：单章 AI 提取入口（与「写大纲」并排）
+    const aiExtractOne = foot.createEl('button')
+    aiExtractOne.textContent = '✦ AI 提取'
+    aiExtractOne.title = '从本章正文提取概要/情节/伏笔，逐段确认后写入卷大纲'
+    aiExtractOne.style.cssText = 'margin-left:auto;font-size:12px;color:var(--interactive-accent);background:none;border:none;cursor:pointer;padding:0;'
+    aiExtractOne.addEventListener('click', (e) => {
+      e.stopPropagation()
+      void this.runAiOutlineExtract(entry.file.path)
+    })
+
     const editOutline = foot.createEl('button')
     editOutline.textContent = '📝 写大纲'
     editOutline.title = '编辑本章的概要/情节/伏笔/状态'
-    editOutline.style.cssText = 'margin-left:auto;font-size:12px;color:var(--interactive-accent);background:none;border:none;cursor:pointer;padding:0;'
+    editOutline.style.cssText = 'font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0;'
     editOutline.addEventListener('click', (e) => {
       e.stopPropagation()
       openChapterOutline(this.app, entry.file, () => this.scanAndRender())
@@ -804,6 +881,124 @@ export class OutlineView extends ItemView {
       await this.scanAndRender()
     } catch (err) {
       new Notice(`更新失败：${(err as Error).message}`)
+    }
+  }
+
+  // ---------- v1.21.0：AI 提取章节大纲 ----------
+
+  private setAiProgress(text: string, active: boolean): void {
+    this.aiProgressText = text
+    if (this.aiProgressEl) this.aiProgressEl.textContent = text
+    this.updateAiExtractButton(active)
+  }
+
+  private updateAiExtractButton(active?: boolean): void {
+    if (!this.aiExtractBtn) return
+    if (typeof active === 'boolean') this.aiExtracting = active
+    this.aiExtractBtn.textContent = this.aiExtracting ? '■ 停止提取' : '✦ AI 提取大纲'
+  }
+
+  private describeAiProgress(p: OutlineExtractProgress): string {
+    const map: Record<OutlineExtractProgress['stage'], string> = {
+      reading: '读取正文',
+      requesting: '请求模型',
+      parsing: '解析结果',
+      done: '完成',
+      failed: '失败'
+    }
+    let text = `AI 提取大纲 · ${p.index}/${p.total} · ${p.chapter} · ${map[p.stage]}`
+    if (p.stage === 'failed' && p.error) text += `（${p.error.slice(0, 60)}）`
+    return text
+  }
+
+  /** singlePath 传入则只提取该章（卡片单章入口）；否则按工具栏选章+步进批量提取 */
+  private async runAiOutlineExtract(singlePath?: string): Promise<void> {
+    if (this.aiExtracting) {
+      this.aiExtractAbort?.abort()
+      return
+    }
+    const s = this.plugin.data.settings
+    if (!s.aiEnabled) {
+      new Notice('请先在设置里启用 AI 接入并配置好模型')
+      return
+    }
+    if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) {
+      new Notice('请先填写 AI 接口地址与模型名')
+      return
+    }
+    const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
+    if (!key) {
+      new Notice('请先填写 AI API Key')
+      return
+    }
+    if (this.aiChapters.length === 0) {
+      try { this.aiChapters = await this.plugin.chapterMetaStore!.scan() } catch { /* noop */ }
+    }
+
+    let chapters: ChapterMeta[]
+    if (singlePath) {
+      const hit = this.aiChapters.find((m) => m.file.path === singlePath)
+      chapters = hit ? [hit] : []
+    } else {
+      let startPath = this.aiSelectedPath
+      if (!startPath) startPath = (await resolveCurrentChapter(this.plugin))?.file.path ?? ''
+      chapters = sliceChapters(this.aiChapters, startPath, this.aiStep)
+    }
+    if (chapters.length === 0) {
+      new Notice('没有可提取的正文章节：请先选一章或打开一个正文章节')
+      return
+    }
+
+    const config: AiClientConfig = {
+      apiBaseUrl: s.aiBaseUrl,
+      model: s.aiModel,
+      temperature: Math.min(s.aiTemperature, 0.3),
+      maxOutputTokens: s.aiMaxOutputTokens
+    }
+    const controller = new AbortController()
+    this.aiExtractAbort = controller
+    this.updateAiExtractButton(true)
+    this.setAiProgress(`准备提取 ${chapters.length} 章…`, true)
+
+    try {
+      let results
+      if (chapters.length === 1) {
+        const r = await extractOutlineFromChapter(this.plugin, config, key, chapters[0], {
+          signal: controller.signal,
+          onStage: (stage) => this.setAiProgress(this.describeAiProgress({ index: 1, total: 1, chapter: chapters[0].chapter, stage }), true)
+        })
+        results = [r]
+      } else {
+        const batch = await extractOutlineFromChapters(this.plugin, config, key, chapters, {
+          signal: controller.signal,
+          onProgress: (p) => this.setAiProgress(this.describeAiProgress(p), true)
+        })
+        results = batch.results
+      }
+      const ok = results.filter((r) => r.extracted).length
+      const fail = results.length - ok
+      const parts = [`提取完成：${ok}/${results.length} 章`]
+      if (fail) parts.push(`${fail} 章失败已跳过`)
+      this.setAiProgress(parts.join(' · '), false)
+      if (ok === 0) {
+        new Notice('未提取到可用的大纲三段')
+        return
+      }
+      const scope = results.length === 1
+        ? results[0].chapter.chapter
+        : `${results[0].chapter.chapter} 起 ${results.length} 章`
+      new ChapterOutlineExtractModal(this.plugin, results, scope).open()
+    } catch (err) {
+      if (err instanceof AiRequestAbortedError) {
+        this.setAiProgress('已停止 AI 大纲提取', false)
+        new Notice('已停止 AI 大纲提取')
+      } else {
+        this.setAiProgress('', false)
+        new Notice(`AI 大纲提取失败：${err instanceof Error ? err.message : String(err)}`)
+      }
+    } finally {
+      this.aiExtractAbort = null
+      this.updateAiExtractButton(false)
     }
   }
 }

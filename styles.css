@@ -4769,3 +4769,66 @@ input.mazi-ai-search-input:focus {
 .mazi-ai-extract-result > button {
   margin-top: 10px;
 }
+
+/* v1.21.0：AI 提取章节大纲候选确认弹窗 */
+.mazi-ai-outline-extract .mazi-ai-outline-head {
+  margin-bottom: 10px; padding: 8px 10px;
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px; font-size: 12px; color: var(--text-normal);
+  line-height: 1.55;
+}
+.mazi-ai-outline-hint { margin-top: 4px; color: var(--text-muted); }
+.mazi-ai-outline-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+.mazi-ai-outline-tools button { font-size: 11px; }
+.mazi-ai-outline-list {
+  max-height: 58vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding-right: 4px;
+}
+.mazi-ai-outline-chapter {
+  padding: 10px 12px; background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border); border-radius: 6px;
+}
+.mazi-ai-outline-chapter-title {
+  font-size: 14px; font-weight: 500; color: var(--text-normal); margin-bottom: 8px;
+}
+.mazi-ai-outline-ok { font-size: 12px; color: var(--text-success); }
+.mazi-ai-outline-error { font-size: 12px; color: var(--text-error); }
+.mazi-ai-outline-warn { font-size: 12px; color: var(--text-warning); margin-bottom: 6px; }
+.mazi-ai-outline-field { margin-bottom: 10px; }
+.mazi-ai-outline-field:last-child { margin-bottom: 0; }
+.mazi-ai-outline-field-head {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 5px;
+}
+.mazi-ai-outline-field-label {
+  font-size: 12px; font-weight: 500; color: var(--text-normal); min-width: 28px;
+}
+.mazi-ai-outline-choice { display: flex; gap: 4px; }
+.mazi-ai-outline-choice-btn {
+  font-size: 11px; padding: 2px 8px; cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px; background: var(--background-secondary); color: var(--text-muted);
+}
+.mazi-ai-outline-choice-btn.is-active {
+  background: var(--interactive-accent); color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+.mazi-ai-outline-compare { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.mazi-ai-outline-col {
+  min-width: 0; border: 1px solid var(--background-modifier-border);
+  border-radius: 4px; overflow: hidden;
+}
+.mazi-ai-outline-col-label {
+  font-size: 11px; padding: 3px 8px;
+  background: var(--background-secondary-alt); color: var(--text-muted);
+}
+.mazi-ai-outline-col-body {
+  white-space: pre-wrap; word-break: break-word;
+  font-size: 12px; line-height: 1.5; color: var(--text-muted);
+  padding: 6px 8px; max-height: 140px; overflow-y: auto;
+}
+.mazi-ai-outline-col-body.is-chosen {
+  color: var(--text-normal); background: var(--background-primary-alt);
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+.mazi-ai-outline-status { flex: 1; font-size: 12px; color: var(--text-muted); align-self: center; }
