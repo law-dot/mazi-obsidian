@@ -521,20 +521,11 @@ export class OutlineView extends ItemView {
       wc.style.cssText = 'font-size:12px;color:var(--text-muted);'
     }
 
-    // v1.21.0：单章 AI 提取入口（与「写大纲」并排）
-    const aiExtractOne = foot.createEl('button')
-    aiExtractOne.textContent = '✦ AI 提取'
-    aiExtractOne.title = '从本章正文提取概要/情节/伏笔，逐段确认后写入卷大纲'
-    aiExtractOne.style.cssText = 'margin-left:auto;font-size:12px;color:var(--interactive-accent);background:none;border:none;cursor:pointer;padding:0;'
-    aiExtractOne.addEventListener('click', (e) => {
-      e.stopPropagation()
-      void this.runAiOutlineExtract(entry.file.path)
-    })
-
+    // v1.21.2：单章 AI 提取入口已移除——顶部工具栏「✦ AI 提取大纲」配合起始章下拉+步进 1 章即可覆盖单章场景
     const editOutline = foot.createEl('button')
     editOutline.textContent = '📝 写大纲'
     editOutline.title = '编辑本章的概要/情节/伏笔/状态'
-    editOutline.style.cssText = 'font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0;'
+    editOutline.style.cssText = 'margin-left:auto;font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0;'
     editOutline.addEventListener('click', (e) => {
       e.stopPropagation()
       openChapterOutline(this.app, entry.file, () => this.scanAndRender())
@@ -922,8 +913,8 @@ export class OutlineView extends ItemView {
     return text
   }
 
-  /** singlePath 传入则只提取该章（卡片单章入口）；否则按工具栏选章+步进批量提取 */
-  private async runAiOutlineExtract(singlePath?: string): Promise<void> {
+  /** 按工具栏选章 + 步进提取（步进 1 章即单章场景，走内部单章分支） */
+  private async runAiOutlineExtract(): Promise<void> {
     if (this.aiExtracting) {
       this.aiExtractAbort?.abort()
       return
@@ -946,15 +937,9 @@ export class OutlineView extends ItemView {
       try { this.aiChapters = await this.plugin.chapterMetaStore!.scan() } catch { /* noop */ }
     }
 
-    let chapters: ChapterMeta[]
-    if (singlePath) {
-      const hit = this.aiChapters.find((m) => m.file.path === singlePath)
-      chapters = hit ? [hit] : []
-    } else {
-      let startPath = this.aiSelectedPath
-      if (!startPath) startPath = (await resolveCurrentChapter(this.plugin))?.file.path ?? ''
-      chapters = sliceChapters(this.aiChapters, startPath, this.aiStep)
-    }
+    let startPath = this.aiSelectedPath
+    if (!startPath) startPath = (await resolveCurrentChapter(this.plugin))?.file.path ?? ''
+    const chapters: ChapterMeta[] = sliceChapters(this.aiChapters, startPath, this.aiStep)
     if (chapters.length === 0) {
       new Notice('没有可提取的正文章节：请先选一章或打开一个正文章节')
       return
