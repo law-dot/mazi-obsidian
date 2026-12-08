@@ -2048,6 +2048,18 @@ export default class MaziPlugin extends Plugin {
     const samePath = (a: string, b: string) =>
       normalizeVaultPath(a) === normalizeVaultPath(b)
 
+    // 递归清理空的旧目录（自底向上：子目录先清，父目录随之变空再清）。
+    // 只动确实为空的文件夹，不碰残留的非 md 文件，也不碰新数据目录及其子目录。
+    const trashEmptyFolders: (f: TAbstractFile | null) => Promise<void> = async (folder) => {
+      if (!(folder instanceof TFolder)) return
+      const p = normalizeVaultPath(folder.path)
+      if (p === newRoot || p.startsWith(`${newRoot}/`)) return
+      for (const child of [...folder.children]) {
+        if (child instanceof TFolder) await trashEmptyFolders(child)
+      }
+      if (folder.children.length === 0) await this.app.fileManager.trashFile(folder)
+    }
+
     // 来源 A：库根 AI数据/（v1.9~1.22）。仅当新旧根不同路径时才收，避免自我复制+自我删除
     if (legacyRoot instanceof TFolder && !samePath(legacyRoot.path, newRoot)) {
       for (const child of [...legacyRoot.children]) {
@@ -2075,8 +2087,9 @@ export default class MaziPlugin extends Plugin {
       jobs.push({ file: legacyMemory, target: `${newRoot}/${AI_MEMORY_LEAF}` })
     }
 
-    // 无可迁移内容：打标记（同时把 V2 也标记，V3 已涵盖其布局）
+    // 无可迁移内容：仍递归清掉可能残留的空壳目录，再打标记（V2 也标记，V3 已涵盖其布局）
     if (jobs.length === 0) {
+      for (const root of [legacyRoot, legacyChat]) await trashEmptyFolders(root)
       this.data.aiDataMigratedV3 = true
       this.data.aiDataMigratedV2 = true
       await this.savePluginData()
@@ -2112,12 +2125,8 @@ export default class MaziPlugin extends Plugin {
       for (const file of moved) {
         await this.app.fileManager.trashFile(file)
       }
-      // 旧目录若已空，一并移入回收站（不碰残留的非 md 文件）
-      for (const folder of [legacyRoot, legacyChat]) {
-        if (folder instanceof TFolder && folder.children.length === 0) {
-          await this.app.fileManager.trashFile(folder)
-        }
-      }
+      // 旧目录递归清理空壳（含嵌套子目录），不碰残留的非 md 文件
+      for (const root of [legacyRoot, legacyChat]) await trashEmptyFolders(root)
 
       // 同步配置：旧默认记忆路径改为动态默认（空串 = 跟随 systemRoot）
       const memRaw = (this.data.settings.aiMemoryPath || '').trim()
