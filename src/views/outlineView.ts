@@ -303,15 +303,11 @@ export class OutlineView extends ItemView {
     refreshBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:14px;'
     refreshBtn.addEventListener('click', () => { void this.scanAndRender() })
 
-    // v1.21.0：AI 提取进度条（仅在有状态时显示）
-    if (this.aiProgressText) {
-      const prog = root.createDiv()
-      prog.style.cssText = 'padding:6px 16px;font-size:12px;color:var(--text-muted);background:var(--background-secondary-alt);border-bottom:1px solid var(--background-modifier-border);'
-      prog.textContent = this.aiProgressText
-      this.aiProgressEl = prog
-    } else {
-      this.aiProgressEl = null
-    }
+    // v1.21.0：AI 提取进度条（常驻；等待模型时用跳动圆点动画，复用角色提取样式）
+    const prog = root.createDiv({ cls: 'mazi-ai-extract-progress' })
+    prog.style.cssText = 'width:100%;box-sizing:border-box;padding:6px 16px;background:var(--background-secondary-alt);border-bottom:1px solid var(--background-modifier-border);'
+    this.aiProgressEl = prog
+    this.paintAiProgress(this.aiProgressText, this.aiExtracting)
 
     let filtered = this.entries
     if (this.filterStatus !== '全部') {
@@ -888,8 +884,23 @@ export class OutlineView extends ItemView {
 
   private setAiProgress(text: string, active: boolean): void {
     this.aiProgressText = text
-    if (this.aiProgressEl) this.aiProgressEl.textContent = text
+    this.paintAiProgress(text, active)
     this.updateAiExtractButton(active)
+  }
+
+  /** 进度区重绘：waiting 时显示三点跳动动画（样式见 mazi-ai-extract-progress） */
+  private paintAiProgress(text: string, active: boolean): void {
+    if (!this.aiProgressEl) return
+    this.aiProgressEl.empty()
+    this.aiProgressEl.classList.toggle('is-active', active)
+    this.aiProgressEl.classList.add('mazi-ai-extract-progress')
+    this.aiProgressEl.style.display = text ? '' : 'none'
+    if (!text) return
+    const dots = this.aiProgressEl.createSpan({ cls: 'mazi-ai-extract-dots' })
+    dots.createSpan()
+    dots.createSpan()
+    dots.createSpan()
+    this.aiProgressEl.createSpan({ cls: 'mazi-ai-extract-progress-text', text })
   }
 
   private updateAiExtractButton(active?: boolean): void {
