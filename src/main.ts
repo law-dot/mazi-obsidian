@@ -1312,7 +1312,6 @@ export default class MaziPlugin extends Plugin {
         updated++
       }
       if (updated > 0) {
-        console.debug(`[mazi] 已为 ${updated} 个章节补算字数`)
         await this.recordSnapshot()
       }
     } catch (err) {
