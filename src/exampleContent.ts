@@ -1,5 +1,6 @@
-import { App } from 'obsidian'
+import { App, base64ToArrayBuffer } from 'obsidian'
 import type { MaziSettings } from './settings'
+import { EXAMPLE_IMAGES } from './exampleImages'
 import { countWords } from './utils/wordCount'
 import {
   buildSectionBody,
@@ -62,6 +63,20 @@ async function write(ctx: WriteCtx, path: string, content: string): Promise<void
   const dir = full.slice(0, full.lastIndexOf('/'))
   if (dir) await ensureFolder(ctx.app, dir)
   await ctx.app.vault.create(full, content)
+  ctx.created++
+}
+
+/** 写二进制示例图（base64→ArrayBuffer）；已存在则跳过，绝不覆盖 */
+async function writeBinary(ctx: WriteCtx, path: string, base64: string): Promise<void> {
+  const full = normalizeVaultPath(path)
+  if (!full) return
+  if (ctx.app.vault.getAbstractFileByPath(full)) {
+    ctx.skipped++
+    return
+  }
+  const dir = full.slice(0, full.lastIndexOf('/'))
+  if (dir) await ensureFolder(ctx.app, dir)
+  await ctx.app.vault.createBinary(full, base64ToArrayBuffer(base64))
   ctx.created++
 }
 
@@ -1248,6 +1263,8 @@ export async function generateExampleContent(
   const recycleBinRoot = p('recycleBinRoot') || '小说/14-回收站'
   const snapshotRoot = p('snapshotRoot') || '小说/13-快照'
   const exportRoot = p('exportRoot') || '小说/12-导出'
+  const assetFolder = p('assetFolder') || '小说/04-素材'
+  const drawingFolder = `${assetFolder}/绘图`
   const dailyGoal = settings.dailyGoal > 0 ? settings.dailyGoal : 1000
 
   const NOW_TS = Date.now()
@@ -1305,7 +1322,17 @@ export async function generateExampleContent(
     }
   }
 
+  // ---------- 示例图片（v1.26.0）：头像/插图写入 素材/绘图/ ----------
+  for (const img of EXAMPLE_IMAGES) {
+    await writeBinary(ctx, `${drawingFolder}/${img.name}.${img.ext}`, img.base64)
+  }
+
   // ---------- 角色卡 ----------
+  const charAvatar: Record<string, string> = {
+    沈砚: `${drawingFolder}/沈砚.jpg`,
+    林晚照: `${drawingFolder}/林晚照.jpg`,
+    谢无咎: `${drawingFolder}/谢无咎.jpg`
+  }
   for (const c of CHARACTERS) {
     const lines = [
       'mazi-type: character',
@@ -1314,7 +1341,7 @@ export async function generateExampleContent(
       `age: "${c.age}"`,
       `role: "${c.role}"`,
       `tags: ${yamlArr(c.tags)}`,
-      'avatar: ""',
+      `avatar: "${charAvatar[c.name] || ''}"`,
       `color: "${c.color}"`,
       `summary: "${c.summary}"`,
       `aliases: ${yamlArr(c.aliases)}`,
@@ -1358,6 +1385,14 @@ export async function generateExampleContent(
   }
 
   // ---------- 场景 / 物品 ----------
+  const sceneAvatar: Record<string, string> = {
+    青岚渡口: `${drawingFolder}/青岚渡口.jpg`,
+    旧灯铺: `${drawingFolder}/旧灯铺.jpg`
+  }
+  const sceneColor: Record<string, string> = {
+    青岚渡口: '#5AD8A6',  // 自然景观
+    旧灯铺: '#F6BD16'    // 建筑内景
+  }
   for (const s of SCENES) {
     await write(ctx, `${sceneRoot}/${s.name}.md`, fm([
       'mazi-type: scene',
@@ -1370,7 +1405,9 @@ export async function generateExampleContent(
       `relatedChapters: ${yamlArr(s.relatedChapters)}`,
       `map: "${s.map}"`,
       `summary: "${s.desc}"`,
-      'aliases: []'
+      'aliases: []',
+      `avatar: "${sceneAvatar[s.name] || ''}"`,
+      `color: "${sceneColor[s.name] || ''}"`
     ]) + `## 描述\n\n${s.desc}\n`)
   }
   for (const it of ITEMS) {
@@ -1384,7 +1421,7 @@ export async function generateExampleContent(
       `relatedCharacters: ${yamlArr(it.relatedCharacters)}`,
       `summary: "${it.desc}"`,
       'aliases: []',
-      'avatar: ""'
+      `avatar: "${it.name === '铜灯' ? `${drawingFolder}/铜灯.jpg` : ''}"`
     ]) + `## 描述\n\n${it.desc}\n`)
   }
 
