@@ -18,6 +18,12 @@ import {
 } from './consistencyChecker'
 import { chatComplete, type AiClientConfig } from './aiClient'
 import { buildGlobalIndex, buildRetrievalContext, DATA_BOUNDARY_RULES, escapeDataDelimiter } from './aiSkills'
+import {
+  parseItemChangeClaims,
+  filterUnrecordedChanges,
+  type ItemChangeClaim,
+  type ItemTrackSummary
+} from './utils/itemChangeScan'
 
 /** 一次分析的上下文上限（字符） */
 const MAX_INDEX_CHARS = 12000
@@ -104,6 +110,100 @@ export interface AnalyzeResult {
   issues: Issue[]
   /** 本次送进模型的上下文规模，便于状态行显示 */
   contextChars: number
+}
+
+/** v1.20.0：物品改变扫描的专用 prompt——只找易手/性状改变，出结构化 JSON */
+const ITEM_CHANGE_SYSTEM_PROMPT = `你在做「物品改变扫描」，只干这一件事：从小说正文里找出**有明确证据的物品改变**。
+
+【只找两类改变】
+- transfer（流转/易手）：物品从一个人手里到了另一个人手里（赠予、夺取、借阅、遗失、归还、缴获等）。记为 {"kind":"transfer","change":"原持有者 → 新持有者"}。
+- state（性状改变）：物品的属性、状态、功能发生了变化（折断、损毁、修复、升级、封印、解封、失效、认主等）。记为 {"kind":"state","change":"原状态 → 新状态"}。
+
+【硬性要求】
+1. 只用下面「正文片段」里确实出现的句子；改写、比喻、回忆若不构成实际改变，不要报。
+2. 没有明确「谁→谁」或「什么状态→什么状态」的，不要报（如只写「他握着剑」不算易手）。
+3. 每件物品同类改变最多报 3 条；全库最多 8 条；没有确凿证据就返回 []。
+4. item 字段必须填下面「物品清单」里的登记名（原文用别称指代时，换成登记名）。
+5. chapter 填片段所属章节名；evidence 引用原句。
+6. 只输出 JSON 数组，不要解释、不要代码块。每项格式：
+   {"item":"登记名","kind":"transfer|state","chapter":"章节名","change":"X → Y","evidence":"原句"}
+
+【资料边界】
+${DATA_BOUNDARY_RULES}`
+
+/**
+ * v1.20.0：扫描物品改变的上下文构造。
+ * 返回给专用 prompt 的资料段、轨迹摘要（供比对）、以及上下文字符数。
+ * 按用户口径「按单件物品全库扫」：每件登记物品用其名字做一次全库检索。
+ */
+async function buildItemChangeContext(
+  plugin: MaziPlugin
+): Promise<{ section: string; summaries: ItemTrackSummary[]; chars: number }> {
+  let items
+  try {
+    items = await plugin.itemStore!.scan()
+  } catch {
+    return { section: '', summaries: [], chars: 0 }
+  }
+  if (!items.length) return { section: '', summaries: [], chars: 0 }
+
+  const parts: string[] = []
+  const summaries: ItemTrackSummary[] = []
+  const ITEM_RETRIEVAL_PER_ITEM = 1800
+  const MAX_ITEM_SECTION = 14000
+  let budget = MAX_ITEM_SECTION
+
+  const itemLines: string[] = []
+  for (const it of items) {
+    const summary: ItemTrackSummary = {
+      name: it.name,
+      aliases: it.aliases || [],
+      owner: it.owner || '',
+      ability: it.ability || '',
+      events: it.events || []
+    }
+    summaries.push(summary)
+
+    // 轨迹摘要（供 AI 知道已登记了什么，避免重复报；比对本身仍由纯函数做）
+    const evLines = (it.events || [])
+      .map((e) => {
+        const head = e.type === 'transfer' ? '流转' : '状态'
+        const arrow = `${e.from || '?'} → ${e.to || '?'}`
+        return `    - ${head}：${arrow}${e.chapter ? `（${e.chapter}）` : ''}`
+      })
+      .join('\n')
+    itemLines.push(
+      `- 登记名「${it.name}」${(it.aliases || []).length ? `（别称：${(it.aliases || []).join('、')}）` : ''}` +
+      `${it.owner ? `，初始持有者：${it.owner}` : ''}` +
+      `${(it.ability || '').trim() ? `，能力：${(it.ability || '').trim().slice(0, 80)}` : ''}` +
+      (evLines ? `\n  已登记轨迹：\n${evLines}` : '\n  已登记轨迹：（无）')
+    )
+  }
+  const roster = `【物品清单（item 字段须用这里的登记名；含已登记轨迹）】\n${itemLines.join('\n')}`
+  parts.push(roster)
+  budget -= roster.length
+
+  // 按单件物品全库扫：每件用登记名检索正文片段
+  if (budget > 500) {
+    for (const it of items) {
+      if (budget <= 300) break
+      try {
+        const ctx = await buildRetrievalContext(plugin, it.name, {
+          top: 2,
+          maxChars: Math.min(ITEM_RETRIEVAL_PER_ITEM, budget)
+        })
+        if (!ctx) continue
+        const safe = escapeDataDelimiter(ctx)
+        parts.push(`【正文片段：与「${it.name}」相关】\n${safe}`)
+        budget -= ctx.length
+      } catch {
+        // 单件检索失败不影响其余
+      }
+    }
+  }
+
+  const section = parts.join('\n\n')
+  return { section, summaries, chars: section.length }
 }
 
 /** 执行一次 AI 语义一致性分析（只读；不写任何文件） */
@@ -260,8 +360,41 @@ export async function analyzeConsistency(
     }
   }
 
+  // v1.20.0：物品改变扫描（独立专用调用；与手工轨迹比对，只报对不上的）
+  let itemChangeChars = 0
+  try {
+    const { section, summaries, chars } = await buildItemChangeContext(plugin)
+    itemChangeChars = chars
+    if (section && summaries.length) {
+      const changeReply = await chatComplete(
+        { ...config, temperature: 0.1, maxOutputTokens: 1200 },
+        apiKey,
+        [
+          { role: 'system', content: ITEM_CHANGE_SYSTEM_PROMPT },
+          { role: 'user', content: section + '\n\n请只输出 JSON 数组。' }
+        ],
+        { signal }
+      )
+      const claims = parseItemChangeClaims(changeReply)
+      const changeIssues = filterUnrecordedChanges(claims, summaries)
+      // 章节路径校正：与主分析同口径，编造的章节清空跳转
+      for (const issue of changeIssues) {
+        const p = (issue.filePath || '').replace(/\.md$/, '').replace(/\\/g, '/')
+        const last = p.split('/').pop() || ''
+        if (!(realPaths.has(p) || realPaths.has(`${p}.md`) || realNames.has(last))) {
+          issue.filePath = ''
+        }
+      }
+      parsed.push(...changeIssues)
+    }
+  } catch {
+    // 物品改变扫描失败不影响主分析结果
+  }
+
   return {
     issues: parsed,
-    contextChars: index.length + retrieval.length + nameSection.length + itemNameSection.length + boundarySection.length + known.length
+    contextChars:
+      index.length + retrieval.length + nameSection.length + itemNameSection.length +
+      boundarySection.length + known.length + itemChangeChars
   }
 }

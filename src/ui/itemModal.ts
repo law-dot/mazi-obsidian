@@ -73,6 +73,64 @@ export class ItemModal extends Modal {
 
   private draftName(entry: ItemEntry): string { return entry.name || '物品' }
 
+  /**
+   * v1.20.0：填写提醒——列出 AI 一致性分析所需但尚未填写的基础数据。
+   * 软提示：随输入实时刷新、可折叠，不强制、不拦截保存。
+   */
+  private renderAiChecklist(parent: HTMLElement): void {
+    const box = parent.createDiv({ cls: 'mazi-ai-checklist' })
+    box.createEl('div', {
+      cls: 'mazi-ai-checklist-title',
+      text: '✦ AI 分析资料检查'
+    })
+    const list = box.createEl('div', { cls: 'mazi-ai-checklist-items' })
+
+    const refresh = (): void => {
+      list.empty()
+      const checks: { label: string; ok: boolean; hint: string }[] = [
+        {
+          label: '别称',
+          ok: this.draft.aliases.length > 0,
+          hint: '正文用不同叫法指代它时，AI 才能认出是同一件'
+        },
+        {
+          label: '能力/效果',
+          ok: !!(this.draft.ability || '').trim(),
+          hint: 'AI 据此判断道具功能是否被正确描写'
+        },
+        {
+          label: '能力边界/代价',
+          ok: !!(this.draft.boundary || '').trim(),
+          hint: '防战力崩坏：写明做不到什么、用了要付什么代价'
+        },
+        {
+          label: '轨迹记录',
+          ok: this.draft.events.length > 0,
+          hint: 'AI 扫描正文里的易手/性状改变，与轨迹比对找遗漏'
+        }
+      ]
+      const missing = checks.filter((c) => !c.ok)
+      if (missing.length === 0) {
+        list.createEl('span', {
+          cls: 'mazi-ai-checklist-ok',
+          text: '✓ 基础资料齐全，AI 可以完整分析这件物品'
+        })
+        return
+      }
+      for (const m of missing) {
+        const row = list.createEl('div', { cls: 'mazi-ai-checklist-item' })
+        row.createEl('span', { cls: 'mazi-ai-checklist-dot', text: '○' })
+        row.createEl('span', { cls: 'mazi-ai-checklist-label', text: m.label })
+        row.createEl('span', { cls: 'mazi-ai-checklist-hint', text: m.hint })
+      }
+    }
+    refresh()
+    this.aiChecklistRefresh = refresh
+  }
+
+  /** 供各输入项 onChange 调用，实时刷新资料检查 */
+  private aiChecklistRefresh: (() => void) | null = null
+
   /** 当前生效的强调色：用户标记色优先，否则按分类回退 */
   private accentColor(): string {
     return (this.draft.color || '').trim() || CAT_COLORS[this.draft.category] || ITEM_DEFAULT_COLOR
@@ -85,6 +143,9 @@ export class ItemModal extends Modal {
 
     // 与角色弹窗一致的圆形头像头部（强调色由标记色/分类色驱动）
     this.renderHeader(contentEl)
+
+    // v1.20.0：AI 分析所需基础资料的软提醒
+    this.renderAiChecklist(contentEl)
 
     new Setting(contentEl)
       .setName('物品名')
@@ -110,6 +171,7 @@ export class ItemModal extends Modal {
               .split(/[,，、]/)
               .map((s) => s.trim())
               .filter(Boolean)
+            this.aiChecklistRefresh?.()
           })
       )
 
@@ -196,7 +258,10 @@ export class ItemModal extends Modal {
           this.attachAutoGrow(ta.inputEl)
           ta.setPlaceholder(placeholder)
           ta.setValue(this.draft[key])
-          ta.onChange((v) => (this.draft[key] = v))
+          ta.onChange((v) => {
+            this.draft[key] = v
+            this.aiChecklistRefresh?.()
+          })
         })
     }
     longField('外观', '颜色、材质、纹饰等', '颜色、材质、纹饰等', 'appearance')
@@ -308,6 +373,7 @@ export class ItemModal extends Modal {
     const list = wrap.createDiv({ cls: 'mazi-timeline-list' })
     const rerender = (): void => {
       list.empty()
+      this.aiChecklistRefresh?.()
       if (this.draft.events.length === 0) {
         list.createEl('div', {
           cls: 'mazi-timeline-empty',
