@@ -23,6 +23,8 @@ export interface SceneEntry {
   body: string
   aliases: string[]
   avatar: string
+  /** 标记色/强调色（空=按分类回退） */
+  color: string
 }
 
 export interface SceneDraft {
@@ -37,6 +39,7 @@ export interface SceneDraft {
   summary: string
   aliases: string[]
   avatar: string
+  color: string
 }
 
 export interface ItemEntry {
@@ -135,7 +138,8 @@ export class SceneStore {
         summary: (fm['summary'] as string) || extractBody(body),
         body,
         aliases: arr(fm['aliases']),
-        avatar: (fm['avatar'] as string) || ''
+        avatar: (fm['avatar'] as string) || '',
+        color: (fm['color'] as string) || ''
       })
     }
     return out
@@ -187,6 +191,7 @@ map: ${ys(d.map || '')}
 summary: ${ys(d.summary)}
 aliases: ${make(d.aliases)}
 avatar: ${ys(d.avatar || '')}
+color: ${ys(d.color || '')}
 ---
 `
     let body = ''

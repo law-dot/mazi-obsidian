@@ -45,7 +45,8 @@ export class SceneModal extends Modal {
           map: existing.map || '',
           summary: existing.summary,
           aliases: [...existing.aliases],
-          avatar: existing.avatar || ''
+          avatar: existing.avatar || '',
+          color: existing.color || ''
         }
       : {
           name: '',
@@ -58,7 +59,8 @@ export class SceneModal extends Modal {
           map: '',
           summary: '',
           aliases: [],
-          avatar: ''
+          avatar: '',
+          color: ''
         }
   }
 
@@ -114,6 +116,17 @@ export class SceneModal extends Modal {
         dd.setValue(this.draft.category || '其他')
         dd.onChange((v) => (this.draft.category = v))
       })
+
+    // v1.25.0：标记色（强调色）——与角色卡/物品卡同口径，驱动头像与卡片
+    new Setting(contentEl)
+      .setName('标记色')
+      .setDesc('场景卡头像与卡片的强调色。留空则按分类使用默认颜色。')
+      .addColorPicker((picker) =>
+        picker.setValue(this.accentColor()).onChange((value) => {
+          this.draft.color = value
+          this.updateAvatarPreview()
+        })
+      )
 
     new Setting(contentEl)
       .setName('时段')
@@ -299,15 +312,20 @@ export class SceneModal extends Modal {
     }
   }
 
+  /** 当前生效的强调色：用户标记色优先，否则场景默认色 */
+  private accentColor(): string {
+    return (this.draft.color || '').trim() || '#5D7092'
+  }
+
   private updateAvatarPreview(): void {
     this.avatarEl.empty()
+    this.avatarEl.style.setProperty('--mazi-avatar-color', this.accentColor())
     const src = this.avatarSrc(this.draft.avatar)
     if (src) {
       const img = this.avatarEl.createEl('img', { attr: { src, alt: this.draft.name } })
       img.style.objectPosition = 'center top'
     } else {
       this.avatarEl.setText((this.draft.name || '?').slice(0, 1))
-      this.avatarEl.style.setProperty('--mazi-avatar-color', '#5D7092')
     }
   }
 

@@ -159,7 +159,8 @@ export class SceneView extends ItemView {
   }
 
   private renderCard(parent: HTMLElement, entry: SceneEntry): void {
-    const color = CAT_COLORS[entry.category] || '#999'
+    // v1.25.0：用户标记色优先，未设置则按分类回退
+    const color = (entry.color || '').trim() || CAT_COLORS[entry.category] || '#999'
 
     const card = parent.createDiv()
     card.style.cssText = 'padding:12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);cursor:pointer;position:relative;transition:border-color 120ms;'
