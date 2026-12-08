@@ -173,6 +173,22 @@ export class SceneView extends ItemView {
       this.showContext(entry, ev)
     })
 
+    // v1.24.0：与角色卡/物品卡一致的头像区（读 frontmatter avatar，支持库内路径与 wiki 链接）
+    const avatarFile = this.avatarFile(entry.avatar, entry.file.path)
+    const media = card.createDiv()
+    media.style.cssText = 'position:relative;overflow:hidden;height:var(--mazi-media-h,150px);border-radius:4px 4px 0 0;margin:-12px -12px 8px;background:var(--background-secondary-alt);'
+    if (avatarFile instanceof TFile) {
+      media.style.border = `3px solid ${color}`
+      media.style.boxSizing = 'border-box'
+      media.createEl('img', {
+        attr: { src: this.app.vault.getResourcePath(avatarFile), alt: entry.name }
+      }).style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:center center;display:block;'
+    } else {
+      const initial = media.createDiv()
+      initial.style.cssText = `display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:52px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.45);background:${color};`
+      initial.setText(entry.name.slice(0, 1))
+    }
+
     const header = card.createDiv()
     header.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px;'
     header.createDiv().style.cssText = `width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;`
@@ -238,6 +254,16 @@ export class SceneView extends ItemView {
     addAct('🗑', () => this.confirmDelete(entry))
     card.addEventListener('mouseenter', () => { actions.style.display = 'flex' })
     card.addEventListener('mouseleave', () => { actions.style.display = 'none' })
+  }
+
+  /** 解析头像字段（库内路径 / wiki 链接），与 itemView 保持一致 */
+  private avatarFile(raw: string, sourcePath: string): TFile | null {
+    const clean = (raw || '').replace(/^!?\[\[|\]\]$/g, '').split('|')[0].trim()
+    if (!clean) return null
+    const direct = this.app.vault.getAbstractFileByPath(clean)
+    if (direct instanceof TFile) return direct
+    const file = this.app.metadataCache.getFirstLinkpathDest(clean, sourcePath)
+    return file instanceof TFile ? file : null
   }
 
   private showContext(entry: SceneEntry, ev: MouseEvent) {
