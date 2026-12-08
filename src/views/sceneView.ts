@@ -201,6 +201,21 @@ export class SceneView extends ItemView {
     catTag.dataset.action = 'act'
     catTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;cursor:default;`
 
+    // v1.24.1：地图关联行移到名称下方，并明确标注「地图链接」，避免用户不知道这行是什么
+    if (entry.map) {
+      const map = this.maps.find((m) => m.path === entry.map)
+      const mapName = map?.displayName || entry.map.split('/').pop()?.replace(/\.excalidraw\.md$/, '') || entry.map
+      const mapRow = card.createEl('div')
+      mapRow.style.cssText = 'font-size:11px;margin-top:3px;'
+      mapRow.dataset.action = 'act'
+      const link = mapRow.createEl('span', { text: `🗺 地图链接：${mapName}` })
+      link.style.cssText = 'color:var(--text-accent);cursor:pointer;'
+      link.addEventListener('click', (ev) => {
+        ev.stopPropagation()
+        void this.plugin.mapStore!.openMap(entry.map)
+      })
+    }
+
     if (entry.timeOfDay) {
       card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).style.cssText = 'font-size:11px;color:var(--text-faint);margin-top:2px;'
     }
@@ -221,20 +236,6 @@ export class SceneView extends ItemView {
         row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).style.cssText = 'font-size:11px;color:var(--text-faint);'
       }
     }
-    if (entry.map) {
-      const map = this.maps.find((m) => m.path === entry.map)
-      const mapName = map?.displayName || entry.map.split('/').pop()?.replace(/\.excalidraw\.md$/, '') || entry.map
-      const mapRow = card.createEl('div')
-      mapRow.style.cssText = 'font-size:11px;margin-top:3px;'
-      mapRow.dataset.action = 'act'
-      const link = mapRow.createEl('span', { text: `🗺 ${mapName}` })
-      link.style.cssText = 'color:var(--text-accent);cursor:pointer;'
-      link.addEventListener('click', (ev) => {
-        ev.stopPropagation()
-        void this.plugin.mapStore!.openMap(entry.map)
-      })
-    }
-
     // 反查：这个场景出现在哪些章节
     const chapters = chaptersForScene(this.reverseIndex, entry.name)
     if (chapters.length > 0) {
