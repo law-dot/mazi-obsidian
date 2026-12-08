@@ -4781,6 +4781,10 @@ input.mazi-ai-search-input:focus {
 .mazi-ai-outline-hint { margin-top: 4px; color: var(--text-muted); }
 .mazi-ai-outline-tools { display: flex; gap: 6px; margin-bottom: 8px; }
 .mazi-ai-outline-tools button { font-size: 11px; }
+.mazi-ai-outline-tools button.is-active {
+  background: var(--interactive-accent); color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
 .mazi-ai-outline-list {
   max-height: 58vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 10px; padding-right: 4px;

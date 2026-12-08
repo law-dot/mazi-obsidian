@@ -41,6 +41,8 @@ export class ChapterOutlineExtractModal extends Modal {
   private footerEl!: HTMLElement
   private confirmBtn!: HTMLButtonElement
   private statusEl!: HTMLElement
+  /** 顶部三个「全部…」快捷按钮，按当前整体策略高亮 */
+  private allButtons: { choice: FieldChoice; el: HTMLButtonElement }[] = []
   private busy = false
   private finished = false
   private scopeLabel: string
@@ -85,12 +87,16 @@ export class ChapterOutlineExtractModal extends Modal {
     })
 
     const tools = contentEl.createDiv({ cls: 'mazi-ai-outline-tools' })
-    const allAi = tools.createEl('button', { text: '全部采用 AI' })
-    allAi.addEventListener('click', () => this.setAll('ai'))
-    const allKeep = tools.createEl('button', { text: '全部保留原有' })
-    allKeep.addEventListener('click', () => this.setAll('keep'))
-    const allClear = tools.createEl('button', { text: '全部清空三段' })
-    allClear.addEventListener('click', () => this.setAll('clear'))
+    for (const [choice, label] of [
+      ['ai', '全部采用 AI'],
+      ['keep', '全部保留原有'],
+      ['clear', '全部清空三段']
+    ] as [FieldChoice, string][]) {
+      const btn = tools.createEl('button', { text: label })
+      btn.addEventListener('click', () => this.setAll(choice))
+      this.allButtons.push({ choice, el: btn })
+    }
+    this.syncAllButtons()
 
     this.listEl = contentEl.createDiv({ cls: 'mazi-ai-outline-list' })
     this.renderList()
@@ -111,7 +117,22 @@ export class ChapterOutlineExtractModal extends Modal {
       for (const f of FIELDS) st.choices[f.key] = choice
     }
     this.renderList()
+    this.syncAllButtons()
     this.updateConfirmButton()
+  }
+
+  /** 顶部快捷按钮反映当前整体策略：所有可提取章的三段都统一为同一值时，高亮对应按钮 */
+  private syncAllButtons(): void {
+    const active = this.states.filter((s) => s.result.extracted)
+    let unified: FieldChoice | null = null
+    if (active.length > 0) {
+      const first = active[0].choices[FIELDS[0].key]
+      const allSame = active.every((st) => FIELDS.every((f) => st.choices[f.key] === first))
+      if (allSame) unified = first
+    }
+    for (const { choice, el } of this.allButtons) {
+      el.classList.toggle('is-active', unified === choice)
+    }
   }
 
   private updateConfirmButton(): void {
@@ -159,6 +180,7 @@ export class ChapterOutlineExtractModal extends Modal {
             if (this.busy || this.finished) return
             st.choices[key] = opt
             this.renderList()
+            this.syncAllButtons()
           })
         }
         const compare = row.createDiv({ cls: 'mazi-ai-outline-compare' })
@@ -181,7 +203,12 @@ export class ChapterOutlineExtractModal extends Modal {
   }
 
   private async confirm(): Promise<void> {
-    if (this.busy || this.finished) return
+    if (this.busy) return
+    // 全部成功后的「完成」按钮 = 关闭窗口（不写库、不重复确认）
+    if (this.finished) {
+      if (this.confirmBtn.textContent === '完成') this.close()
+      return
+    }
     const targets = this.states.filter((s) => s.result.extracted && !s.written)
     if (targets.length === 0) return
     this.busy = true
@@ -215,8 +242,9 @@ export class ChapterOutlineExtractModal extends Modal {
     const parts = [`已写入 ${wrote} 章`]
     if (failed) parts.push(`${failed} 章失败（可再次点确认重试）`)
     this.statusEl.textContent = parts.join(' · ')
+    // 全成功→「完成」可点击关闭；有失败→「重试（N 章）」继续可点重试。两者都不禁用。
     this.confirmBtn.textContent = this.finished ? '完成' : `重试（${failed} 章）`
-    this.confirmBtn.disabled = this.finished
+    this.confirmBtn.disabled = false
     if (wrote > 0) new Notice(`章节大纲已写入 ${wrote} 章`)
   }
 }
