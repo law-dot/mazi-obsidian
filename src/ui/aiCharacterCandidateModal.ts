@@ -35,8 +35,10 @@ export class AiCharacterCandidateModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl, modalEl } = this
     contentEl.addClass('mazi-ai-character-extract')
-    modalEl.style.width = '780px'
-    modalEl.style.maxWidth = '94vw'
+    modalEl.setCssProps({ '--mazi-width': '780px' })
+    modalEl.addClass('mazi-v-width')
+    modalEl.setCssProps({ '--mazi-max-width': '94vw' })
+    modalEl.addClass('mazi-v-max-width')
     titleEl.setText(`✦ AI 提取角色 · ${this.chapterName}`)
 
     const summary = contentEl.createDiv({ cls: 'mazi-ai-extract-summary' })

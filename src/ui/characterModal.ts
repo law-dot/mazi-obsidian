@@ -368,7 +368,8 @@ export class CharacterModal extends Modal {
     const summary = trigger.createSpan({ cls: 'mazi-role-dropdown-summary' })
     trigger.createSpan({ cls: 'mazi-role-dropdown-arrow', text: '▾' })
     const panel = wrap.createDiv({ cls: 'mazi-role-dropdown-panel' })
-    panel.style.display = 'none'
+    panel.setCssProps({ '--mazi-display': 'none' })
+    panel.addClass('mazi-v-display')
 
     const syncSummary = (): void => {
       summary.textContent = this.draft.weight.length ? this.draft.weight.join('、') : '未填'
@@ -400,7 +401,8 @@ export class CharacterModal extends Modal {
       })
       customRow.createSpan({ text: '＋ 自定义…' })
       customRow.addEventListener('click', () => {
-        panel.style.display = 'none'
+        panel.setCssProps({ '--mazi-display': 'none' })
+        panel.addClass('mazi-v-display')
         new TextPromptModal(this.app, {
           title: '自定义角色标记',
           label: '角色标记',
@@ -424,7 +426,8 @@ export class CharacterModal extends Modal {
         renderPanel()
         panel.style.display = ''
       } else {
-        panel.style.display = 'none'
+        panel.setCssProps({ '--mazi-display': 'none' })
+        panel.addClass('mazi-v-display')
       }
     })
     syncSummary()
@@ -468,7 +471,8 @@ export class CharacterModal extends Modal {
   /** 多行输入框：自动换行 + 高度随内容增长（setValue 不触发 input，首帧手动撑开） */
   private attachAutoGrow(area: HTMLTextAreaElement): void {
     const resize = () => {
-      area.style.height = 'auto'
+      area.setCssProps({ '--mazi-height': 'auto' })
+      area.addClass('mazi-v-height')
       area.style.height = `${area.scrollHeight}px`
     }
     area.addEventListener('input', resize)

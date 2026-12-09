@@ -73,8 +73,10 @@ export class ChapterOutlineExtractModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl, modalEl } = this
     contentEl.addClass('mazi-ai-outline-extract')
-    modalEl.style.width = '860px'
-    modalEl.style.maxWidth = '94vw'
+    modalEl.setCssProps({ '--mazi-width': '860px' })
+    modalEl.addClass('mazi-v-width')
+    modalEl.setCssProps({ '--mazi-max-width': '94vw' })
+    modalEl.addClass('mazi-v-max-width')
     titleEl.setText('✦ AI 提取章节大纲')
 
     const head = contentEl.createDiv({ cls: 'mazi-ai-outline-head' })

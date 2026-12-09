@@ -226,32 +226,38 @@ export class OutlineView extends ItemView {
     root.empty()
 
     const top = root.createDiv()
-    top.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--background-modifier-border-hover);background:var(--background-secondary);'
+    top.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-wrap': 'wrap', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '12px 16px', '--mazi-border-bottom': '1px solid var(--background-modifier-border-hover)', '--mazi-background': 'var(--background-secondary)' })
+    top.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-background')
 
     const title = top.createEl('div')
     title.textContent = '📋 章节大纲'
-    title.style.cssText = 'font-weight:700;font-size:16px;color:var(--text-normal);margin-right:12px;'
+    title.setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px', '--mazi-color': 'var(--text-normal)', '--mazi-margin-right': '12px' })
+    title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-right')
 
     const addBtn = top.createEl('button', { text: '＋ 新建章节' })
     addBtn.title = '在正文中新建章节'
-    addBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--interactive-accent);border-radius:4px;background:var(--interactive-accent);color:var(--text-on-accent);cursor:pointer;font-size:13px;'
+    addBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--interactive-accent)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-accent)', '--mazi-color': 'var(--text-on-accent)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+    addBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => this.createChapter())
 
     const noteBtn = top.createEl('button', { text: '📝 新建大纲笔记' })
     noteBtn.title = '打开大纲笔记视图，用幕布式缩进写文字大纲，可把块转成章节卡片'
-    noteBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:13px;'
+    noteBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+    noteBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     noteBtn.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_OUTLINE_NOTE))
 
     // v1.21.0：AI 提取章节大纲——批量入口（章节下拉 + 步进 + 提取/停止 + 进度）
     const aiExtractBtn = top.createEl('button', { text: '✦ AI 提取大纲' })
     aiExtractBtn.title = '从章节正文提取概要/情节/伏笔，确认后写入卷大纲'
-    aiExtractBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--interactive-accent);border-radius:4px;background:var(--interactive-normal);color:var(--interactive-accent);cursor:pointer;font-size:13px;'
+    aiExtractBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--interactive-accent)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--interactive-accent)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+    aiExtractBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     aiExtractBtn.addEventListener('click', () => void this.runAiOutlineExtract())
     this.aiExtractBtn = aiExtractBtn
 
     const chapterSel = top.createEl('select')
     chapterSel.title = '起始章节（默认当前章）'
-    chapterSel.style.cssText = 'padding:5px 6px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);font-size:12px;max-width:170px;'
+    chapterSel.setCssProps({ '--mazi-padding': '5px 6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '12px', '--mazi-max-width': '170px' })
+    chapterSel.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-max-width')
     chapterSel.createEl('option', { value: '', text: '起始章：当前文档' })
     for (const m of this.aiChapters) {
       chapterSel.createEl('option', { value: m.file.path, text: m.chapter })
@@ -262,7 +268,8 @@ export class OutlineView extends ItemView {
 
     const stepSel = top.createEl('select')
     stepSel.title = '一次提取多少章'
-    stepSel.style.cssText = 'padding:5px 6px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);font-size:12px;'
+    stepSel.setCssProps({ '--mazi-padding': '5px 6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '12px' })
+    stepSel.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
     for (const [value, text] of [['1', '1 章'], ['5', '5 章'], ['10', '10 章'], ['all', '全部']]) {
       stepSel.createEl('option', { value, text })
     }
@@ -274,7 +281,8 @@ export class OutlineView extends ItemView {
     const searchInput = top.createEl('input')
     searchInput.type = 'text'
     searchInput.placeholder = '搜索章节名、概要…'
-    searchInput.style.cssText = 'flex:1;min-width:140px;padding:6px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);font-size:13px;'
+    searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '140px', '--mazi-padding': '6px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '13px' })
+    searchInput.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
     searchInput.value = this.searchKeyword
     searchInput.addEventListener('input', () => {
       this.searchKeyword = searchInput.value.trim().toLowerCase()
@@ -283,7 +291,8 @@ export class OutlineView extends ItemView {
 
     const filters = ['全部', ...OUTLINE_STATUSES]
     const filterRow = top.createDiv()
-    filterRow.style.cssText = 'display:flex;gap:4px;margin-left:auto;'
+    filterRow.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-left': 'auto' })
+    filterRow.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-left')
     for (const f of filters) {
       const btn = filterRow.createEl('button', { text: f })
       btn.style.cssText = `padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:${this.filterStatus === f ? 'var(--background-modifier-border-hover)' : 'var(--interactive-normal)'};color:var(--text-normal);cursor:pointer;font-size:13px;`
@@ -296,12 +305,14 @@ export class OutlineView extends ItemView {
     const refreshBtn = top.createEl('button')
     refreshBtn.textContent = '⟳'
     refreshBtn.title = '刷新'
-    refreshBtn.style.cssText = 'padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:14px;'
+    refreshBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer', '--mazi-font-size': '14px' })
+    refreshBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     refreshBtn.addEventListener('click', () => { void this.scanAndRender() })
 
     // v1.21.0：AI 提取进度条（常驻；等待模型时用跳动圆点动画，复用角色提取样式）
     const prog = root.createDiv({ cls: 'mazi-ai-extract-progress' })
-    prog.style.cssText = 'width:100%;box-sizing:border-box;padding:6px 16px;background:var(--background-secondary-alt);border-bottom:1px solid var(--background-modifier-border);'
+    prog.setCssProps({ '--mazi-width': '100%', '--mazi-box-sizing': 'border-box', '--mazi-padding': '6px 16px', '--mazi-background': 'var(--background-secondary-alt)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    prog.addClass('mazi-v-width', 'mazi-v-box-sizing', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-bottom')
     this.aiProgressEl = prog
     this.paintAiProgress(this.aiProgressText, this.aiExtracting)
 
@@ -344,16 +355,19 @@ export class OutlineView extends ItemView {
     }
 
     const container = root.createDiv()
-    container.style.cssText = 'padding:12px 16px;overflow-y:auto;flex:1;'
+    container.setCssProps({ '--mazi-padding': '12px 16px', '--mazi-overflow-y': 'auto', '--mazi-flex': '1' })
+    container.addClass('mazi-v-padding', 'mazi-v-overflow-y', 'mazi-v-flex')
 
     for (const [volName, list] of grouped) {
       const volHeader = container.createDiv()
-      volHeader.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:#bbb;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--background-modifier-hover);'
+      volHeader.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-font-weight': '700', '--mazi-font-size': '15px', '--mazi-color': '#bbb', '--mazi-margin': '14px 0 6px', '--mazi-padding-bottom': '4px', '--mazi-border-bottom': '1px solid var(--background-modifier-hover)' })
+      volHeader.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin', 'mazi-v-padding-bottom', 'mazi-v-border-bottom')
       const volTitle = volHeader.createSpan()
       volTitle.textContent = `📚 ${volName} （${list.length} 章）`
       const volOutline = volHeader.createEl('button', { text: '📄 本卷大纲' })
       volOutline.title = '打开本卷的「大纲.md」，通看整卷设定'
-      volOutline.style.cssText = 'margin-left:auto;font-size:12px;background:none;border:1px solid var(--background-modifier-border);border-radius:4px;color:var(--text-muted);cursor:pointer;padding:2px 8px;'
+      volOutline.setCssProps({ '--mazi-margin-left': 'auto', '--mazi-font-size': '12px', '--mazi-background': 'none', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-color': 'var(--text-muted)', '--mazi-cursor': 'pointer', '--mazi-padding': '2px 8px' })
+      volOutline.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding')
       volOutline.addEventListener('click', () => {
         void (async () => {
           try {
@@ -368,11 +382,13 @@ export class OutlineView extends ItemView {
       })
       const volRename = volHeader.createEl('button', { text: '✎' })
       volRename.title = '重命名卷'
-      volRename.style.cssText = 'font-size:12px;background:none;border:none;color:var(--text-faint);cursor:pointer;'
+      volRename.setCssProps({ '--mazi-font-size': '12px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer' })
+      volRename.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor')
       volRename.addEventListener('click', () => this.renameVolume(list[0]))
 
       const cardGrid = container.createDiv()
-      cardGrid.style.cssText = 'display:flex;flex-direction:column;gap:8px;position:relative;'
+      cardGrid.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-gap': '8px', '--mazi-position': 'relative' })
+      cardGrid.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-gap', 'mazi-v-position')
       cardGrid.dataset.volume = volName
 
       cardGrid.addEventListener('dragover', (e) => {
@@ -407,16 +423,19 @@ export class OutlineView extends ItemView {
   private renderCard(parent: HTMLElement, entry: OutlineEntry): void {
     const card = parent.createDiv()
     card.draggable = true
-    card.style.cssText = 'background:#2e2e2e;border:1px solid var(--background-modifier-hover);border-radius:6px;padding:12px 14px;cursor:grab;transition:border-color 120ms;display:flex;flex-direction:column;gap:6px;position:relative;'
+    card.setCssProps({ '--mazi-background': '#2e2e2e', '--mazi-border': '1px solid var(--background-modifier-hover)', '--mazi-border-radius': '6px', '--mazi-padding': '12px 14px', '--mazi-cursor': 'grab', '--mazi-transition': 'border-color 120ms', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-gap': '6px', '--mazi-position': 'relative' })
+    card.addClass('mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-cursor', 'mazi-v-transition', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-gap', 'mazi-v-position')
 
     card.addEventListener('dragstart', (e) => {
       this.draggedEntry = entry
       this.dragVolume = entry.volumeName
-      card.style.opacity = '0.4'
+      card.setCssProps({ '--mazi-opacity': '0.4' })
+      card.addClass('mazi-v-opacity')
       e.dataTransfer?.setData('text/plain', entry.file.path)
     })
     card.addEventListener('dragend', () => {
-      card.style.opacity = '1'
+      card.setCssProps({ '--mazi-opacity': '1' })
+      card.addClass('mazi-v-opacity')
       this.clearDropIndicator()
       this.draggedEntry = null
       this.dragVolume = null
@@ -440,8 +459,10 @@ export class OutlineView extends ItemView {
       this.clearDropIndicator()
     })
 
-    card.addEventListener('mouseenter', () => { card.style.borderColor = 'var(--interactive-accent)' })
-    card.addEventListener('mouseleave', () => { card.style.borderColor = 'var(--background-modifier-hover)' })
+    card.addEventListener('mouseenter', () => { card.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+    card.addClass('mazi-v-border-color') })
+    card.addEventListener('mouseleave', () => { card.setCssProps({ '--mazi-border-color': 'var(--background-modifier-hover)' })
+    card.addClass('mazi-v-border-color') })
     card.addEventListener('click', (e) => {
       if (this.draggedEntry) return
       const t = e.target as HTMLElement
@@ -450,11 +471,13 @@ export class OutlineView extends ItemView {
     })
 
     const titleRow = card.createDiv()
-    titleRow.style.cssText = 'display:flex;align-items:center;gap:6px;'
+    titleRow.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px' })
+    titleRow.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap')
 
     const name = titleRow.createDiv()
     name.textContent = entry.file.basename
-    name.style.cssText = 'font-weight:600;font-size:14px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    name.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '14px', '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    name.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
     name.title = '点击卡片打开章节正文'
 
     const statusColor: Record<string, string> = {
@@ -469,18 +492,22 @@ export class OutlineView extends ItemView {
     const renameBtn = titleRow.createEl('button')
     renameBtn.textContent = '✎'
     renameBtn.title = '重命名章节'
-    renameBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
+    renameBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
+    renameBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
     renameBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       this.renameChapter(entry)
     })
-    card.addEventListener('mouseenter', () => { renameBtn.style.opacity = '1' })
-    card.addEventListener('mouseleave', () => { renameBtn.style.opacity = '0' })
+    card.addEventListener('mouseenter', () => { renameBtn.setCssProps({ '--mazi-opacity': '1' })
+    renameBtn.addClass('mazi-v-opacity') })
+    card.addEventListener('mouseleave', () => { renameBtn.setCssProps({ '--mazi-opacity': '0' })
+    renameBtn.addClass('mazi-v-opacity') })
 
     const historyBtn = titleRow.createEl('button')
     historyBtn.textContent = '⏱'
     historyBtn.title = '历史版本'
-    historyBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
+    historyBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
+    historyBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
     historyBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       void (async () => {
@@ -488,40 +515,53 @@ export class OutlineView extends ItemView {
         new SnapshotModal(this.app, this.plugin, entry.file).open()
       })()
     })
-    card.addEventListener('mouseenter', () => { historyBtn.style.opacity = '1' })
-    card.addEventListener('mouseleave', () => { historyBtn.style.opacity = '0' })
+    card.addEventListener('mouseenter', () => { historyBtn.setCssProps({ '--mazi-opacity': '1' })
+    historyBtn.addClass('mazi-v-opacity') })
+    card.addEventListener('mouseleave', () => { historyBtn.setCssProps({ '--mazi-opacity': '0' })
+    historyBtn.addClass('mazi-v-opacity') })
 
     const delBtn = titleRow.createEl('button')
     delBtn.textContent = '🗑'
     delBtn.title = '移到回收站'
-    delBtn.style.cssText = 'font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity 120ms;'
-    delBtn.addEventListener('mouseenter', () => { delBtn.style.color = '#f66'; delBtn.style.background = 'var(--background-modifier-hover)' })
-    delBtn.addEventListener('mouseleave', () => { delBtn.style.color = 'var(--text-faint)'; delBtn.style.background = 'none' })
+    delBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
+    delBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
+    delBtn.addEventListener('mouseenter', () => { delBtn.setCssProps({ '--mazi-color': '#f66' })
+    delBtn.addClass('mazi-v-color'); delBtn.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+    delBtn.addClass('mazi-v-background') })
+    delBtn.addEventListener('mouseleave', () => { delBtn.setCssProps({ '--mazi-color': 'var(--text-faint)' })
+    delBtn.addClass('mazi-v-color'); delBtn.setCssProps({ '--mazi-background': 'none' })
+    delBtn.addClass('mazi-v-background') })
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       this.deleteChapter(entry)
     })
-    card.addEventListener('mouseenter', () => { delBtn.style.opacity = '1' })
-    card.addEventListener('mouseleave', () => { delBtn.style.opacity = '0' })
+    card.addEventListener('mouseenter', () => { delBtn.setCssProps({ '--mazi-opacity': '1' })
+    delBtn.addClass('mazi-v-opacity') })
+    card.addEventListener('mouseleave', () => { delBtn.setCssProps({ '--mazi-opacity': '0' })
+    delBtn.addClass('mazi-v-opacity') })
 
     const summary = card.createDiv()
     summary.textContent = entry.summary || '（暂无概要，点「写大纲」补上）'
-    summary.style.cssText = 'font-size:13px;color:var(--text-muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;'
+    summary.setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5', '--mazi-display': '-webkit-box', '--mazi--webkit-line-clamp': '2', '--mazi--webkit-box-orient': 'vertical', '--mazi-overflow': 'hidden' })
+    summary.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height', 'mazi-v-display', 'mazi-v--webkit-line-clamp', 'mazi-v--webkit-box-orient', 'mazi-v-overflow')
 
     const foot = card.createDiv()
-    foot.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:auto;'
+    foot.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-top': 'auto' })
+    foot.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-top')
 
     if (entry.wordCount > 0) {
       const wc = foot.createEl('span')
       wc.textContent = `${entry.wordCount.toLocaleString()} 字`
-      wc.style.cssText = 'font-size:12px;color:var(--text-muted);'
+      wc.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
+      wc.addClass('mazi-v-font-size', 'mazi-v-color')
     }
 
     // v1.21.2：单章 AI 提取入口已移除——顶部工具栏「✦ AI 提取大纲」配合起始章下拉+步进 1 章即可覆盖单章场景
     const editOutline = foot.createEl('button')
     editOutline.textContent = '📝 写大纲'
     editOutline.title = '编辑本章的概要/情节/伏笔/状态'
-    editOutline.style.cssText = 'margin-left:auto;font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0;'
+    editOutline.setCssProps({ '--mazi-margin-left': 'auto', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-cursor': 'pointer', '--mazi-padding': '0' })
+    editOutline.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-padding')
     editOutline.addEventListener('click', (e) => {
       e.stopPropagation()
       openChapterOutline(this.app, entry.file, () => this.scanAndRender())
@@ -664,9 +704,12 @@ export class OutlineView extends ItemView {
   private showCardDropIndicator(targetCard: HTMLElement, before: boolean): void {
     this.clearDropIndicator()
     const indicator = document.createElement('div')
-    indicator.style.cssText = 'position:absolute;height:3px;background:var(--interactive-accent);border-radius:2px;left:0;right:0;z-index:10;pointer-events:none;'
-    indicator.style[before ? 'top' : 'bottom'] = '-2px'
-    targetCard.style.position = 'relative'
+    indicator.setCssProps({ '--mazi-position': 'absolute', '--mazi-height': '3px', '--mazi-background': 'var(--interactive-accent)', '--mazi-border-radius': '2px', '--mazi-left': '0', '--mazi-right': '0', '--mazi-z-index': '10', '--mazi-pointer-events': 'none' })
+    indicator.addClass('mazi-v-position', 'mazi-v-height', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-left', 'mazi-v-right', 'mazi-v-z-index', 'mazi-v-pointer-events')
+    indicator.setCssProps({ '--mazi-drop-top': before ? '-2px' : '', '--mazi-drop-bottom': before ? '' : '-2px' })
+    indicator.addClass('mazi-v-drop-top', 'mazi-v-drop-bottom')
+    targetCard.setCssProps({ '--mazi-position': 'relative' })
+    targetCard.addClass('mazi-v-position')
     targetCard.appendChild(indicator)
     this.dropIndicator = indicator
   }
@@ -675,7 +718,8 @@ export class OutlineView extends ItemView {
     this.clearDropIndicator()
     const indicator = document.createElement('div')
     indicator.dataset.pos = 'end'
-    indicator.style.cssText = 'height:4px;background:var(--interactive-accent);border-radius:2px;margin:4px 0;pointer-events:none;width:100%;'
+    indicator.setCssProps({ '--mazi-height': '4px', '--mazi-background': 'var(--interactive-accent)', '--mazi-border-radius': '2px', '--mazi-margin': '4px 0', '--mazi-pointer-events': 'none', '--mazi-width': '100%' })
+    indicator.addClass('mazi-v-height', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-margin', 'mazi-v-pointer-events', 'mazi-v-width')
     grid.appendChild(indicator)
     this.dropIndicator = indicator
   }
@@ -785,17 +829,22 @@ export class OutlineView extends ItemView {
 
   private showStatusMenu(anchor: HTMLElement, entry: OutlineEntry): void {
     const menu = document.createElement('div')
-    menu.style.cssText = 'position:fixed;z-index:1000;background:var(--interactive-normal);border:1px solid var(--background-modifier-border-hover);border-radius:6px;padding:4px 0;box-shadow:0 4px 16px rgba(0,0,0,0.4);min-width:120px;'
+    menu.setCssProps({ '--mazi-position': 'fixed', '--mazi-z-index': '1000', '--mazi-background': 'var(--interactive-normal)', '--mazi-border': '1px solid var(--background-modifier-border-hover)', '--mazi-border-radius': '6px', '--mazi-padding': '4px 0', '--mazi-box-shadow': '0 4px 16px rgba(0,0,0,0.4)', '--mazi-min-width': '120px' })
+    menu.addClass('mazi-v-position', 'mazi-v-z-index', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-box-shadow', 'mazi-v-min-width')
 
     for (const s of OUTLINE_STATUSES) {
       const item = menu.createDiv()
       item.textContent = s
-      item.style.cssText = 'padding:6px 16px;font-size:13px;color:var(--text-normal);cursor:pointer;'
+      item.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer' })
+      item.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
       if (s === entry.status) {
-        item.style.background = 'var(--interactive-hover)'
-        item.style.color = 'var(--interactive-accent)'
+        item.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
+        item.addClass('mazi-v-background')
+        item.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+        item.addClass('mazi-v-color')
       }
-      item.addEventListener('mouseenter', () => { item.style.background = 'var(--interactive-hover)' })
+      item.addEventListener('mouseenter', () => { item.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
+      item.addClass('mazi-v-background') })
       item.addEventListener('mouseleave', () => { item.style.background = s === entry.status ? 'var(--interactive-hover)' : 'transparent' })
       item.addEventListener('click', async () => {
         if (menu.parentNode) document.body.removeChild(menu)
@@ -806,14 +855,18 @@ export class OutlineView extends ItemView {
 
     // 分隔线
     const sep = menu.createDiv()
-    sep.style.cssText = 'height:1px;background:var(--background-modifier-border);margin:4px 0;'
+    sep.setCssProps({ '--mazi-height': '1px', '--mazi-background': 'var(--background-modifier-border)', '--mazi-margin': '4px 0' })
+    sep.addClass('mazi-v-height', 'mazi-v-background', 'mazi-v-margin')
 
     // 历史版本
     const historyItem = menu.createDiv()
     historyItem.textContent = '⏱ 历史版本'
-    historyItem.style.cssText = 'padding:6px 16px;font-size:13px;color:var(--text-normal);cursor:pointer;'
-    historyItem.addEventListener('mouseenter', () => { historyItem.style.background = 'var(--interactive-hover)' })
-    historyItem.addEventListener('mouseleave', () => { historyItem.style.background = 'transparent' })
+    historyItem.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer' })
+    historyItem.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
+    historyItem.addEventListener('mouseenter', () => { historyItem.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
+    historyItem.addClass('mazi-v-background') })
+    historyItem.addEventListener('mouseleave', () => { historyItem.setCssProps({ '--mazi-background': 'transparent' })
+    historyItem.addClass('mazi-v-background') })
     historyItem.addEventListener('click', () => {
       if (menu.parentNode) document.body.removeChild(menu)
       void (async () => {
@@ -825,9 +878,12 @@ export class OutlineView extends ItemView {
     // 移到回收站
     const binItem = menu.createDiv()
     binItem.textContent = '🗑 移到回收站'
-    binItem.style.cssText = 'padding:6px 16px;font-size:13px;color:var(--text-error);cursor:pointer;'
-    binItem.addEventListener('mouseenter', () => { binItem.style.background = 'var(--interactive-hover)' })
-    binItem.addEventListener('mouseleave', () => { binItem.style.background = 'transparent' })
+    binItem.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-error)', '--mazi-cursor': 'pointer' })
+    binItem.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
+    binItem.addEventListener('mouseenter', () => { binItem.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
+    binItem.addClass('mazi-v-background') })
+    binItem.addEventListener('mouseleave', () => { binItem.setCssProps({ '--mazi-background': 'transparent' })
+    binItem.addClass('mazi-v-background') })
     binItem.addEventListener('click', () => {
       if (menu.parentNode) document.body.removeChild(menu)
       void this.deleteChapter(entry)

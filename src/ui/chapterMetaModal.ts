@@ -26,7 +26,8 @@ export class ChapterMetaModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '480px'
+    contentEl.setCssProps({ '--mazi-min-width': '480px' })
+    contentEl.addClass('mazi-v-min-width')
 
     // 首次补填引导：告诉用户为什么弹这个窗、填了有什么用
     if (this.hint) {
@@ -130,8 +131,8 @@ export class ChapterMetaModal extends Modal {
     for (const n of allItems) itemDl.createEl('option', { value: n })
 
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())

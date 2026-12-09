@@ -48,32 +48,41 @@ export class MapView extends ItemView {
 
     // 顶部工具栏
     const header = container.createDiv({ cls: 'mazi-map-header' })
-    header.style.cssText =
-      'display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--background-modifier-border);'
+    header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'space-between', '--mazi-padding': '12px 16px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-padding', 'mazi-v-border-bottom')
 
     const title = header.createDiv()
     title.createDiv({
       cls: 'mazi-view-title',
       text: '🗺 地图'
-    }).style.fontSize = '16px'
+    }).setCssProps({ '--mazi-font-size': '16px' })
+    title.createDiv({
+      cls: 'mazi-view-title',
+      text: '🗺 地图'
+    }).addClass('mazi-v-font-size')
     title.createDiv({
       cls: 'mazi-view-subtitle',
       text: '基于 Excalidraw · 手绘风格 · 多层级嵌套'
-    }).style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:2px;'
+    }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
+    title.createDiv({
+      cls: 'mazi-view-subtitle',
+      text: '基于 Excalidraw · 手绘风格 · 多层级嵌套'
+    }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
 
     const actions = header.createDiv()
-    actions.style.cssText = 'display:flex;gap:8px;'
+    actions.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px' })
+    actions.addClass('mazi-v-display', 'mazi-v-gap')
 
     const newBtn = actions.createEl('button', { text: '＋ 新建地图' })
-    newBtn.style.cssText =
-      'padding:6px 12px;border-radius:6px;background:var(--interactive-accent);color:var(--text-on-accent);border:none;cursor:pointer;font-size:13px;'
+    newBtn.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '6px', '--mazi-background': 'var(--interactive-accent)', '--mazi-color': 'var(--text-on-accent)', '--mazi-border': 'none', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+    newBtn.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size')
     newBtn.addEventListener('click', () => {
       this.openCreateModal()
     })
 
     const refreshBtn = actions.createEl('button', { text: '↻' })
-    refreshBtn.style.cssText =
-      'padding:6px 10px;border-radius:6px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);cursor:pointer;font-size:13px;'
+    refreshBtn.setCssProps({ '--mazi-padding': '6px 10px', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+    refreshBtn.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size')
     refreshBtn.title = '刷新'
     refreshBtn.addEventListener('click', () => void this.render())
 
@@ -81,22 +90,23 @@ export class MapView extends ItemView {
     const store = this.plugin.mapStore
     if (!store.isExcalidrawAvailable()) {
       const warn = container.createDiv()
-      warn.style.cssText =
-        'margin:12px;padding:10px 12px;background:rgba(230,170,80,0.1);border:1px solid rgba(230,170,80,0.3);border-radius:6px;font-size:12px;color:var(--text-warning);'
+      warn.setCssProps({ '--mazi-margin': '12px', '--mazi-padding': '10px 12px', '--mazi-background': 'rgba(230,170,80,0.1)', '--mazi-border': '1px solid rgba(230,170,80,0.3)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-warning)' })
+      warn.addClass('mazi-v-margin', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-color')
       warn.textContent =
         '⚠ 未检测到 Excalidraw 插件。请到社区插件搜索 "Excalidraw" 安装启用后，地图功能可完整使用。'
     }
 
     // 地图目录信息
     const rootInfo = container.createDiv()
-    rootInfo.style.cssText =
-      'padding:8px 16px;font-size:12px;color:var(--text-muted);border-bottom:1px solid var(--background-modifier-border);'
+    rootInfo.setCssProps({ '--mazi-padding': '8px 16px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    rootInfo.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border-bottom')
     rootInfo.textContent =
       `📁 地图目录：${this.plugin.data.settings.mapRoot || '小说/地图'}`
 
     // 地图树
     const body = container.createDiv({ cls: 'mazi-map-body' })
-    body.style.cssText = 'flex:1;overflow-y:auto;padding:8px;'
+    body.setCssProps({ '--mazi-flex': '1', '--mazi-overflow-y': 'auto', '--mazi-padding': '8px' })
+    body.addClass('mazi-v-flex', 'mazi-v-overflow-y', 'mazi-v-padding')
 
     try {
       const tree = await store.getTree()
@@ -116,33 +126,45 @@ export class MapView extends ItemView {
 
   private renderEmptyState(parent: HTMLElement): void {
     const empty = parent.createDiv()
-    empty.style.cssText =
-      'display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;text-align:center;color:var(--text-muted);'
+    empty.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-padding': '40px 20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
+    empty.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
 
     empty.createDiv({
       text: '🗺'
-    }).style.fontSize = '40px'
+    }).setCssProps({ '--mazi-font-size': '40px' })
+    empty.createDiv({
+      text: '🗺'
+    }).addClass('mazi-v-font-size')
 
     empty.createDiv({
       text: '还没有地图'
-    }).style.cssText = 'margin-top:12px;font-size:15px;color:var(--text-normal);'
+    }).setCssProps({ '--mazi-margin-top': '12px', '--mazi-font-size': '15px', '--mazi-color': 'var(--text-normal)' })
+    empty.createDiv({
+      text: '还没有地图'
+    }).addClass('mazi-v-margin-top', 'mazi-v-font-size', 'mazi-v-color')
 
     empty.createDiv({
       text: '点上方「＋ 新建地图」开始绘制'
-    }).style.cssText = 'margin-top:4px;font-size:12px;'
+    }).setCssProps({ '--mazi-margin-top': '4px', '--mazi-font-size': '12px' })
+    empty.createDiv({
+      text: '点上方「＋ 新建地图」开始绘制'
+    }).addClass('mazi-v-margin-top', 'mazi-v-font-size')
 
     // 示例层级提示
     const tips = empty.createDiv()
-    tips.style.cssText =
-      'margin-top:20px;padding:12px 16px;background:var(--background-secondary);border-radius:8px;font-size:11px;color:var(--text-faint);text-align:left;max-width:280px;'
-    tips.createDiv({ text: '💡 地图层级建议' }).style.cssText =
-      'margin-bottom:4px;font-weight:600;color:var(--text-muted);'
+    tips.setCssProps({ '--mazi-margin-top': '20px', '--mazi-padding': '12px 16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '8px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-text-align': 'left', '--mazi-max-width': '280px' })
+    tips.addClass('mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-text-align', 'mazi-v-max-width')
+    tips.createDiv({ text: '💡 地图层级建议' }).setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)' })
+    tips.createDiv({ text: '💡 地图层级建议' }).addClass('mazi-v-margin-bottom', 'mazi-v-font-weight', 'mazi-v-color')
     tips.createDiv({
       text: '🌍 世界地图 → 🏛 国家/区域 → 🏙 城市 → 📍 小场景'
     })
     tips.createDiv({
       text: '点击地图行后的 📌，选择场景即可自动添加带链接的钉点，无需手写场景名。'
-    }).style.marginTop = '4px'
+    }).setCssProps({ '--mazi-margin-top': '4px' })
+    tips.createDiv({
+      text: '点击地图行后的 📌，选择场景即可自动添加带链接的钉点，无需手写场景名。'
+    }).addClass('mazi-v-margin-top')
   }
 
   private renderMapNode(
@@ -151,11 +173,12 @@ export class MapView extends ItemView {
     depth: number
   ): void {
     const row = parent.createDiv({ cls: 'mazi-map-row' })
-    row.style.cssText =
-      'display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:6px;cursor:pointer;transition:background 0.12s;'
+    row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '8px 12px', '--mazi-border-radius': '6px', '--mazi-cursor': 'pointer', '--mazi-transition': 'background 0.12s' })
+    row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-cursor', 'mazi-v-transition')
     row.style.paddingLeft = `${12 + depth * 20}px`
     row.addEventListener('mouseenter', () => {
-      row.style.background = 'var(--background-modifier-hover)'
+      row.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+      row.addClass('mazi-v-background')
     })
     row.addEventListener('mouseleave', () => {
       row.style.background = ''
@@ -163,18 +186,21 @@ export class MapView extends ItemView {
 
     // 类型图标
     const iconEl = row.createDiv()
-    iconEl.style.cssText = 'font-size:18px;flex-shrink:0;'
+    iconEl.setCssProps({ '--mazi-font-size': '18px', '--mazi-flex-shrink': '0' })
+    iconEl.addClass('mazi-v-font-size', 'mazi-v-flex-shrink')
     iconEl.textContent = MAP_TYPE_ICONS[meta.mapType]
 
     // 文字区
     const text = row.createDiv()
-    text.style.cssText = 'flex:1;min-width:0;'
+    text.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '0' })
+    text.addClass('mazi-v-flex', 'mazi-v-min-width')
     const nameLine = text.createDiv({ text: meta.displayName })
-    nameLine.style.cssText = 'font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    nameLine.setCssProps({ '--mazi-font-size': '14px', '--mazi-font-weight': '500', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    nameLine.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
     const metaLine = text.createDiv()
-    metaLine.style.cssText =
-      'font-size:11px;color:var(--text-muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    metaLine.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '1px', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    metaLine.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
     metaLine.textContent = `${MAP_TYPE_LABELS[meta.mapType]} · ${meta.pinCount} 个钉点`
 
     // 路径 tooltip
@@ -182,10 +208,10 @@ export class MapView extends ItemView {
 
     // 操作按钮（hover 时高亮显示，常态半透明）
     const actions = row.createDiv()
-    actions.style.cssText =
-      'display:flex;gap:4px;opacity:0.4;transition:opacity 0.15s;'
-    const showActions = () => (actions.style.opacity = '1')
-    const hideActions = () => (actions.style.opacity = '0.4')
+    actions.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-opacity': '0.4', '--mazi-transition': 'opacity 0.15s' })
+    actions.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-opacity', 'mazi-v-transition')
+    const showActions = () => ((actions.setCssProps({ '--mazi-opacity': '1' }), actions.addClass('mazi-v-opacity')))
+    const hideActions = () => ((actions.setCssProps({ '--mazi-opacity': '0.4' }), actions.addClass('mazi-v-opacity')))
     row.addEventListener('mouseenter', showActions)
     row.addEventListener('mouseleave', hideActions)
 
@@ -195,17 +221,21 @@ export class MapView extends ItemView {
       onClick: () => void
     ) => {
       const btn = actions.createEl('button')
-      btn.style.cssText =
-        'width:28px;height:28px;border:none;background:transparent;border-radius:4px;cursor:pointer;color:var(--text-muted);display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;'
+      btn.setCssProps({ '--mazi-width': '28px', '--mazi-height': '28px', '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-border-radius': '4px', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-font-size': '15px', '--mazi-line-height': '1' })
+      btn.addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-border', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-font-size', 'mazi-v-line-height')
       btn.textContent = emoji
       btn.title = title
       btn.addEventListener('mouseenter', () => {
-        btn.style.background = 'var(--background-modifier-hover)'
-        btn.style.color = 'var(--text-normal)'
+        btn.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+        btn.addClass('mazi-v-background')
+        btn.setCssProps({ '--mazi-color': 'var(--text-normal)' })
+        btn.addClass('mazi-v-color')
       })
       btn.addEventListener('mouseleave', () => {
-        btn.style.background = 'transparent'
-        btn.style.color = 'var(--text-muted)'
+        btn.setCssProps({ '--mazi-background': 'transparent' })
+        btn.addClass('mazi-v-background')
+        btn.setCssProps({ '--mazi-color': 'var(--text-muted)' })
+        btn.addClass('mazi-v-color')
       })
       btn.addEventListener('click', (e) => {
         e.stopPropagation()

@@ -35,14 +35,16 @@ export class TextPromptModal extends Modal {
   onOpen(): void {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '360px'
+    contentEl.setCssProps({ '--mazi-min-width': '360px' })
+    contentEl.addClass('mazi-v-min-width')
 
     const setting = new Setting(contentEl)
     if (this.opts.label) setting.setName(this.opts.label)
     setting.addText((text) => {
       this.inputEl = text.inputEl
       text.inputEl.type = this.opts.inputType || 'text'
-      text.inputEl.style.width = '100%'
+      text.inputEl.setCssProps({ '--mazi-width': '100%' })
+      text.inputEl.addClass('mazi-v-width')
       text
         .setPlaceholder(this.opts.placeholder || '')
         .setValue(this.value)
@@ -61,12 +63,12 @@ export class TextPromptModal extends Modal {
     })
 
     this.errorEl = contentEl.createDiv()
-    this.errorEl.style.cssText =
-      'color:var(--text-error);font-size:12px;min-height:16px;margin-top:4px;'
+    this.errorEl.setCssProps({ '--mazi-color': 'var(--text-error)', '--mazi-font-size': '12px', '--mazi-min-height': '16px', '--mazi-margin-top': '4px' })
+    this.errorEl.addClass('mazi-v-color', 'mazi-v-font-size', 'mazi-v-min-height', 'mazi-v-margin-top')
 
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())

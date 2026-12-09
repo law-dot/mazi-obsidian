@@ -58,28 +58,35 @@ export class SceneView extends ItemView {
   render(): void {
     const container = this.containerEl.children[1] as HTMLElement
     container.empty()
-    container.style.cssText = 'display:flex;flex-direction:column;height:100%;min-height:0;'
+    container.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-min-height': '0' })
+    container.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-min-height')
 
     const toolbar = container.createDiv()
-    toolbar.style.cssText = 'display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);align-items:center;flex-wrap:wrap;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items', 'mazi-v-flex-wrap')
 
     const title = toolbar.createEl('strong', { text: '🏞 场景' })
-    title.style.cssText = 'font-size:16px;margin-right:auto;'
+    title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
+    title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
     const addBtn = toolbar.createEl('button', { text: '＋ 新建场景' })
-    addBtn.style.cssText = 'padding:4px 12px;font-size:13px;'
+    addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
+    addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => new SceneModal(this.app, this.plugin, null, () => this.debouncedScan()).open())
 
     // 搜索 + 分类筛选
     const filterRow = container.createDiv()
-    filterRow.style.cssText = 'padding:8px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--background-modifier-border);'
+    filterRow.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-align-items': 'center', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    filterRow.addClass('mazi-v-padding', 'mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-border-bottom')
 
     this.searchInput = filterRow.createEl('input', { type: 'search', placeholder: '🔍 搜索场景名/氛围/环境' })
-    this.searchInput.style.cssText = 'flex:1;padding:6px 10px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:14px;'
+    this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '14px' })
+    this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.searchInput.addEventListener('input', () => this.renderEntries())
 
     this.catFilter = filterRow.createEl('select')
-    this.catFilter.style.cssText = 'padding:6px 8px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:13px;'
+    this.catFilter.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
+    this.catFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.catFilter.createEl('option', { value: '', text: `全部 (${this.entries.length})` })
     const counts: Record<string, number> = {}
     for (const e of this.entries) counts[e.category] = (counts[e.category] || 0) + 1
@@ -91,7 +98,8 @@ export class SceneView extends ItemView {
     this.catFilter.addEventListener('change', () => this.renderEntries())
 
     const gridContainer = container.createDiv()
-    gridContainer.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
+    gridContainer.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'auto', '--mazi-padding': '12px' })
+    gridContainer.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-padding')
 
     // vault 监听
     this.registerEvent(this.app.vault.on('modify', (f) => {
@@ -154,7 +162,8 @@ export class SceneView extends ItemView {
     }
 
     const grid = container.createDiv()
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;'
+    grid.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(auto-fill,minmax(260px,1fr))', '--mazi-gap': '10px' })
+    grid.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap')
     for (const e of list) this.renderCard(grid, e)
   }
 
@@ -163,9 +172,10 @@ export class SceneView extends ItemView {
     const color = (entry.color || '').trim() || CAT_COLORS[entry.category] || '#999'
 
     const card = parent.createDiv()
-    card.style.cssText = 'padding:12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);cursor:pointer;position:relative;transition:border-color 120ms;'
-    card.addEventListener('mouseenter', () => (card.style.borderColor = 'var(--interactive-accent)'))
-    card.addEventListener('mouseleave', () => (card.style.borderColor = 'var(--background-modifier-border)'))
+    card.setCssProps({ '--mazi-padding': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-cursor': 'pointer', '--mazi-position': 'relative', '--mazi-transition': 'border-color 120ms' })
+    card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-position', 'mazi-v-transition')
+    card.addEventListener('mouseenter', () => ((card.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' }), card.addClass('mazi-v-border-color'))))
+    card.addEventListener('mouseleave', () => ((card.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' }), card.addClass('mazi-v-border-color'))))
     card.addEventListener('click', (ev) => {
       if (!(ev.target as HTMLElement).dataset.action) this.app.workspace.openLinkText(entry.file.path, '', false)
     })
@@ -177,13 +187,18 @@ export class SceneView extends ItemView {
     // v1.24.0：与角色卡/物品卡一致的头像区（读 frontmatter avatar，支持库内路径与 wiki 链接）
     const avatarFile = this.avatarFile(entry.avatar, entry.file.path)
     const media = card.createDiv()
-    media.style.cssText = 'position:relative;overflow:hidden;height:var(--mazi-media-h,150px);border-radius:4px 4px 0 0;margin:-12px -12px 8px;background:var(--background-secondary-alt);'
+    media.setCssProps({ '--mazi-position': 'relative', '--mazi-overflow': 'hidden', '--mazi-height': 'var(--mazi-media-h,150px)', '--mazi-border-radius': '4px 4px 0 0', '--mazi-margin': '-12px -12px 8px', '--mazi-background': 'var(--background-secondary-alt)' })
+    media.addClass('mazi-v-position', 'mazi-v-overflow', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-margin', 'mazi-v-background')
     if (avatarFile instanceof TFile) {
       media.style.border = `3px solid ${color}`
-      media.style.boxSizing = 'border-box'
+      media.setCssProps({ '--mazi-box-sizing': 'border-box' })
+      media.addClass('mazi-v-box-sizing')
       media.createEl('img', {
         attr: { src: this.app.vault.getResourcePath(avatarFile), alt: entry.name }
-      }).style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:center center;display:block;'
+      }).setCssProps({ '--mazi-width': '100%', '--mazi-height': '100%', '--mazi-object-fit': 'cover', '--mazi-object-position': 'center center', '--mazi-display': 'block' })
+      media.createEl('img', {
+        attr: { src: this.app.vault.getResourcePath(avatarFile), alt: entry.name }
+      }).addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-object-fit', 'mazi-v-object-position', 'mazi-v-display')
     } else {
       const initial = media.createDiv()
       initial.style.cssText = `display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:52px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.45);background:${color};`
@@ -191,11 +206,14 @@ export class SceneView extends ItemView {
     }
 
     const header = card.createDiv()
-    header.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px;'
+    header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
+    header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     header.createDiv().style.cssText = `width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;`
-    header.createEl('strong', { text: entry.name }).style.cssText = 'font-size:14px;'
+    header.createEl('strong', { text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
+    header.createEl('strong', { text: entry.name }).addClass('mazi-v-font-size')
     const spacer = header.createDiv()
-    spacer.style.cssText = 'flex:1;'
+    spacer.setCssProps({ '--mazi-flex': '1' })
+    spacer.addClass('mazi-v-flex')
 
     // 右上角分类 tag
     const catTag = spacer.createEl('span', { text: entry.category })
@@ -207,10 +225,12 @@ export class SceneView extends ItemView {
       const map = this.maps.find((m) => m.path === entry.map)
       const mapName = map?.displayName || entry.map.split('/').pop()?.replace(/\.excalidraw\.md$/, '') || entry.map
       const mapRow = card.createEl('div')
-      mapRow.style.cssText = 'font-size:11px;margin-top:3px;'
+      mapRow.setCssProps({ '--mazi-font-size': '11px', '--mazi-margin-top': '3px' })
+      mapRow.addClass('mazi-v-font-size', 'mazi-v-margin-top')
       mapRow.dataset.action = 'act'
       const link = mapRow.createEl('span', { text: `🗺 地图链接：${mapName}` })
-      link.style.cssText = 'color:var(--text-accent);cursor:pointer;'
+      link.setCssProps({ '--mazi-color': 'var(--text-accent)', '--mazi-cursor': 'pointer' })
+      link.addClass('mazi-v-color', 'mazi-v-cursor')
       link.addEventListener('click', (ev) => {
         ev.stopPropagation()
         void this.plugin.mapStore!.openMap(entry.map)
@@ -218,23 +238,29 @@ export class SceneView extends ItemView {
     }
 
     if (entry.timeOfDay) {
-      card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).style.cssText = 'font-size:11px;color:var(--text-faint);margin-top:2px;'
+      card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
+      card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     }
     if (entry.atmosphere) {
-      card.createEl('div', { text: `💨 ${entry.atmosphere}` }).style.cssText = 'font-size:12px;color:var(--text-muted);margin-top:3px;'
+      card.createEl('div', { text: `💨 ${entry.atmosphere}` }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '3px' })
+      card.createEl('div', { text: `💨 ${entry.atmosphere}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     }
     if (entry.summary) {
       const s = card.createEl('div', { text: entry.summary })
-      s.style.cssText = 'font-size:12px;color:var(--text-muted);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;'
+      s.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '3px', '--mazi-display': '-webkit-box', '--mazi--webkit-line-clamp': '2', '--mazi--webkit-box-orient': 'vertical', '--mazi-overflow': 'hidden' })
+      s.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-display', 'mazi-v--webkit-line-clamp', 'mazi-v--webkit-box-orient', 'mazi-v-overflow')
     }
     if (entry.relatedCharacters.length > 0) {
       const row = card.createDiv()
-      row.style.cssText = 'display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;'
+      row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-top': '6px', '--mazi-flex-wrap': 'wrap' })
+      row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-flex-wrap')
       for (const c of entry.relatedCharacters.slice(0, 4)) {
-        row.createEl('span', { text: `👤 ${c}` }).style.cssText = 'font-size:11px;color:var(--text-on-accent);background:var(--interactive-accent);padding:0 4px;border-radius:3px;'
+        row.createEl('span', { text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
+        row.createEl('span', { text: `👤 ${c}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
       }
       if (entry.relatedCharacters.length > 4) {
-        row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).style.cssText = 'font-size:11px;color:var(--text-faint);'
+        row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+        row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).addClass('mazi-v-font-size', 'mazi-v-color')
       }
     }
     // 反查：这个场景出现在哪些章节
@@ -245,17 +271,21 @@ export class SceneView extends ItemView {
 
     // 悬停操作
     const actions = card.createDiv()
-    actions.style.cssText = 'position:absolute;top:6px;right:6px;display:none;gap:4px;'
+    actions.setCssProps({ '--mazi-position': 'absolute', '--mazi-top': '6px', '--mazi-right': '6px', '--mazi-display': 'none', '--mazi-gap': '4px' })
+    actions.addClass('mazi-v-position', 'mazi-v-top', 'mazi-v-right', 'mazi-v-display', 'mazi-v-gap')
     const addAct = (txt: string, cb: () => void) => {
       const b = actions.createEl('button', { text: txt })
       b.dataset.action = 'act'
-      b.style.cssText = 'border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:13px;'
+      b.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
+      b.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size')
       b.addEventListener('click', (ev) => { ev.stopPropagation(); cb() })
     }
     addAct('✎', () => new SceneModal(this.app, this.plugin, entry, () => this.debouncedScan()).open())
     addAct('🗑', () => this.confirmDelete(entry))
-    card.addEventListener('mouseenter', () => { actions.style.display = 'flex' })
-    card.addEventListener('mouseleave', () => { actions.style.display = 'none' })
+    card.addEventListener('mouseenter', () => { actions.setCssProps({ '--mazi-display': 'flex' })
+    actions.addClass('mazi-v-display') })
+    card.addEventListener('mouseleave', () => { actions.setCssProps({ '--mazi-display': 'none' })
+    actions.addClass('mazi-v-display') })
   }
 
   /** 解析头像字段（库内路径 / wiki 链接），与 itemView 保持一致 */

@@ -61,7 +61,8 @@ export class CardEditModal extends Modal {
 
   private attachAutoGrow(area: HTMLTextAreaElement): void {
     const resize = () => {
-      area.style.height = 'auto'
+      area.setCssProps({ '--mazi-height': 'auto' })
+      area.addClass('mazi-v-height')
       area.style.height = `${area.scrollHeight}px`
     }
     area.addEventListener('input', resize)

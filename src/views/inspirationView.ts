@@ -38,29 +38,32 @@ export class InspirationView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
-    ;(root.parentElement as HTMLElement).style.cssText =
-      'display:flex;flex-direction:column;height:100%;'
-    root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
+    ;(root.parentElement as HTMLElement).setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%' })
+    ;(root.parentElement as HTMLElement).addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height')
+    root.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-padding': '0' })
+    root.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-padding')
 
     // 工具栏
     const toolbar = root.createDiv()
-    toolbar.style.cssText =
-      'display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);flex-wrap:wrap;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-flex-wrap': 'wrap' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-flex-wrap')
 
     const title = toolbar.createDiv()
     title.textContent = '✨ 灵感速记'
-    title.style.cssText = 'font-weight:600;font-size:15px;flex:1;'
+    title.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-flex': '1' })
+    title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
     const addBtn = toolbar.createEl('button', { text: '＋ 记一笔' })
     addBtn.className = 'mod-cta'
-    addBtn.style.cssText = 'padding:4px 12px;font-size:13px;'
+    addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
+    addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => this.openCreate())
 
     // 搜索
     this.searchInput = toolbar.createEl('input', { type: 'search' }) as HTMLInputElement
     this.searchInput.placeholder = '搜索内容或标签...'
-    this.searchInput.style.cssText =
-      'flex:0 0 180px;padding:4px 8px;font-size:13px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--background-primary);color:var(--text-normal);'
+    this.searchInput.setCssProps({ '--mazi-flex': '0 0 180px', '--mazi-padding': '4px 8px', '--mazi-font-size': '13px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)' })
+    this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
     this.searchInput.addEventListener('input', () => {
       this.keyword = this.searchInput.value.trim()
       this.debouncedRender()
@@ -68,11 +71,12 @@ export class InspirationView extends ItemView {
 
     // 标签筛选行
     this.tagFilterEl = root.createDiv()
-    this.tagFilterEl.style.cssText =
-      'display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--background-modifier-border);'
+    this.tagFilterEl.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '6px', '--mazi-flex-wrap': 'wrap', '--mazi-padding': '8px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    this.tagFilterEl.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-flex-wrap', 'mazi-v-padding', 'mazi-v-border-bottom')
 
     this.bodyEl = root.createDiv()
-    this.bodyEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
+    this.bodyEl.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'auto', '--mazi-padding': '12px' })
+    this.bodyEl.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-padding')
 
     const path = this.plugin.data.settings.inspirationFile || '小说/灵感速记.md'
     this.registerEvent(
@@ -185,14 +189,14 @@ export class InspirationView extends ItemView {
       if (g.items.length === 0) continue
       const h = this.bodyEl.createDiv()
       h.textContent = `${g.label} (${g.items.length})`
-      h.style.cssText =
-        'font-size:12px;color:var(--text-muted);font-weight:600;margin:14px 0 8px;letter-spacing:0.5px;'
+      h.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-weight': '600', '--mazi-margin': '14px 0 8px', '--mazi-letter-spacing': '0.5px' })
+      h.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-font-weight', 'mazi-v-margin', 'mazi-v-letter-spacing')
 
       const grid = this.bodyEl.createDiv()
       // 侧边栏宽度可变：单列弹性铺满 + minmax(0,1fr) 保证任意窄栏都能收缩，
       // 避免 auto-fill/minmax(220px,...) 在宽栏留空轨道、窄栏溢出遮挡文字。
-      grid.style.cssText =
-        'display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:8px;'
+      grid.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'minmax(0,1fr)', '--mazi-gap': '10px', '--mazi-margin-bottom': '8px' })
+      grid.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-margin-bottom')
 
       for (const item of g.items) {
         this.renderCard(grid, item)
@@ -244,7 +248,8 @@ export class InspirationView extends ItemView {
       item.pinned ? 'border-color:var(--interactive-accent);' : ''
     }`
     card.addEventListener('mouseenter', () => {
-      card.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)'
+      card.setCssProps({ '--mazi-box-shadow': '0 2px 8px rgba(0,0,0,0.1)' })
+      card.addClass('mazi-v-box-shadow')
     })
     card.addEventListener('mouseleave', () => {
       card.style.boxShadow = ''
@@ -252,19 +257,21 @@ export class InspirationView extends ItemView {
 
     // 内容
     const content = card.createDiv()
-    content.style.cssText =
-      'font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;min-width:0;margin-bottom:8px;'
+    content.setCssProps({ '--mazi-font-size': '13px', '--mazi-line-height': '1.6', '--mazi-white-space': 'pre-wrap', '--mazi-word-break': 'break-word', '--mazi-overflow-wrap': 'anywhere', '--mazi-min-width': '0', '--mazi-margin-bottom': '8px' })
+    content.addClass('mazi-v-font-size', 'mazi-v-line-height', 'mazi-v-white-space', 'mazi-v-word-break', 'mazi-v-overflow-wrap', 'mazi-v-min-width', 'mazi-v-margin-bottom')
     content.textContent = item.content
 
     // 标签
     if (item.tags.length > 0) {
       const tagRow = card.createDiv()
-      tagRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;'
+      tagRow.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-wrap': 'wrap', '--mazi-gap': '4px', '--mazi-margin-bottom': '8px' })
+      tagRow.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-gap', 'mazi-v-margin-bottom')
       for (const t of item.tags) {
         const tag = tagRow.createEl('span', { text: `#${t}` })
-        tag.style.cssText =
-          'font-size:11px;padding:1px 8px;background:var(--background-secondary);color:var(--text-muted);border-radius:10px;'
-        tag.style.cursor = 'pointer'
+        tag.setCssProps({ '--mazi-font-size': '11px', '--mazi-padding': '1px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-color': 'var(--text-muted)', '--mazi-border-radius': '10px' })
+        tag.addClass('mazi-v-font-size', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-color', 'mazi-v-border-radius')
+        tag.setCssProps({ '--mazi-cursor': 'pointer' })
+        tag.addClass('mazi-v-cursor')
         tag.addEventListener('click', () => {
           this.activeTag = t
           void this.renderBody()
@@ -274,12 +281,13 @@ export class InspirationView extends ItemView {
 
     // 底部：时间 + 操作
     const footer = card.createDiv()
-    footer.style.cssText =
-      'display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--text-faint);'
+    footer.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap', '--mazi-gap': '6px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+    footer.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-flex-wrap', 'mazi-v-gap', 'mazi-v-font-size', 'mazi-v-color')
 
     const time = footer.createDiv()
     time.textContent = this.formatTime(item.createdAt)
-    time.style.flex = '1'
+    time.setCssProps({ '--mazi-flex': '1' })
+    time.addClass('mazi-v-flex')
 
     // 操作按钮
     const btnStyle =

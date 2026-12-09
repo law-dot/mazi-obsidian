@@ -134,7 +134,8 @@ export class AiChatView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
-    root.style.cssText = 'display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding:0;'
+    root.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-min-height': '0', '--mazi-overflow': 'hidden', '--mazi-padding': '0' })
+    root.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-padding')
 
     // 资料范围切换器（v1.4.0 / v1.5.0）：当前文档 / 全库 / 互联网（三档均可切换）
     this.scopeBarEl = root.createDiv({ cls: 'mazi-ai-scope-bar' })
@@ -176,7 +177,8 @@ export class AiChatView extends ItemView {
 
     // 可折叠面板：搜索栏 + 话题列表（默认收起）
     this.topicPanelEl = root.createDiv({ cls: 'mazi-ai-topic-panel' })
-    this.topicPanelEl.style.display = 'none'
+    this.topicPanelEl.setCssProps({ '--mazi-display': 'none' })
+    this.topicPanelEl.addClass('mazi-v-display')
 
     const searchBar = this.topicPanelEl.createDiv({ cls: 'mazi-ai-search-bar' })
     const searchIcon = searchBar.createSpan({ cls: 'mazi-ai-search-icon' })
@@ -409,7 +411,8 @@ export class AiChatView extends ItemView {
   private collapseTopicPanel(): void {
     if (!this.topicPanelOpen) return
     this.topicPanelOpen = false
-    this.topicPanelEl.style.display = 'none'
+    this.topicPanelEl.setCssProps({ '--mazi-display': 'none' })
+    this.topicPanelEl.addClass('mazi-v-display')
     setIcon(this.topicToggleChevronEl, 'chevron-down')
   }
 
@@ -798,7 +801,8 @@ export class AiChatView extends ItemView {
       } else {
         const ta = document.createElement('textarea')
         ta.value = text
-        ta.style.cssText = 'position:fixed;left:-9999px;opacity:0;'
+        ta.setCssProps({ '--mazi-position': 'fixed', '--mazi-left': '-9999px', '--mazi-opacity': '0' })
+        ta.addClass('mazi-v-position', 'mazi-v-left', 'mazi-v-opacity')
         document.body.appendChild(ta)
         ta.select()
         const ok = document.execCommand('copy')

@@ -38,7 +38,8 @@ export class EventModal extends Modal {
   onOpen(): void {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '480px'
+    contentEl.setCssProps({ '--mazi-min-width': '480px' })
+    contentEl.addClass('mazi-v-min-width')
 
     new Setting(contentEl)
       .setName('事件名')
@@ -60,11 +61,13 @@ export class EventModal extends Modal {
       )
 
     const row1 = contentEl.createDiv()
-    row1.style.cssText = 'display:flex;gap:12px;'
+    row1.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '12px' })
+    row1.addClass('mazi-v-display', 'mazi-v-gap')
     const setA = new Setting(row1).setName('排序').setDesc('同时间标签内的顺序')
     setA.addText((t) => {
       t.inputEl.type = 'number'
-      t.inputEl.style.width = '80px'
+      t.inputEl.setCssProps({ '--mazi-width': '80px' })
+      t.inputEl.addClass('mazi-v-width')
       t.setValue(String(this.draft.order))
       t.onChange((v) => (this.draft.order = Number(v) || 999))
     })
@@ -124,7 +127,8 @@ export class EventModal extends Modal {
       })
 
     const btnRow = contentEl.createDiv({ cls: 'mazi-btn-row' })
-    btnRow.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())

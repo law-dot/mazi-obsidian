@@ -36,7 +36,8 @@ export class DictionaryModal extends Modal {
   onOpen(): void {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '460px'
+    contentEl.setCssProps({ '--mazi-min-width': '460px' })
+    contentEl.addClass('mazi-v-min-width')
 
     new Setting(contentEl)
       .setName('名称')
@@ -120,7 +121,8 @@ export class DictionaryModal extends Modal {
       )
 
     const btnRow = contentEl.createDiv({ cls: 'mazi-btn-row' })
-    btnRow.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())

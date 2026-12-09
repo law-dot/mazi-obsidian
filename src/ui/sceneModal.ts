@@ -324,7 +324,8 @@ export class SceneModal extends Modal {
     const src = this.avatarSrc(this.draft.avatar)
     if (src) {
       const img = this.avatarEl.createEl('img', { attr: { src, alt: this.draft.name } })
-      img.style.objectPosition = 'center top'
+      img.setCssProps({ '--mazi-object-position': 'center top' })
+      img.addClass('mazi-v-object-position')
     } else {
       this.avatarEl.setText((this.draft.name || '?').slice(0, 1))
     }
@@ -344,7 +345,8 @@ export class SceneModal extends Modal {
   /** 多行输入框：自动换行 + 高度随内容增长 */
   private attachAutoGrow(area: HTMLTextAreaElement): void {
     const resize = () => {
-      area.style.height = 'auto'
+      area.setCssProps({ '--mazi-height': 'auto' })
+      area.addClass('mazi-v-height')
       area.style.height = `${area.scrollHeight}px`
     }
     area.addEventListener('input', resize)

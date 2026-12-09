@@ -49,8 +49,8 @@ export class MapCreateModal extends Modal {
         cls: 'mazi-warn-banner',
         text: '⚠ 未检测到 Excalidraw 插件。地图文件仍会创建，但无法自动打开。请到社区插件安装 "Excalidraw"。'
       })
-      warn.style.cssText =
-        'padding:10px 12px;margin-bottom:12px;background:var(--background-modifier-warning);border-radius:6px;font-size:12px;'
+      warn.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-margin-bottom': '12px', '--mazi-background': 'var(--background-modifier-warning)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px' })
+      warn.addClass('mazi-v-padding', 'mazi-v-margin-bottom', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-size')
     }
 
     // 预设数据：已有的地图列表（用于 parent datalist）
@@ -75,16 +75,18 @@ export class MapCreateModal extends Modal {
       cls: 'setting-item',
       text: '地图类型'
     })
-    typeDesc.style.cssText = 'margin-bottom:4px;font-weight:500;'
+    typeDesc.setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '500' })
+    typeDesc.addClass('mazi-v-margin-bottom', 'mazi-v-font-weight')
     const typeHint = contentEl.createDiv({
       cls: 'setting-item-description',
       text: '决定地图的层级定位，帮助组织地图树。'
     })
-    typeHint.style.cssText = 'margin-bottom:12px;color:var(--text-muted);font-size:12px;'
+    typeHint.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px' })
+    typeHint.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size')
 
     const typeOptions = contentEl.createDiv()
-    typeOptions.style.cssText =
-      'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;'
+    typeOptions.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-wrap': 'wrap', '--mazi-gap': '6px', '--mazi-margin-bottom': '12px' })
+    typeOptions.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-gap', 'mazi-v-margin-bottom')
 
     const types: MapType[] = ['world', 'country', 'city', 'scene', 'custom']
     const initialSelected = this.initialType || 'custom'
@@ -93,23 +95,28 @@ export class MapCreateModal extends Modal {
         cls: `mazi-type-chip${t === initialSelected ? ' selected' : ''}`,
         text: `${MAP_TYPE_ICONS[t]} ${MAP_TYPE_LABELS[t]}`
       })
-      chip.style.cssText =
-        'padding:6px 12px;border-radius:16px;border:1px solid var(--background-modifier-border);cursor:pointer;font-size:13px;background:var(--background-secondary);transition:all 0.15s;'
+      chip.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '16px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-transition': 'all 0.15s' })
+      chip.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-transition')
       if (t === initialSelected) {
-        chip.style.borderColor = 'var(--interactive-accent)'
-        chip.style.color = 'var(--interactive-accent)'
+        chip.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-border-color')
+        chip.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-color')
       }
       chip.addEventListener('click', () => {
         this.mapType = t
         typeOptions
           .querySelectorAll('.mazi-type-chip')
           .forEach((el) => {
-            ;(el as HTMLElement).style.borderColor =
-              'var(--background-modifier-border)'
-            ;(el as HTMLElement).style.color = 'var(--text-normal)'
+            ;(el as HTMLElement).setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' })
+            ;(el as HTMLElement).addClass('mazi-v-border-color')
+            ;(el as HTMLElement).setCssProps({ '--mazi-color': 'var(--text-normal)' })
+            ;(el as HTMLElement).addClass('mazi-v-color')
           })
-        chip.style.borderColor = 'var(--interactive-accent)'
-        chip.style.color = 'var(--interactive-accent)'
+        chip.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-border-color')
+        chip.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-color')
       })
     }
     this.mapType = initialSelected
@@ -166,7 +173,8 @@ export class MapCreateModal extends Modal {
 
     // 5. 创建后自动打开
     const openRow = contentEl.createDiv()
-    openRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin:12px 0;'
+    openRow.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin': '12px 0' })
+    openRow.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin')
     const openCb = openRow.createEl('input', {
       type: 'checkbox',
       cls: 'checkbox'
@@ -179,8 +187,8 @@ export class MapCreateModal extends Modal {
 
     // 6. 按钮
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:16px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '16px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
 
     const cancelBtn = btnRow.createEl('button', { text: '取消' })
     cancelBtn.addEventListener('click', () => {
@@ -264,29 +272,35 @@ export class MapEditModal extends Modal {
 
     // 类型选择
     const typeOptions = contentEl.createDiv()
-    typeOptions.style.cssText =
-      'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;'
+    typeOptions.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-wrap': 'wrap', '--mazi-gap': '6px', '--mazi-margin-bottom': '12px' })
+    typeOptions.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-gap', 'mazi-v-margin-bottom')
     const types: MapType[] = ['world', 'country', 'city', 'scene', 'custom']
     for (const t of types) {
       const chip = typeOptions.createDiv({
         text: `${MAP_TYPE_ICONS[t]} ${MAP_TYPE_LABELS[t]}`
       })
-      chip.style.cssText =
-        'padding:6px 12px;border-radius:16px;border:1px solid var(--background-modifier-border);cursor:pointer;font-size:13px;background:var(--background-secondary);'
+      chip.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '16px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)' })
+      chip.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size', 'mazi-v-background')
       if (t === newType) {
-        chip.style.borderColor = 'var(--interactive-accent)'
-        chip.style.color = 'var(--interactive-accent)'
+        chip.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-border-color')
+        chip.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-color')
       }
       chip.addEventListener('click', () => {
         newType = t
         typeOptions
           .querySelectorAll(':scope > div')
           .forEach((el, i) => {
-            chip.style.borderColor = 'var(--background-modifier-border)'
-            ;(chip as HTMLElement).style.color = 'var(--text-normal)'
+            chip.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' })
+            chip.addClass('mazi-v-border-color')
+            ;(chip as HTMLElement).setCssProps({ '--mazi-color': 'var(--text-normal)' })
+            ;(chip as HTMLElement).addClass('mazi-v-color')
           })
-        chip.style.borderColor = 'var(--interactive-accent)'
-        chip.style.color = 'var(--interactive-accent)'
+        chip.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-border-color')
+        chip.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+        chip.addClass('mazi-v-color')
       })
     }
 
@@ -312,8 +326,8 @@ export class MapEditModal extends Modal {
       })
 
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:16px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '16px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
 
     const cancelBtn = btnRow.createEl('button', { text: '取消' })
     cancelBtn.addEventListener('click', () => this.close())
@@ -367,8 +381,8 @@ export class MapPinModal extends Modal {
     const intro = contentEl.createDiv({
       text: `在「${this.meta.displayName}」上添加一个场景钉点`
     })
-    intro.style.cssText =
-      'margin-bottom:16px;color:var(--text-muted);font-size:13px;'
+    intro.setCssProps({ '--mazi-margin-bottom': '16px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
+    intro.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size')
 
     try {
       this.scenes = (await this.plugin.sceneStore.scan()).sort((a, b) =>
@@ -383,10 +397,11 @@ export class MapPinModal extends Modal {
       const empty = contentEl.createDiv({
         text: '场景库还没有场景。请先在「场景」面板新建场景，再来添加钉点。'
       })
-      empty.style.cssText =
-        'padding:16px;background:var(--background-secondary);border-radius:6px;line-height:1.6;'
+      empty.setCssProps({ '--mazi-padding': '16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-line-height': '1.6' })
+      empty.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-line-height')
       const closeBtn = contentEl.createEl('button', { text: '知道了' })
-      closeBtn.style.marginTop = '16px'
+      closeBtn.setCssProps({ '--mazi-margin-top': '16px' })
+      closeBtn.addClass('mazi-v-margin-top')
       closeBtn.addEventListener('click', () => this.close())
       return
     }
@@ -406,13 +421,16 @@ export class MapPinModal extends Modal {
         dropdown.onChange((value) => {
           this.selectedScenePath = value
         })
-        dropdown.selectEl.style.minWidth = '220px'
+        dropdown.selectEl.setCssProps({ '--mazi-min-width': '220px' })
+        dropdown.selectEl.addClass('mazi-v-min-width')
       })
 
     const styleLabel = contentEl.createDiv({ text: '钉点样式' })
-    styleLabel.style.cssText = 'font-weight:500;margin:16px 0 8px;'
+    styleLabel.setCssProps({ '--mazi-font-weight': '500', '--mazi-margin': '16px 0 8px' })
+    styleLabel.addClass('mazi-v-font-weight', 'mazi-v-margin')
     const styleRow = contentEl.createDiv()
-    styleRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;'
+    styleRow.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-flex-wrap': 'wrap' })
+    styleRow.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-flex-wrap')
 
     const styleOptions: Array<{
       value: MapPinStyle
@@ -438,8 +456,8 @@ export class MapPinModal extends Modal {
     }
     for (const option of styleOptions) {
       const btn = styleRow.createEl('button', { text: option.label })
-      btn.style.cssText =
-        'padding:8px 12px;border-radius:6px;border:1px solid var(--background-modifier-border);cursor:pointer;font-size:13px;'
+      btn.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-border-radius': '6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
+      btn.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size')
       btn.addEventListener('click', () => {
         this.pinStyle = option.value
         refreshStyles()
@@ -451,12 +469,12 @@ export class MapPinModal extends Modal {
     const hint = contentEl.createDiv({
       text: '确认后会自动打开地图并保存钉点。钉点会放在现有内容上方，之后可在 Excalidraw 中拖动调整位置；钉点和场景名都带有场景链接。'
     })
-    hint.style.cssText =
-      'margin-top:14px;padding:10px 12px;background:var(--background-secondary);border-radius:6px;color:var(--text-muted);font-size:12px;line-height:1.6;'
+    hint.setCssProps({ '--mazi-margin-top': '14px', '--mazi-padding': '10px 12px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
+    hint.addClass('mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
 
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:18px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '18px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     const cancelBtn = btnRow.createEl('button', { text: '取消' })
     cancelBtn.addEventListener('click', () => this.close())
     const confirmBtn = btnRow.createEl('button', {

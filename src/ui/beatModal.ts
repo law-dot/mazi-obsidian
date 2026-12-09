@@ -29,10 +29,14 @@ export class BeatModal extends Modal {
   onOpen(): void {
     const { contentEl, modalEl } = this
     contentEl.empty()
-    modalEl.style.width = '680px'
-    modalEl.style.maxWidth = '90vw'
-    modalEl.style.maxHeight = '85vh'
-    modalEl.style.overflowY = 'auto'
+    modalEl.setCssProps({ '--mazi-width': '680px' })
+    modalEl.addClass('mazi-v-width')
+    modalEl.setCssProps({ '--mazi-max-width': '90vw' })
+    modalEl.addClass('mazi-v-max-width')
+    modalEl.setCssProps({ '--mazi-max-height': '85vh' })
+    modalEl.addClass('mazi-v-max-height')
+    modalEl.setCssProps({ '--mazi-overflow-y': 'auto' })
+    modalEl.addClass('mazi-v-overflow-y')
 
     const beatHints: Record<string, string> = {
       'opening': '故事的第一个画面。读者第一眼看到的是主角的"日常"还是"困境"？',
@@ -57,28 +61,30 @@ export class BeatModal extends Modal {
     const descSetting = new Setting(contentEl).setName('节拍描述')
     descSetting.infoEl.remove()
     const descControl = descSetting.controlEl
-    descControl.style.cssText = 'width:100%;'
+    descControl.setCssProps({ '--mazi-width': '100%' })
+    descControl.addClass('mazi-v-width')
     const descLabel = contentEl.createDiv()
-    descLabel.style.cssText = 'font-weight:500;font-size:13px;margin-bottom:4px;'
+    descLabel.setCssProps({ '--mazi-font-weight': '500', '--mazi-font-size': '13px', '--mazi-margin-bottom': '4px' })
+    descLabel.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
     descLabel.textContent = '这个节拍在你的故事里具体是什么？'
 
     const ta = contentEl.createEl('textarea')
-    ta.style.cssText =
-      'width:100%;min-height:80px;padding:8px;font-size:13px;line-height:1.6;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--background-primary);color:var(--text-normal);font-family:inherit;resize:vertical;'
+    ta.setCssProps({ '--mazi-width': '100%', '--mazi-min-height': '80px', '--mazi-padding': '8px', '--mazi-font-size': '13px', '--mazi-line-height': '1.6', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)', '--mazi-font-family': 'inherit', '--mazi-resize': 'vertical' })
+    ta.addClass('mazi-v-width', 'mazi-v-min-height', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-line-height', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-family', 'mazi-v-resize')
     ta.value = this.descInput
     ta.addEventListener('input', () => (this.descInput = ta.value))
 
     // 永久提示行：默认节拍定义
     const defaultHint = contentEl.createDiv()
-    defaultHint.style.cssText =
-      'font-size:11px;color:var(--text-faint);margin-top:4px;padding:4px 8px;background:var(--background-secondary);border-left:2px solid var(--interactive-accent-hover);border-radius:0 4px 4px 0;line-height:1.5;'
+    defaultHint.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '4px', '--mazi-padding': '4px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-left': '2px solid var(--interactive-accent-hover)', '--mazi-border-radius': '0 4px 4px 0', '--mazi-line-height': '1.5' })
+    defaultHint.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-left', 'mazi-v-border-radius', 'mazi-v-line-height')
     defaultHint.createEl('strong', { text: '📖 这个节拍通常：' })
     defaultHint.createEl('span', { text: this.beatDef.defaultDesc })
 
     if (hint) {
       const extra = contentEl.createDiv()
-      extra.style.cssText =
-        'font-size:11px;color:var(--text-muted);margin-top:2px;padding:2px 8px;line-height:1.5;'
+      extra.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px', '--mazi-padding': '2px 8px', '--mazi-line-height': '1.5' })
+      extra.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-line-height')
       extra.createEl('strong', { text: '💡 写作提示：' })
       extra.createEl('span', { text: hint })
     }
@@ -118,14 +124,15 @@ export class BeatModal extends Modal {
         ta.setValue(this.notesInput)
           .onChange((v) => (this.notesInput = v))
           .setPlaceholder('可选')
-        ta.inputEl.style.cssText = 'width:100%;min-height:80px;'
+        ta.inputEl.setCssProps({ '--mazi-width': '100%', '--mazi-min-height': '80px' })
+        ta.inputEl.addClass('mazi-v-width', 'mazi-v-min-height')
       }
     )
 
     // 按钮
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow.createEl('button', { text: '取消' }).addEventListener('click', () =>
       this.close()
     )

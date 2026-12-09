@@ -33,7 +33,8 @@ export class WritingContextBar {
 
   async update(): Promise<void> {
     if (!this.enabled()) {
-      this.el.style.display = 'none'
+      this.el.setCssProps({ '--mazi-display': 'none' })
+      this.el.addClass('mazi-v-display')
       return
     }
 

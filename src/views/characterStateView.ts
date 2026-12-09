@@ -59,19 +59,21 @@ export class CharacterStateView extends ItemView {
   render(): void {
     const container = this.containerEl.children[1] as HTMLElement
     container.empty()
-    container.style.cssText =
-      'display:flex;flex-direction:column;height:100%;min-height:0;'
+    container.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-min-height': '0' })
+    container.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-min-height')
 
     // 顶栏
     const toolbar = container.createDiv()
-    toolbar.style.cssText =
-      'display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);align-items:center;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items')
 
     const title = toolbar.createEl('strong', { text: '📈 角色状态' })
-    title.style.cssText = 'font-size:16px;margin-right:auto;'
+    title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
+    title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
     const addBtn = toolbar.createEl('button', { text: '＋ 记录状态' })
-    addBtn.style.cssText = 'padding:4px 12px;font-size:13px;'
+    addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
+    addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () =>
       new CharacterStateModal(
         this.app,
@@ -84,20 +86,20 @@ export class CharacterStateView extends ItemView {
 
     // 筛选行
     const filterRow = container.createDiv()
-    filterRow.style.cssText =
-      'padding:8px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--background-modifier-border);flex-wrap:wrap;'
+    filterRow.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-align-items': 'center', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-flex-wrap': 'wrap' })
+    filterRow.addClass('mazi-v-padding', 'mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-border-bottom', 'mazi-v-flex-wrap')
 
     this.charSelect = filterRow.createEl('select')
-    this.charSelect.style.cssText =
-      'padding:6px 8px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:13px;min-width:140px;'
+    this.charSelect.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px', '--mazi-min-width': '140px' })
+    this.charSelect.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-min-width')
     this.charSelect.addEventListener('change', () => {
       this.selectedCharacter = this.charSelect.value
       this.refreshBody()
     })
 
     this.typeSelect = filterRow.createEl('select')
-    this.typeSelect.style.cssText =
-      'padding:6px 8px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:13px;'
+    this.typeSelect.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
+    this.typeSelect.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.typeSelect.addEventListener('change', () => {
       this.typeFilter = (this.typeSelect.value as StateType) || ''
       this.refreshBody()
@@ -107,8 +109,8 @@ export class CharacterStateView extends ItemView {
       type: 'search',
       placeholder: '🔍 搜索状态/章节'
     })
-    this.searchInput.style.cssText =
-      'flex:1;min-width:140px;padding:6px 10px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:13px;'
+    this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '140px', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
+    this.searchInput.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.searchInput.addEventListener('input', () => {
       this.searchQuery = this.searchInput.value.trim().toLowerCase()
       this.refreshBody()
@@ -116,7 +118,8 @@ export class CharacterStateView extends ItemView {
 
     // 主体
     this.bodyEl = container.createDiv()
-    this.bodyEl.style.cssText = 'flex:1;min-height:0;overflow:auto;'
+    this.bodyEl.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'auto' })
+    this.bodyEl.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow')
 
     // 监听角色状态文件变化
     this.registerEvent(
@@ -194,8 +197,8 @@ export class CharacterStateView extends ItemView {
 
     if (list.length === 0) {
       const empty = this.bodyEl.createDiv()
-      empty.style.cssText =
-        'text-align:center;color:var(--text-muted);padding:40px 20px;font-size:14px;white-space:pre-line;'
+      empty.setCssProps({ '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-padding': '40px 20px', '--mazi-font-size': '14px', '--mazi-white-space': 'pre-line' })
+      empty.addClass('mazi-v-text-align', 'mazi-v-color', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-white-space')
       empty.textContent =
         this.entries.length === 0
           ? '📈 还没有状态记录\n点「＋ 记录状态」开始追踪角色的成长轨迹'
@@ -230,18 +233,20 @@ export class CharacterStateView extends ItemView {
     })
 
     const grid = this.bodyEl.createDiv()
-    grid.style.cssText =
-      'display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:12px;'
+    grid.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(auto-fill,minmax(280px,1fr))', '--mazi-gap': '12px', '--mazi-padding': '12px' })
+    grid.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-padding')
 
     for (const [name, arr] of sorted) {
       const card = grid.createDiv()
-      card.style.cssText =
-        'padding:12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);cursor:pointer;transition:border-color 120ms;'
+      card.setCssProps({ '--mazi-padding': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-cursor': 'pointer', '--mazi-transition': 'border-color 120ms' })
+      card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-transition')
       card.addEventListener('mouseenter', () => {
-        card.style.borderColor = 'var(--interactive-accent)'
+        card.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' })
+        card.addClass('mazi-v-border-color')
       })
       card.addEventListener('mouseleave', () => {
-        card.style.borderColor = 'var(--background-modifier-border)'
+        card.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' })
+        card.addClass('mazi-v-border-color')
       })
       card.addEventListener('click', () => {
         this.selectedCharacter = name
@@ -250,29 +255,30 @@ export class CharacterStateView extends ItemView {
       })
 
       const head = card.createDiv()
-      head.style.cssText =
-        'display:flex;align-items:center;gap:6px;margin-bottom:8px;'
-      head.createEl('strong', { text: `👤 ${name}` }).style.cssText =
-        'font-size:14px;'
+      head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '8px' })
+      head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
+      head.createEl('strong', { text: `👤 ${name}` }).setCssProps({ '--mazi-font-size': '14px' })
+      head.createEl('strong', { text: `👤 ${name}` }).addClass('mazi-v-font-size')
       const spacer = head.createDiv()
-      spacer.style.cssText = 'flex:1;'
-      spacer.createEl('span', { text: `${arr.length} 条` }).style.cssText =
-        'font-size:11px;color:var(--text-faint);'
+      spacer.setCssProps({ '--mazi-flex': '1' })
+      spacer.addClass('mazi-v-flex')
+      spacer.createEl('span', { text: `${arr.length} 条` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+      spacer.createEl('span', { text: `${arr.length} 条` }).addClass('mazi-v-font-size', 'mazi-v-color')
 
       // 最新 3 条
       for (const e of arr.slice(0, 3)) {
         const row = card.createDiv()
-        row.style.cssText =
-          'display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px;'
+        row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '6px', '--mazi-align-items': 'center', '--mazi-font-size': '12px', '--mazi-margin-top': '4px' })
+        row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-font-size', 'mazi-v-margin-top')
         const color = STATE_TYPE_COLORS[e.type]
         row.createDiv().style.cssText = `width:6px;height:6px;border-radius:50%;background:${color};flex-shrink:0;`
         row.createEl('span', { text: e.type }).style.cssText = `color:${color};font-size:11px;flex-shrink:0;`
-        row.createEl('span', { text: e.value }).style.cssText =
-          'color:var(--text-muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+        row.createEl('span', { text: e.value }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+        row.createEl('span', { text: e.value }).addClass('mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
       }
       if (arr.length > 3) {
-        card.createEl('div', { text: `查看全部 ${arr.length} 条 →` }).style.cssText =
-          'font-size:11px;color:var(--text-faint);margin-top:6px;text-align:right;'
+        card.createEl('div', { text: `查看全部 ${arr.length} 条 →` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '6px', '--mazi-text-align': 'right' })
+        card.createEl('div', { text: `查看全部 ${arr.length} 条 →` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-text-align')
       }
     }
   }
@@ -282,16 +288,18 @@ export class CharacterStateView extends ItemView {
     const sorted = [...list].sort((a, b) => a.chapterOrder - b.chapterOrder)
 
     const wrapper = this.bodyEl.createDiv()
-    wrapper.style.cssText = 'padding:16px 20px;position:relative;'
+    wrapper.setCssProps({ '--mazi-padding': '16px 20px', '--mazi-position': 'relative' })
+    wrapper.addClass('mazi-v-padding', 'mazi-v-position')
 
     // 中轴线
     const line = wrapper.createDiv()
-    line.style.cssText =
-      'position:absolute;left:24px;top:0;bottom:0;width:2px;background:var(--background-modifier-border-hover);'
+    line.setCssProps({ '--mazi-position': 'absolute', '--mazi-left': '24px', '--mazi-top': '0', '--mazi-bottom': '0', '--mazi-width': '2px', '--mazi-background': 'var(--background-modifier-border-hover)' })
+    line.addClass('mazi-v-position', 'mazi-v-left', 'mazi-v-top', 'mazi-v-bottom', 'mazi-v-width', 'mazi-v-background')
 
     for (const e of sorted) {
       const item = wrapper.createDiv()
-      item.style.cssText = 'position:relative;margin-bottom:14px;padding-left:40px;'
+      item.setCssProps({ '--mazi-position': 'relative', '--mazi-margin-bottom': '14px', '--mazi-padding-left': '40px' })
+      item.addClass('mazi-v-position', 'mazi-v-margin-bottom', 'mazi-v-padding-left')
 
       // 圆点
       const color = STATE_TYPE_COLORS[e.type]
@@ -300,47 +308,48 @@ export class CharacterStateView extends ItemView {
 
       // 卡片
       const card = item.createDiv()
-      card.style.cssText =
-        'padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);'
+      card.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)' })
+      card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background')
       card.addEventListener('contextmenu', (ev) => {
         ev.preventDefault()
         this.showContext(e, ev)
       })
 
       const head = card.createDiv()
-      head.style.cssText =
-        'display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;'
-      head.createEl('span', { text: e.chapter || `顺序 ${e.chapterOrder}` }).style.cssText =
-        'font-size:11px;color:var(--text-faint);'
+      head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-bottom': '4px', '--mazi-flex-wrap': 'wrap' })
+      head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom', 'mazi-v-flex-wrap')
+      head.createEl('span', { text: e.chapter || `顺序 ${e.chapterOrder}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+      head.createEl('span', { text: e.chapter || `顺序 ${e.chapterOrder}` }).addClass('mazi-v-font-size', 'mazi-v-color')
       const typeTag = head.createEl('span', { text: e.type })
       typeTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;`
       const spacer = head.createDiv()
-      spacer.style.cssText = 'flex:1;'
+      spacer.setCssProps({ '--mazi-flex': '1' })
+      spacer.addClass('mazi-v-flex')
 
       // 操作按钮
       const editBtn = spacer.createEl('button', { text: '✎' })
-      editBtn.style.cssText =
-        'border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:13px;padding:0 4px;'
+      editBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-padding': '0 4px' })
+      editBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding')
       editBtn.addEventListener('click', () => this.openModal(e))
       const delBtn = spacer.createEl('button', { text: '🗑' })
-      delBtn.style.cssText =
-        'border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:13px;padding:0 4px;margin-left:4px;'
+      delBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-padding': '0 4px', '--mazi-margin-left': '4px' })
+      delBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding', 'mazi-v-margin-left')
       delBtn.addEventListener('click', () => this.confirmDelete(e))
 
-      card.createEl('div', { text: e.value }).style.cssText =
-        'font-size:13px;color:var(--text-normal);'
+      card.createEl('div', { text: e.value }).setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)' })
+      card.createEl('div', { text: e.value }).addClass('mazi-v-font-size', 'mazi-v-color')
       if (e.note) {
-        card.createEl('div', { text: e.note }).style.cssText =
-          'font-size:12px;color:var(--text-muted);margin-top:4px;white-space:pre-wrap;'
+        card.createEl('div', { text: e.note }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '4px', '--mazi-white-space': 'pre-wrap' })
+        card.createEl('div', { text: e.note }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-white-space')
       }
     }
 
     // 末尾：当前状态汇总
     const summaryCard = wrapper.createDiv()
-    summaryCard.style.cssText =
-      'margin-left:40px;margin-top:20px;padding:12px;border:1px dashed var(--background-modifier-border-hover);border-radius:6px;background:var(--background-primary-alt);'
-    summaryCard.createEl('div', { text: '📌 最新状态汇总（按类型各取一条）' }).style.cssText =
-      'font-size:12px;color:var(--text-muted);margin-bottom:8px;'
+    summaryCard.setCssProps({ '--mazi-margin-left': '40px', '--mazi-margin-top': '20px', '--mazi-padding': '12px', '--mazi-border': '1px dashed var(--background-modifier-border-hover)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary-alt)' })
+    summaryCard.addClass('mazi-v-margin-left', 'mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background')
+    summaryCard.createEl('div', { text: '📌 最新状态汇总（按类型各取一条）' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
+    summaryCard.createEl('div', { text: '📌 最新状态汇总（按类型各取一条）' }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
 
     const latestByType = new Map<StateType, CharacterState>()
     for (const e of sorted) latestByType.set(e.type, e)
@@ -350,12 +359,13 @@ export class CharacterStateView extends ItemView {
       if (!e) continue
       const color = STATE_TYPE_COLORS[type]
       const row = summaryCard.createDiv()
-      row.style.cssText = 'display:flex;gap:8px;font-size:12px;margin-top:4px;'
+      row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-font-size': '12px', '--mazi-margin-top': '4px' })
+      row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-font-size', 'mazi-v-margin-top')
       row.createEl('span', { text: type }).style.cssText = `color:${color};min-width:36px;`
-      row.createEl('span', { text: e.value }).style.cssText =
-        'color:var(--text-normal);flex:1;'
-      row.createEl('span', { text: e.chapter }).style.cssText =
-        'color:var(--text-faint);font-size:11px;'
+      row.createEl('span', { text: e.value }).setCssProps({ '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1' })
+      row.createEl('span', { text: e.value }).addClass('mazi-v-color', 'mazi-v-flex')
+      row.createEl('span', { text: e.chapter }).setCssProps({ '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '11px' })
+      row.createEl('span', { text: e.chapter }).addClass('mazi-v-color', 'mazi-v-font-size')
     }
   }
 

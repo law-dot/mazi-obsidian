@@ -36,7 +36,8 @@ export class CharacterStateModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '480px'
+    contentEl.setCssProps({ '--mazi-min-width': '480px' })
+    contentEl.addClass('mazi-v-min-width')
 
     // 已建立的章节（章节与大纲同名联动，列章节即可覆盖两者）
     let chapters: ChapterMeta[] = []
@@ -113,8 +114,8 @@ export class CharacterStateModal extends Modal {
       })
 
     const btnRow = contentEl.createDiv({ cls: 'mazi-btn-row' })
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())
@@ -157,7 +158,8 @@ export class CharacterStateModal extends Modal {
   /** 多行输入框：自动换行 + 高度随内容增长（setValue 不触发 input，首帧手动撑开） */
   private attachAutoGrow(area: HTMLTextAreaElement): void {
     const resize = () => {
-      area.style.height = 'auto'
+      area.setCssProps({ '--mazi-height': 'auto' })
+      area.addClass('mazi-v-height')
       area.style.height = `${area.scrollHeight}px`
     }
     area.addEventListener('input', resize)

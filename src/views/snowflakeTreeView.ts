@@ -286,8 +286,10 @@ export class SnowflakeTreeView extends ItemView {
     host.style.height = `${layout.height}px`
 
     if (present.length === 0) {
-      host.style.width = '100%'
-      host.style.height = '100%'
+      host.setCssProps({ '--mazi-width': '100%' })
+      host.addClass('mazi-v-width')
+      host.setCssProps({ '--mazi-height': '100%' })
+      host.addClass('mazi-v-height')
       this.scale = 1
       this.panX = 0
       this.panY = 0

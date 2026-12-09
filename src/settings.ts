@@ -920,7 +920,8 @@ export class MaziSettingTab extends PluginSettingTab {
       .setName('API 地址')
       .setDesc('OpenAI 兼容端点，例如 https://open.bigmodel.cn/api/paas/v4（可不带 /chat/completions）。')
       .addText((text) => {
-        text.inputEl.style.width = '320px'
+        text.inputEl.setCssProps({ '--mazi-width': '320px' })
+        text.inputEl.addClass('mazi-v-width')
         text
           .setPlaceholder('https://open.bigmodel.cn/api/paas/v4')
           .setValue(this.plugin.data.settings.aiBaseUrl)
@@ -951,7 +952,8 @@ export class MaziSettingTab extends PluginSettingTab {
       )
       .addText((text) => {
         text.inputEl.type = 'password'
-        text.inputEl.style.width = '260px'
+        text.inputEl.setCssProps({ '--mazi-width': '260px' })
+        text.inputEl.addClass('mazi-v-width')
         text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
         text.inputEl.dataset.maziAiKey = '1'
       })
@@ -992,7 +994,8 @@ export class MaziSettingTab extends PluginSettingTab {
       })
       .addText((text) => {
         text.inputEl.type = 'number'
-        text.inputEl.style.width = '90px'
+        text.inputEl.setCssProps({ '--mazi-width': '90px' })
+        text.inputEl.addClass('mazi-v-width')
         text.setPlaceholder('1800')
         text.setValue(String(this.plugin.data.settings.aiMaxOutputTokens))
         text.onChange(async (value) => {
@@ -1077,7 +1080,8 @@ export class MaziSettingTab extends PluginSettingTab {
       .setName('记忆文件路径')
       .setDesc('库内相对路径，默认 <系统数据目录>/AI数据/AI记忆.md（留空即跟随系统数据目录）；也可以指向你自己的长期设定笔记。')
       .addText((text) => {
-        text.inputEl.style.width = '240px'
+        text.inputEl.setCssProps({ '--mazi-width': '240px' })
+        text.inputEl.addClass('mazi-v-width')
         const sysRoot = (this.plugin.data.settings.systemRoot || '').trim()
         const defaultPath = sysRoot ? `${sysRoot}/AI数据/AI记忆.md` : 'AI数据/AI记忆.md'
         text.setPlaceholder(defaultPath)
@@ -1209,7 +1213,8 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc('只在引擎选 Tavily 时需要。Key 存 SecretStorage，不写进 data.json；已保存则留空。')
       .addText((text) => {
         text.inputEl.type = 'password'
-        text.inputEl.style.width = '260px'
+        text.inputEl.setCssProps({ '--mazi-width': '260px' })
+        text.inputEl.addClass('mazi-v-width')
         text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
         text.inputEl.dataset.maziTavilyKey = '1'
       })
@@ -1241,7 +1246,8 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc('只在引擎选博查时需要。Key 存 SecretStorage，不写进 data.json；已保存则留空。')
       .addText((text) => {
         text.inputEl.type = 'password'
-        text.inputEl.style.width = '260px'
+        text.inputEl.setCssProps({ '--mazi-width': '260px' })
+        text.inputEl.addClass('mazi-v-width')
         text.setPlaceholder('粘贴 Key 后点右侧按钮保存')
         text.inputEl.dataset.maziBochaKey = '1'
       })

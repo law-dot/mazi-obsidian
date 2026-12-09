@@ -45,7 +45,8 @@ export class OrgChartView extends ItemView {
 
   private handleMouseUp = (): void => {
     this.dragging = false
-    if (this.canvas) this.canvas.style.cursor = 'grab'
+    if (this.canvas) this.canvas.setCssProps({ '--mazi-cursor': 'grab' })
+    this.canvas.addClass('mazi-v-cursor')
     this.dragStart = null
   }
 
@@ -74,64 +75,77 @@ export class OrgChartView extends ItemView {
   render(): void {
     const container = this.containerEl.children[1] as HTMLElement
     container.empty()
-    container.style.cssText = 'display:flex;flex-direction:column;height:100%;min-height:0;background:var(--background-primary);'
+    container.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-min-height': '0', '--mazi-background': 'var(--background-primary)' })
+    container.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-min-height', 'mazi-v-background')
 
     // 工具栏
     const toolbar = container.createDiv()
-    toolbar.style.cssText = 'display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--background-modifier-border);align-items:center;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '8px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items')
 
     const title = toolbar.createEl('strong', { text: '🏛 组织架构' })
-    title.style.cssText = 'font-size:15px;margin-right:auto;'
+    title.setCssProps({ '--mazi-font-size': '15px', '--mazi-margin-right': 'auto' })
+    title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
     const refreshBtn = toolbar.createEl('button', { text: '⟳ 刷新' })
-    refreshBtn.style.cssText = 'padding:4px 10px;font-size:13px;'
+    refreshBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
+    refreshBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     refreshBtn.addEventListener('click', async () => {
       await this.loadData()
       this.renderCanvas()
     })
 
     const fitBtn = toolbar.createEl('button', { text: '⊡ 适应窗口' })
-    fitBtn.style.cssText = 'padding:4px 10px;font-size:13px;'
+    fitBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
+    fitBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     fitBtn.addEventListener('click', () => this.fitToView())
 
     const expandBtn = toolbar.createEl('button', { text: '▼ 全部展开' })
-    expandBtn.style.cssText = 'padding:4px 10px;font-size:13px;'
+    expandBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
+    expandBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     expandBtn.addEventListener('click', () => {
       this.layout.forEach((n) => (n.collapsed = false))
       this.renderCanvas()
     })
 
     const collapseBtn = toolbar.createEl('button', { text: '▶ 全部折叠' })
-    collapseBtn.style.cssText = 'padding:4px 10px;font-size:13px;'
+    collapseBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
+    collapseBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     collapseBtn.addEventListener('click', () => {
-      this.layout.forEach((n) => (n.collapsed = n.children.length > 0))
+      this.layout.forEach((n) => (n.collapsed = n.node.children.length > 0))
       this.renderCanvas()
     })
 
     // 画布
     this.canvas = container.createDiv()
-    this.canvas.style.cssText = 'flex:1;min-height:0;overflow:hidden;position:relative;cursor:grab;'
+    this.canvas.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'hidden', '--mazi-position': 'relative', '--mazi-cursor': 'grab' })
+    this.canvas.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-position', 'mazi-v-cursor')
 
     // 背景网格
     const gridBg = this.canvas.createDiv()
-    gridBg.style.cssText = `position:absolute;inset:0;background-image:radial-gradient(circle,var(--background-modifier-border) 1px,transparent 1px);background-size:20px 20px;pointer-events:none;`
+    gridBg.setCssProps({ '--mazi-position': 'absolute', '--mazi-inset': '0', '--mazi-background-image': 'radial-gradient(circle,var(--background-modifier-border) 1px,transparent 1px)', '--mazi-background-size': '20px 20px', '--mazi-pointer-events': 'none' })
+    gridBg.addClass('mazi-v-position', 'mazi-v-inset', 'mazi-v-background-image', 'mazi-v-background-size', 'mazi-v-pointer-events')
 
     // world wrapper（会被 transform 平移缩放）
     this.world = this.canvas.createDiv()
-    this.world.style.cssText = 'position:absolute;top:0;left:0;transform-origin:0 0;'
+    this.world.setCssProps({ '--mazi-position': 'absolute', '--mazi-top': '0', '--mazi-left': '0', '--mazi-transform-origin': '0 0' })
+    this.world.addClass('mazi-v-position', 'mazi-v-top', 'mazi-v-left', 'mazi-v-transform-origin')
 
     this.edgesLayer = document.createElementNS(SVG_NS, 'svg') as SVGSVGElement
-    this.edgesLayer.setAttribute('style', 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:visible;pointer-events:none;')
+    this.edgesLayer.setCssProps({ '--mazi-position': 'absolute', '--mazi-top': '0', '--mazi-left': '0', '--mazi-width': '1px', '--mazi-height': '1px', '--mazi-overflow': 'visible', '--mazi-pointer-events': 'none' })
+    this.edgesLayer.addClass('mazi-v-position', 'mazi-v-top', 'mazi-v-left', 'mazi-v-width', 'mazi-v-height', 'mazi-v-overflow', 'mazi-v-pointer-events')
     this.world.appendChild(this.edgesLayer)
 
     this.nodesContainer = this.world.createDiv()
-    this.nodesContainer.style.cssText = 'position:absolute;top:0;left:0;'
+    this.nodesContainer.setCssProps({ '--mazi-position': 'absolute', '--mazi-top': '0', '--mazi-left': '0' })
+    this.nodesContainer.addClass('mazi-v-position', 'mazi-v-top', 'mazi-v-left')
 
     // 画布交互：平移。全局拖拽监听器交给组件生命周期自动清理，且只注册一次。
     this.registerDomEvent(this.canvas, 'mousedown', (ev) => {
       if ((ev.target as HTMLElement).closest('.mazi-org-node')) return
       this.dragging = true
-      this.canvas.style.cursor = 'grabbing'
+      this.canvas.setCssProps({ '--mazi-cursor': 'grabbing' })
+      this.canvas.addClass('mazi-v-cursor')
       this.dragStart = { x: ev.clientX, y: ev.clientY, tx: this.tx, ty: this.ty }
     })
     if (!this.dragListenersBound) {
@@ -167,17 +181,24 @@ export class OrgChartView extends ItemView {
 
     if (this.roots.length === 0) {
       const empty = this.canvas.createDiv()
-      empty.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:15px;pointer-events:none;'
+      empty.setCssProps({ '--mazi-position': 'absolute', '--mazi-inset': '0', '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '15px', '--mazi-pointer-events': 'none' })
+      empty.addClass('mazi-v-position', 'mazi-v-inset', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-pointer-events')
       empty.textContent = '📖 还没有词条。先在「设定/词条」面板里建一些条目吧。'
       return
     }
 
     // 确保所有 layout 节点都被初始化
+    // 先快照旧的折叠状态（按文件路径），再重建 layout 时回填。
+    // 旧代码先 this.layout=[] 再 find，必然找不到，导致折叠状态每次渲染都丢失。
+    const prevCollapsed = new Map<string, boolean>()
+    for (const n of this.layout) {
+      prevCollapsed.set(n.node.entry.file.path, n.collapsed)
+    }
     this.layout = []
     const initLayout = (roots: TreeNode[], depth: number): LayoutNode[] => {
       return roots.map((node) => {
-        const existing = this.layout.find((l) => l.node.entry.file.path === node.entry.file.path)
-        const collapsed = existing?.collapsed ?? false
+        const path = node.entry.file.path
+        const collapsed = prevCollapsed.get(path) ?? false
         const layoutNode: LayoutNode = {
           node,
           depth,
@@ -256,25 +277,30 @@ export class OrgChartView extends ItemView {
     accentBar.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:4px;background:${accent};`
 
     const inner = node.createDiv()
-    inner.style.cssText = 'padding:6px 8px 6px 12px;height:100%;display:flex;flex-direction:column;justify-content:space-between;'
+    inner.setCssProps({ '--mazi-padding': '6px 8px 6px 12px', '--mazi-height': '100%', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-justify-content': 'space-between' })
+    inner.addClass('mazi-v-padding', 'mazi-v-height', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-justify-content')
 
     const nameEl = inner.createEl('div', { text: entry.name })
-    nameEl.style.cssText = 'font-weight:600;font-size:13px;color:var(--text-normal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    nameEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    nameEl.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
     const catEl = inner.createEl('div', { text: entry.category })
-    catEl.style.cssText = 'font-size:10px;color:var(--text-muted);'
+    catEl.setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-muted)' })
+    catEl.addClass('mazi-v-font-size', 'mazi-v-color')
 
     // 关联角色标签
     if (entry.relatedCharacters.length > 0) {
       const charLine = inner.createEl('div')
-      charLine.style.cssText = 'font-size:10px;color:var(--text-on-accent);background:var(--interactive-accent);padding:0 4px;border-radius:3px;align-self:flex-start;'
+      charLine.setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px', '--mazi-align-self': 'flex-start' })
+      charLine.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-align-self')
       charLine.textContent = '👤 ' + entry.relatedCharacters.join(', ')
     }
 
     // 折叠按钮（有子节点才显示）
     if (ln.node.children.length > 0) {
       const foldBtn = node.createEl('button', { text: ln.collapsed ? '▶' : '▼' })
-      foldBtn.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:11px;'
+      foldBtn.setCssProps({ '--mazi-position': 'absolute', '--mazi-right': '4px', '--mazi-top': '50%', '--mazi-transform': 'translateY(-50%)', '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '11px' })
+      foldBtn.addClass('mazi-v-position', 'mazi-v-right', 'mazi-v-top', 'mazi-v-transform', 'mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size')
       foldBtn.addEventListener('click', (ev) => {
         ev.stopPropagation()
         ln.collapsed = !ln.collapsed
@@ -289,8 +315,10 @@ export class OrgChartView extends ItemView {
     })
 
     // 悬浮高亮
-    node.addEventListener('mouseenter', () => { node.style.borderColor = accent; node.style.transform = 'translateY(-1px)'; })
-    node.addEventListener('mouseleave', () => { node.style.borderColor = 'var(--background-modifier-border)'; node.style.transform = ''; })
+    node.addEventListener('mouseenter', () => { node.style.borderColor = accent; node.setCssProps({ '--mazi-transform': 'translateY(-1px)' })
+    node.addClass('mazi-v-transform'); })
+    node.addEventListener('mouseleave', () => { node.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' })
+    node.addClass('mazi-v-border-color'); node.style.transform = ''; })
   }
 
   private drawEdge(parent: LayoutNode, child: LayoutNode): void {

@@ -63,34 +63,38 @@ export class BeatSheetView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
-    ;(root.parentElement as HTMLElement).style.cssText =
-      'display:flex;flex-direction:column;height:100%;'
-    root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
+    ;(root.parentElement as HTMLElement).setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%' })
+    ;(root.parentElement as HTMLElement).addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height')
+    root.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-padding': '0' })
+    root.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-padding')
 
     // 工具栏
     const toolbar = root.createDiv()
-    toolbar.style.cssText =
-      'display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);flex-wrap:wrap;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-flex-wrap': 'wrap' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-flex-wrap')
 
     this.titleEl = toolbar.createDiv()
-    this.titleEl.style.cssText = 'font-weight:600;font-size:15px;'
+    this.titleEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px' })
+    this.titleEl.addClass('mazi-v-font-weight', 'mazi-v-font-size')
 
     this.scopeEl = toolbar.createEl('span')
-    this.scopeEl.style.cssText =
-      'font-size:11px;padding:2px 8px;border-radius:10px;background:var(--background-secondary);color:var(--text-muted);'
+    this.scopeEl.setCssProps({ '--mazi-font-size': '11px', '--mazi-padding': '2px 8px', '--mazi-border-radius': '10px', '--mazi-background': 'var(--background-secondary)', '--mazi-color': 'var(--text-muted)' })
+    this.scopeEl.addClass('mazi-v-font-size', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
 
     const hint = toolbar.createEl('span', {
       text: '自动感知上下文'
     })
-    hint.style.cssText = 'font-size:11px;color:var(--text-faint);margin-left:auto;'
+    hint.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-left': 'auto' })
+    hint.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-left')
 
     // 顶部汇总
     this.summaryEl = root.createDiv()
-    this.summaryEl.style.cssText =
-      'display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);font-size:12px;'
+    this.summaryEl.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(4,1fr)', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-font-size': '12px' })
+    this.summaryEl.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-font-size')
 
     this.bodyEl = root.createDiv()
-    this.bodyEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:14px;'
+    this.bodyEl.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'auto', '--mazi-padding': '14px' })
+    this.bodyEl.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-padding')
 
     // 监听活动文件变化
     this.registerEvent(
@@ -200,7 +204,10 @@ export class BeatSheetView extends ItemView {
       this.summaryEl.empty()
       this.bodyEl.createDiv({
         text: '找不到这个章节文件。'
-      }).style.cssText = 'padding:24px;color:var(--text-error);'
+      }).setCssProps({ '--mazi-padding': '24px', '--mazi-color': 'var(--text-error)' })
+      this.bodyEl.createDiv({
+        text: '找不到这个章节文件。'
+      }).addClass('mazi-v-padding', 'mazi-v-color')
       return
     }
 
@@ -227,25 +234,30 @@ export class BeatSheetView extends ItemView {
     ]
     for (const c of cards) {
       const card = this.summaryEl.createDiv()
-      card.style.cssText =
-        'background:var(--background-secondary);border-radius:6px;padding:8px 12px;text-align:center;'
-      card.createDiv({ text: c.value }).style.cssText = 'font-weight:700;font-size:16px;'
-      card.createDiv({ text: c.label }).style.cssText =
-        'font-size:11px;color:var(--text-muted);margin-top:2px;'
+      card.setCssProps({ '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-padding': '8px 12px', '--mazi-text-align': 'center' })
+      card.addClass('mazi-v-background', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-text-align')
+      card.createDiv({ text: c.value }).setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px' })
+      card.createDiv({ text: c.value }).addClass('mazi-v-font-weight', 'mazi-v-font-size')
+      card.createDiv({ text: c.label }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
+      card.createDiv({ text: c.label }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     }
 
     // 1. 轻量标签选择器
     const section1 = this.bodyEl.createDiv()
-    section1.style.cssText = 'margin-bottom:20px;'
-    section1.createDiv({ text: '🏷 本章节拍标签' }).style.cssText =
-      'font-weight:600;font-size:13px;margin-bottom:8px;'
+    section1.setCssProps({ '--mazi-margin-bottom': '20px' })
+    section1.addClass('mazi-v-margin-bottom')
+    section1.createDiv({ text: '🏷 本章节拍标签' }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-margin-bottom': '8px' })
+    section1.createDiv({ text: '🏷 本章节拍标签' }).addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
     section1.createDiv({
       text: '点标签切换，选完自动保存到章节属性。可多选。'
-    }).style.cssText = 'font-size:11px;color:var(--text-muted);margin-bottom:8px;'
+    }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
+    section1.createDiv({
+      text: '点标签切换，选完自动保存到章节属性。可多选。'
+    }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
 
     const tagGrid = section1.createDiv()
-    tagGrid.style.cssText =
-      'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;'
+    tagGrid.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-wrap': 'wrap', '--mazi-gap': '6px', '--mazi-margin-bottom': '12px' })
+    tagGrid.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-gap', 'mazi-v-margin-bottom')
     for (const t of CHAPTER_BEAT_TAGS) {
       const active = tags.includes(t.id)
       const btn = tagGrid.createEl('button')
@@ -263,12 +275,13 @@ export class BeatSheetView extends ItemView {
 
     // 自定义标签输入
     const customRow = section1.createDiv()
-    customRow.style.cssText = 'display:flex;gap:6px;'
+    customRow.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '6px' })
+    customRow.addClass('mazi-v-display', 'mazi-v-gap')
     const customInput = customRow.createEl('input') as HTMLInputElement
     customInput.type = 'text'
     customInput.placeholder = '+ 自定义标签（回车添加）'
-    customInput.style.cssText =
-      'flex:1;padding:6px 10px;font-size:12px;border:1px solid var(--background-modifier-border);border-radius:14px;background:var(--background-primary);color:var(--text-normal);'
+    customInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '14px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)' })
+    customInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
     customInput.addEventListener('keydown', async (e) => {
       if (e.key === 'Enter' && customInput.value.trim()) {
         await this.toggleChapterTag(chapterFile, customInput.value.trim(), true)
@@ -279,9 +292,10 @@ export class BeatSheetView extends ItemView {
 
     // 2. 本章对齐到全书级节拍
     const section2 = this.bodyEl.createDiv()
-    section2.style.cssText = 'margin-bottom:20px;'
-    section2.createDiv({ text: '📚 本章在全书节拍里的位置' }).style.cssText =
-      'font-weight:600;font-size:13px;margin-bottom:8px;'
+    section2.setCssProps({ '--mazi-margin-bottom': '20px' })
+    section2.addClass('mazi-v-margin-bottom')
+    section2.createDiv({ text: '📚 本章在全书节拍里的位置' }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-margin-bottom': '8px' })
+    section2.createDiv({ text: '📚 本章在全书节拍里的位置' }).addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
 
     if (bookChapterMap.has(chapterFile.path)) {
       const entry = bookChapterMap.get(chapterFile.path)!
@@ -289,10 +303,13 @@ export class BeatSheetView extends ItemView {
     } else {
       section2.createDiv({
         text: '→ 本章没有在全书级节拍表里关联任何节拍。'
-      }).style.cssText = 'font-size:12px;color:var(--text-muted);margin-bottom:6px;'
+      }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '6px' })
+      section2.createDiv({
+        text: '→ 本章没有在全书级节拍表里关联任何节拍。'
+      }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
       const goBtn = section2.createEl('button', { text: '打开全书级节拍表' })
-      goBtn.style.cssText =
-        'padding:4px 10px;font-size:12px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--background-secondary);cursor:pointer;'
+      goBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-secondary)', '--mazi-cursor': 'pointer' })
+      goBtn.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor')
       goBtn.addEventListener('click', () => {
         void this.app.workspace
           .getRightLeaf(false)!
@@ -303,9 +320,10 @@ export class BeatSheetView extends ItemView {
     // 3. 本章对齐到卷级节拍
     if (scope.volumeBeatFilePath) {
       const section3 = this.bodyEl.createDiv()
-      section3.style.cssText = 'margin-bottom:20px;'
-      section3.createDiv({ text: `📂 本章在「${scope.volume}」卷级节拍里的位置` }).style.cssText =
-        'font-weight:600;font-size:13px;margin-bottom:8px;'
+      section3.setCssProps({ '--mazi-margin-bottom': '20px' })
+      section3.addClass('mazi-v-margin-bottom')
+      section3.createDiv({ text: `📂 本章在「${scope.volume}」卷级节拍里的位置` }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-margin-bottom': '8px' })
+      section3.createDiv({ text: `📂 本章在「${scope.volume}」卷级节拍里的位置` }).addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
 
       if (volChapterMap.has(chapterFile.path)) {
         const entry = volChapterMap.get(chapterFile.path)!
@@ -313,7 +331,10 @@ export class BeatSheetView extends ItemView {
       } else {
         section3.createDiv({
           text: '→ 本章没有在卷级节拍表里关联任何节拍。'
-        }).style.cssText = 'font-size:12px;color:var(--text-muted);'
+        }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
+        section3.createDiv({
+          text: '→ 本章没有在卷级节拍表里关联任何节拍。'
+        }).addClass('mazi-v-font-size', 'mazi-v-color')
       }
     }
   }
@@ -321,8 +342,8 @@ export class BeatSheetView extends ItemView {
   private renderBeatLink(parent: HTMLElement, scopeLabel: string, entry: BeatEntry): void {
     const def = BEAT_DEFINITIONS.find((d) => d.id === entry.id)
     const card = parent.createDiv()
-    card.style.cssText =
-      'padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);margin-bottom:6px;cursor:pointer;'
+    card.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-margin-bottom': '6px', '--mazi-cursor': 'pointer' })
+    card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom', 'mazi-v-cursor')
     card.addEventListener('click', () => {
       const store = new BeatSheetStore(this.app, () => this.plugin.data.settings.beatSheetFile)
       void store.load().then((beats) => {
@@ -344,16 +365,17 @@ export class BeatSheetView extends ItemView {
       })
     })
     const row1 = card.createDiv()
-    row1.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px;'
-    row1.createEl('span', { text: scopeLabel }).style.cssText =
-      'font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(88,166,255,0.2);color:var(--text-muted);'
-    row1.createEl('span', { text: def?.name ?? entry.id }).style.cssText =
-      'font-weight:600;font-size:13px;flex:1;'
-    row1.createEl('span', { text: '✎ 编辑' }).style.cssText =
-      'font-size:11px;color:var(--text-faint);'
+    row1.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
+    row1.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
+    row1.createEl('span', { text: scopeLabel }).setCssProps({ '--mazi-font-size': '10px', '--mazi-padding': '1px 6px', '--mazi-border-radius': '8px', '--mazi-background': 'rgba(88,166,255,0.2)', '--mazi-color': 'var(--text-muted)' })
+    row1.createEl('span', { text: scopeLabel }).addClass('mazi-v-font-size', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
+    row1.createEl('span', { text: def?.name ?? entry.id }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-flex': '1' })
+    row1.createEl('span', { text: def?.name ?? entry.id }).addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
+    row1.createEl('span', { text: '✎ 编辑' }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+    row1.createEl('span', { text: '✎ 编辑' }).addClass('mazi-v-font-size', 'mazi-v-color')
     if (entry.description) {
-      card.createDiv({ text: entry.description }).style.cssText =
-        'font-size:12px;color:var(--text-muted);line-height:1.5;'
+      card.createDiv({ text: entry.description }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5' })
+      card.createDiv({ text: entry.description }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height')
     }
   }
 
@@ -464,17 +486,18 @@ export class BeatSheetView extends ItemView {
           ]
     for (const c of cards) {
       const card = this.summaryEl.createDiv()
-      card.style.cssText =
-        'background:var(--background-secondary);border-radius:6px;padding:8px 12px;text-align:center;'
-      card.createDiv({ text: c.value }).style.cssText = 'font-weight:700;font-size:16px;'
-      card.createDiv({ text: c.label }).style.cssText =
-        'font-size:11px;color:var(--text-muted);margin-top:2px;'
+      card.setCssProps({ '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-padding': '8px 12px', '--mazi-text-align': 'center' })
+      card.addClass('mazi-v-background', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-text-align')
+      card.createDiv({ text: c.value }).setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px' })
+      card.createDiv({ text: c.value }).addClass('mazi-v-font-weight', 'mazi-v-font-size')
+      card.createDiv({ text: c.label }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
+      card.createDiv({ text: c.label }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     }
 
     // 层级提示
     const tips = this.bodyEl.createDiv()
-    tips.style.cssText =
-      'font-size:11px;color:var(--text-faint);padding:4px 8px;margin-bottom:10px;background:var(--background-secondary);border-radius:4px;'
+    tips.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-padding': '4px 8px', '--mazi-margin-bottom': '10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '4px' })
+    tips.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-padding', 'mazi-v-margin-bottom', 'mazi-v-background', 'mazi-v-border-radius')
     tips.textContent =
       scope.level === 'volume'
         ? `💡 本卷共 ${visibleChapters.length} 章。卷级节拍可以关联本卷具体章节，全书级关联关键章节或关键卷。`
@@ -484,29 +507,31 @@ export class BeatSheetView extends ItemView {
     if (visibleChapters.length === 0 && scope.level === 'volume') {
       this.bodyEl.createDiv({
         text: `「${scope.volume}」里还没有章节。先在章节树里新建章节吧。`
-      }).style.cssText =
-        'padding:24px;text-align:center;color:var(--text-muted);'
+      }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
+      this.bodyEl.createDiv({
+        text: `「${scope.volume}」里还没有章节。先在章节树里新建章节吧。`
+      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
       return
     }
 
     // 三幕分组
     for (let act = 1; act <= 3; act++) {
       const actHeader = this.bodyEl.createDiv()
-      actHeader.style.cssText =
-        'display:flex;align-items:center;gap:10px;margin:16px 0 8px;padding:6px 10px;background:var(--background-secondary);border-radius:4px;'
+      actHeader.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-margin': '16px 0 8px', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '4px' })
+      actHeader.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius')
       const bar = actHeader.createDiv()
       bar.style.cssText = `width:3px;height:18px;border-radius:2px;background:${
         act === 1 ? '#58a6ff' : act === 2 ? '#f78166' : '#3fb950'
       };`
-      actHeader.createDiv({ text: ACT_NAMES[act] }).style.cssText =
-        'font-weight:600;font-size:13px;'
+      actHeader.createDiv({ text: ACT_NAMES[act] }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px' })
+      actHeader.createDiv({ text: ACT_NAMES[act] }).addClass('mazi-v-font-weight', 'mazi-v-font-size')
       const actBeatCount = BEAT_DEFINITIONS.filter((b) => b.act === act).length
-      actHeader.createDiv({ text: `${actBeatCount} 个节拍` }).style.cssText =
-        'font-size:11px;color:var(--text-faint);'
+      actHeader.createDiv({ text: `${actBeatCount} 个节拍` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+      actHeader.createDiv({ text: `${actBeatCount} 个节拍` }).addClass('mazi-v-font-size', 'mazi-v-color')
 
       const actGrid = this.bodyEl.createDiv()
-      actGrid.style.cssText =
-        'display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-bottom:8px;'
+      actGrid.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(auto-fill,minmax(280px,1fr))', '--mazi-gap': '8px', '--mazi-margin-bottom': '8px' })
+      actGrid.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-margin-bottom')
 
       for (const def of BEAT_DEFINITIONS.filter((b) => b.act === act)) {
         const entry = beatMap.get(def.id) ?? {
@@ -527,9 +552,9 @@ export class BeatSheetView extends ItemView {
     scopeChapters: ChapterItem[]
   ): void {
     const card = parent.createDiv()
-    card.style.cssText =
-      'padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-primary);cursor:pointer;transition:box-shadow 0.15s;'
-    card.addEventListener('mouseenter', () => (card.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'))
+    card.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary)', '--mazi-cursor': 'pointer', '--mazi-transition': 'box-shadow 0.15s' })
+    card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-transition')
+    card.addEventListener('mouseenter', () => ((card.setCssProps({ '--mazi-box-shadow': '0 2px 8px rgba(0,0,0,0.08)' }), card.addClass('mazi-v-box-shadow'))))
     card.addEventListener('mouseleave', () => (card.style.boxShadow = ''))
     card.addEventListener('click', () => {
       const store = new BeatSheetStore(this.app, () =>
@@ -547,7 +572,8 @@ export class BeatSheetView extends ItemView {
     })
 
     const header = card.createDiv()
-    header.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px;'
+    header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
+    header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     const num = header.createEl('span', {
       text: `#${BEAT_DEFINITIONS.findIndex((b) => b.id === def.id) + 1}`
     })
@@ -558,16 +584,18 @@ export class BeatSheetView extends ItemView {
           ? 'rgba(247,129,102,0.2)'
           : 'rgba(63,185,80,0.2)'
     };color:var(--text-muted);font-weight:600;`
-    header.createEl('span', { text: def.name }).style.cssText =
-      'font-weight:600;font-size:13px;flex:1;'
+    header.createEl('span', { text: def.name }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-flex': '1' })
+    header.createEl('span', { text: def.name }).addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
     if (entry.chapterName) {
       const chRow = card.createDiv()
-      chRow.style.cssText =
-        'display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11px;'
-      chRow.createEl('span', { text: '📍' }).style.color = 'var(--text-faint)'
+      chRow.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px', '--mazi-font-size': '11px' })
+      chRow.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom', 'mazi-v-font-size')
+      chRow.createEl('span', { text: '📍' }).setCssProps({ '--mazi-color': 'var(--text-faint)' })
+      chRow.createEl('span', { text: '📍' }).addClass('mazi-v-color')
       const chLink = chRow.createEl('span', { text: entry.chapterName })
-      chLink.style.cssText = 'color:var(--interactive-accent);cursor:pointer;'
+      chLink.setCssProps({ '--mazi-color': 'var(--interactive-accent)', '--mazi-cursor': 'pointer' })
+      chLink.addClass('mazi-v-color', 'mazi-v-cursor')
       chLink.addEventListener('click', (e) => {
         e.stopPropagation()
         if (entry.chapterPath) {
@@ -577,24 +605,25 @@ export class BeatSheetView extends ItemView {
       })
       const ch = scopeChapters.find((c) => c.path === entry.chapterPath)
       if (ch && ch.wordCount > 0) {
-        chRow.createEl('span', { text: `${ch.wordCount.toLocaleString()} 字` }).style.cssText =
-          'color:var(--text-faint);margin-left:auto;'
+        chRow.createEl('span', { text: `${ch.wordCount.toLocaleString()} 字` }).setCssProps({ '--mazi-color': 'var(--text-faint)', '--mazi-margin-left': 'auto' })
+        chRow.createEl('span', { text: `${ch.wordCount.toLocaleString()} 字` }).addClass('mazi-v-color', 'mazi-v-margin-left')
       }
     } else {
       const noCh = card.createDiv()
-      noCh.style.cssText =
-        'font-size:11px;color:var(--text-faint);margin-bottom:4px;font-style:italic;'
+      noCh.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '4px', '--mazi-font-style': 'italic' })
+      noCh.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom', 'mazi-v-font-style')
       noCh.textContent = '未关联章节 · 点击编辑'
     }
 
     const desc = card.createDiv()
-    desc.style.cssText = 'font-size:12px;color:var(--text-muted);line-height:1.5;'
+    desc.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5' })
+    desc.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height')
     desc.textContent = entry.description || def.defaultDesc
 
     if (entry.notes) {
       const notes = card.createDiv()
-      notes.style.cssText =
-        'margin-top:6px;padding-top:6px;border-top:1px dashed var(--background-modifier-border);font-size:11px;color:var(--text-faint);line-height:1.4;'
+      notes.setCssProps({ '--mazi-margin-top': '6px', '--mazi-padding-top': '6px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-line-height': '1.4' })
+      notes.addClass('mazi-v-margin-top', 'mazi-v-padding-top', 'mazi-v-border-top', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height')
       notes.textContent = `💭 ${entry.notes}`
     }
   }

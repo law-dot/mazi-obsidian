@@ -109,24 +109,28 @@ class RenumberBookModal extends Modal {
       mode: RenumberMode
     ) => {
       const card = contentEl.createDiv()
-      card.style.cssText =
-        'border:1px solid var(--background-modifier-border);border-radius:6px;padding:12px;margin-top:10px;cursor:pointer;'
+      card.setCssProps({ '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-padding': '12px', '--mazi-margin-top': '10px', '--mazi-cursor': 'pointer' })
+      card.addClass('mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-margin-top', 'mazi-v-cursor')
       const t = card.createDiv()
       t.textContent = title
-      t.style.cssText = 'font-weight:600;font-size:14px;margin-bottom:4px;'
+      t.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '14px', '--mazi-margin-bottom': '4px' })
+      t.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
       const d = card.createDiv()
       d.textContent = desc
-      d.style.cssText = 'font-size:12px;color:var(--text-muted);line-height:1.5;'
+      d.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5' })
+      d.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height')
       const pick = () => {
         this.close()
         this.onPick(mode)
       }
       card.addEventListener('click', pick)
       card.addEventListener('mouseenter', () => {
-        card.style.background = 'var(--background-modifier-hover)'
+        card.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+        card.addClass('mazi-v-background')
       })
       card.addEventListener('mouseleave', () => {
-        card.style.background = 'none'
+        card.setCssProps({ '--mazi-background': 'none' })
+        card.addClass('mazi-v-background')
       })
       return card
     }
@@ -176,13 +180,15 @@ class NewVolumeModal extends Modal {
       cls: 'mazi-volume-input',
       placeholder: '例如：大赵风云起'
     })
-    input.style.width = '100%'
+    input.setCssProps({ '--mazi-width': '100%' })
+    input.addClass('mazi-v-width')
     input.focus()
 
     // 用户只填标题；序号与「第X卷」按已有卷的最大编号派生，避免跳号时错位
     const nextNum = nextOrder(this.volumes.map((v) => v.name))
     const preview = contentEl.createDiv()
-    preview.style.cssText = 'font-size:12px;color:var(--text-faint);margin-top:4px;'
+    preview.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '4px' })
+    preview.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const updateName = () => {
       const title = input.value.trim()
       this.draftName = formatVolumeName(nextNum, title)
@@ -253,7 +259,8 @@ class NewChapterModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
     titleEl.setText('新建章节')
-    contentEl.style.minWidth = '480px'
+    contentEl.setCssProps({ '--mazi-min-width': '480px' })
+    contentEl.addClass('mazi-v-min-width')
 
     contentEl.createEl('p', {
       cls: 'mazi-muted',
@@ -262,17 +269,20 @@ class NewChapterModal extends Modal {
 
     // 章节名：用户只填标题，序号与「第X章」按卷内已有最大编号派生
     const nameLabel = contentEl.createEl('label', { text: '章节名 *' })
-    nameLabel.style.cssText = 'display:block;font-size:13px;margin-top:8px;margin-bottom:4px;'
+    nameLabel.setCssProps({ '--mazi-display': 'block', '--mazi-font-size': '13px', '--mazi-margin-top': '8px', '--mazi-margin-bottom': '4px' })
+    nameLabel.addClass('mazi-v-display', 'mazi-v-font-size', 'mazi-v-margin-top', 'mazi-v-margin-bottom')
     const nameInput = contentEl.createEl('input', {
       type: 'text',
       cls: 'mazi-chapter-input',
       placeholder: '例如：旧书阁'
     })
-    nameInput.style.cssText = 'width:100%;padding:6px 10px;font-size:14px;'
+    nameInput.setCssProps({ '--mazi-width': '100%', '--mazi-padding': '6px 10px', '--mazi-font-size': '14px' })
+    nameInput.addClass('mazi-v-width', 'mazi-v-padding', 'mazi-v-font-size')
     const nextNum = nextOrder(this.existingChapterNames)
     nameInput.value = '新章节'
     const preview = contentEl.createDiv()
-    preview.style.cssText = 'font-size:12px;color:var(--text-faint);margin-top:4px;'
+    preview.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '4px' })
+    preview.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const updateName = () => {
       const title = nameInput.value.trim() || '新章节'
       this.draft.name = formatChapterName(nextNum, title)
@@ -299,10 +309,12 @@ class NewChapterModal extends Modal {
       initial = ''
     ) => {
       const lbl = contentEl.createEl('label', { text: label })
-      lbl.style.cssText = 'display:block;font-size:13px;margin-top:10px;margin-bottom:4px;'
+      lbl.setCssProps({ '--mazi-display': 'block', '--mazi-font-size': '13px', '--mazi-margin-top': '10px', '--mazi-margin-bottom': '4px' })
+      lbl.addClass('mazi-v-display', 'mazi-v-font-size', 'mazi-v-margin-top', 'mazi-v-margin-bottom')
       const listId = 'mazi-nc-' + Math.random().toString(36).slice(2, 6)
       const input = contentEl.createEl('input', { type: 'text', placeholder })
-      input.style.cssText = 'width:100%;padding:6px 10px;font-size:13px;'
+      input.setCssProps({ '--mazi-width': '100%', '--mazi-padding': '6px 10px', '--mazi-font-size': '13px' })
+      input.addClass('mazi-v-width', 'mazi-v-padding', 'mazi-v-font-size')
       input.setAttribute('list', listId)
       input.value = initial
       input.addEventListener('input', () => onInput(input.value))
@@ -324,13 +336,16 @@ class NewChapterModal extends Modal {
 
     // 本章概要（写进正文的章节设定区块）
     const sumLabel = contentEl.createEl('label', { text: '本章概要（可选，写入章节设定）' })
-    sumLabel.style.cssText = 'display:block;font-size:13px;margin-top:10px;margin-bottom:4px;'
+    sumLabel.setCssProps({ '--mazi-display': 'block', '--mazi-font-size': '13px', '--mazi-margin-top': '10px', '--mazi-margin-bottom': '4px' })
+    sumLabel.addClass('mazi-v-display', 'mazi-v-font-size', 'mazi-v-margin-top', 'mazi-v-margin-bottom')
     const summary = contentEl.createEl('textarea', { placeholder: '一句话概括这一章发生什么' })
-    summary.style.cssText = 'width:100%;padding:6px 10px;font-size:13px;min-height:60px;font-family:inherit;'
+    summary.setCssProps({ '--mazi-width': '100%', '--mazi-padding': '6px 10px', '--mazi-font-size': '13px', '--mazi-min-height': '60px', '--mazi-font-family': 'inherit' })
+    summary.addClass('mazi-v-width', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-min-height', 'mazi-v-font-family')
     summary.addEventListener('input', () => (this.draft.summary = summary.value))
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
-    footer.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;'
+    footer.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '14px' })
+    footer.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     const cancel = footer.createEl('button', { text: '取消' })
     cancel.addEventListener('click', () => this.close())
     const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
@@ -404,8 +419,10 @@ export class ChapterTreeView extends ItemView {
     } catch (err) {
       console.error('[chapter-tree] onOpen FAILED', err)
       const errDiv = this.contentEl.createDiv({ cls: 'mazi-error-panel' })
-      errDiv.style.padding = '20px'
-      errDiv.style.color = 'var(--text-error)'
+      errDiv.setCssProps({ '--mazi-padding': '20px' })
+      errDiv.addClass('mazi-v-padding')
+      errDiv.setCssProps({ '--mazi-color': 'var(--text-error)' })
+      errDiv.addClass('mazi-v-color')
       errDiv.textContent = `章节树加载失败：${(err as Error).message}`
     }
   }
@@ -510,24 +527,31 @@ export class ChapterTreeView extends ItemView {
 
     // 顶部工具栏 —— 全 inline style
     const top = root.createDiv()
-    top.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--background-modifier-border-hover);background:var(--background-secondary);'
+    top.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-padding': '12px 16px', '--mazi-border-bottom': '1px solid var(--background-modifier-border-hover)', '--mazi-background': 'var(--background-secondary)' })
+    top.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-background')
     const title = top.createEl('div')
     title.textContent = '📖 章节树'
-    title.style.cssText = 'font-weight:700;font-size:16px;color:var(--text-normal);'
+    title.setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px', '--mazi-color': 'var(--text-normal)' })
+    title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color')
     const snap = this.plugin.chapterStats.peek()
     if (snap && snap.chapters > 0) {
       const sum = top.createEl('div')
       sum.textContent = `共 ${this.volumes.length} 卷 · ${snap.chapters} 章 · ${snap.words.toLocaleString()} 字`
-      sum.style.cssText = 'font-size:12px;color:var(--text-muted);margin-left:12px;white-space:nowrap;'
+      sum.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-left': '12px', '--mazi-white-space': 'nowrap' })
+      sum.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-left', 'mazi-v-white-space')
     }
     const actions = top.createDiv()
-    actions.style.cssText = 'display:flex;gap:8px;margin-left:auto;'
+    actions.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-margin-left': 'auto' })
+    actions.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-left')
 
     const mkBtn = (text: string): HTMLButtonElement => {
       const b = actions.createEl('button', { text })
-      b.style.cssText = 'padding:6px 14px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--interactive-normal);color:var(--text-normal);cursor:pointer;font-size:14px;'
-      b.addEventListener('mouseenter', () => { b.style.background = 'var(--interactive-hover)' })
-      b.addEventListener('mouseleave', () => { b.style.background = 'var(--interactive-normal)' })
+      b.setCssProps({ '--mazi-padding': '6px 14px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer', '--mazi-font-size': '14px' })
+      b.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
+      b.addEventListener('mouseenter', () => { b.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
+      b.addClass('mazi-v-background') })
+      b.addEventListener('mouseleave', () => { b.setCssProps({ '--mazi-background': 'var(--interactive-normal)' })
+      b.addClass('mazi-v-background') })
       return b
     }
 
@@ -571,17 +595,23 @@ export class ChapterTreeView extends ItemView {
     // 空态
     if (this.volumes.length === 0) {
       const empty = root.createDiv()
-      empty.style.cssText = 'padding:60px 20px;text-align:center;color:var(--text-faint);'
-      empty.createEl('div', { text: '📭 还没有卷' }).style.cssText = 'font-size:18px;margin-bottom:10px;color:var(--text-muted);'
+      empty.setCssProps({ '--mazi-padding': '60px 20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)' })
+      empty.addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
+      empty.createEl('div', { text: '📭 还没有卷' }).setCssProps({ '--mazi-font-size': '18px', '--mazi-margin-bottom': '10px', '--mazi-color': 'var(--text-muted)' })
+      empty.createEl('div', { text: '📭 还没有卷' }).addClass('mazi-v-font-size', 'mazi-v-margin-bottom', 'mazi-v-color')
       empty.createEl('p', {
         text: '点上方「＋ 新建卷」创建第一卷'
-      }).style.cssText = 'font-size:14px;'
+      }).setCssProps({ '--mazi-font-size': '14px' })
+      empty.createEl('p', {
+        text: '点上方「＋ 新建卷」创建第一卷'
+      }).addClass('mazi-v-font-size')
       return
     }
 
     // 卷列表容器
     const list = root.createDiv()
-    list.style.cssText = 'padding:6px 0;'
+    list.setCssProps({ '--mazi-padding': '6px 0' })
+    list.addClass('mazi-v-padding')
     for (const vol of this.volumes) {
       this.renderVolume(list, vol)
     }
@@ -590,7 +620,8 @@ export class ChapterTreeView extends ItemView {
   private renderVolume(parent: HTMLElement, vol: Volume): void {
     const row = parent.createDiv()
     row.draggable = true
-    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 12px;cursor:grab;border-radius:4px;'
+    row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-padding': '6px 12px', '--mazi-cursor': 'grab', '--mazi-border-radius': '4px' })
+    row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-cursor', 'mazi-v-border-radius')
 
     // 卷拖拽排序（整卷移动，章节随卷文件夹一起走，不需要改章节名）
     row.addEventListener('dragstart', (e) => {
@@ -601,11 +632,13 @@ export class ChapterTreeView extends ItemView {
       }
       this.draggedVolume = vol
       this.draggedFile = null
-      row.style.opacity = '0.4'
+      row.setCssProps({ '--mazi-opacity': '0.4' })
+      row.addClass('mazi-v-opacity')
       e.dataTransfer?.setData('text/plain', vol.folder.path)
     })
     row.addEventListener('dragend', () => {
-      row.style.opacity = '1'
+      row.setCssProps({ '--mazi-opacity': '1' })
+      row.addClass('mazi-v-opacity')
       this.clearDropIndicator()
       this.draggedVolume = null
     })
@@ -631,9 +664,12 @@ export class ChapterTreeView extends ItemView {
 
     const collapseBtn = row.createEl('button')
     collapseBtn.textContent = vol.collapsed ? '▶' : '▼'
-    collapseBtn.style.cssText = 'width:22px;height:22px;font-size:11px;background:none;border:none;color:var(--text-faint);cursor:pointer;padding:0;flex-shrink:0;'
-    collapseBtn.addEventListener('mouseenter', () => { collapseBtn.style.color = 'var(--interactive-accent)' })
-    collapseBtn.addEventListener('mouseleave', () => { collapseBtn.style.color = 'var(--text-faint)' })
+    collapseBtn.setCssProps({ '--mazi-width': '22px', '--mazi-height': '22px', '--mazi-font-size': '11px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-flex-shrink': '0' })
+    collapseBtn.addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-flex-shrink')
+    collapseBtn.addEventListener('mouseenter', () => { collapseBtn.setCssProps({ '--mazi-color': 'var(--interactive-accent)' })
+    collapseBtn.addClass('mazi-v-color') })
+    collapseBtn.addEventListener('mouseleave', () => { collapseBtn.setCssProps({ '--mazi-color': 'var(--text-faint)' })
+    collapseBtn.addClass('mazi-v-color') })
     collapseBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       // 同步两处状态：Set 是跨重扫的持久源，vol.collapsed 是本帧渲染依据。
@@ -649,7 +685,8 @@ export class ChapterTreeView extends ItemView {
     const volName = row.createDiv()
     volName.textContent = vol.folder.name
     volName.title = vol.folder.path
-    volName.style.cssText = 'font-weight:600;font-size:15px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    volName.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    volName.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
     const count = row.createDiv()
     const volStat = this.plugin.chapterStats.peek()?.folders.get(vol.folder.path)
@@ -658,15 +695,21 @@ export class ChapterTreeView extends ItemView {
         ? `${vol.chapters.length} 章 · ${volStat.words.toLocaleString()} 字`
         : `${vol.chapters.length} 章`
     count.title = '本卷章节数与总字数'
-    count.style.cssText = 'font-size:13px;color:var(--text-faint);white-space:nowrap;'
+    count.setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-faint)', '--mazi-white-space': 'nowrap' })
+    count.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-white-space')
 
     const mkIconBtn = (emoji: string, title: string, onClick: () => void): HTMLButtonElement => {
       const b = row.createEl('button')
       b.textContent = emoji
       b.title = title
-      b.style.cssText = 'width:26px;height:26px;font-size:14px;background:none;border:none;color:var(--text-muted);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;'
-      b.addEventListener('mouseenter', () => { b.style.color = 'var(--text-normal)'; b.style.background = 'var(--background-modifier-hover)' })
-      b.addEventListener('mouseleave', () => { b.style.color = 'var(--text-muted)'; b.style.background = 'none' })
+      b.setCssProps({ '--mazi-width': '26px', '--mazi-height': '26px', '--mazi-font-size': '14px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-muted)', '--mazi-cursor': 'pointer', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center' })
+      b.addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content')
+      b.addEventListener('mouseenter', () => { b.setCssProps({ '--mazi-color': 'var(--text-normal)' })
+      b.addClass('mazi-v-color'); b.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+      b.addClass('mazi-v-background') })
+      b.addEventListener('mouseleave', () => { b.setCssProps({ '--mazi-color': 'var(--text-muted)' })
+      b.addClass('mazi-v-color'); b.setCssProps({ '--mazi-background': 'none' })
+      b.addClass('mazi-v-background') })
       b.addEventListener('click', (e) => { e.stopPropagation(); onClick() })
       return b
     }
@@ -691,7 +734,8 @@ export class ChapterTreeView extends ItemView {
 
     if (!vol.collapsed) {
       const chList = parent.createDiv()
-      chList.style.cssText = 'position:relative;'
+      chList.setCssProps({ '--mazi-position': 'relative' })
+      chList.addClass('mazi-v-position')
       chList.dataset.volumePath = vol.folder.path
       for (const ch of vol.chapters) {
         this.renderChapter(chList, ch, vol)
@@ -702,17 +746,20 @@ export class ChapterTreeView extends ItemView {
   private renderChapter(parent: HTMLElement, file: TFile, vol: Volume): void {
     const row = parent.createDiv()
     row.draggable = true
-    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 12px 4px 44px;cursor:grab;border-radius:4px;transition:background 120ms;position:relative;'
+    row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-padding': '4px 12px 4px 44px', '--mazi-cursor': 'grab', '--mazi-border-radius': '4px', '--mazi-transition': 'background 120ms', '--mazi-position': 'relative' })
+    row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-cursor', 'mazi-v-border-radius', 'mazi-v-transition', 'mazi-v-position')
 
     // 拖拽事件
     row.addEventListener('dragstart', (e) => {
       this.draggedFile = file
       this.dragSourceVolume = vol
-      row.style.opacity = '0.4'
+      row.setCssProps({ '--mazi-opacity': '0.4' })
+      row.addClass('mazi-v-opacity')
       e.dataTransfer?.setData('text/plain', file.path)
     })
     row.addEventListener('dragend', () => {
-      row.style.opacity = '1'
+      row.setCssProps({ '--mazi-opacity': '1' })
+      row.addClass('mazi-v-opacity')
       this.clearDropIndicator()
       this.draggedFile = null
       this.dragSourceVolume = null
@@ -748,12 +795,14 @@ export class ChapterTreeView extends ItemView {
 
     const bullet = row.createEl('span')
     bullet.textContent = '•'
-    bullet.style.cssText = 'color:var(--background-modifier-border);font-size:11px;width:12px;text-align:center;flex-shrink:0;'
+    bullet.setCssProps({ '--mazi-color': 'var(--background-modifier-border)', '--mazi-font-size': '11px', '--mazi-width': '12px', '--mazi-text-align': 'center', '--mazi-flex-shrink': '0' })
+    bullet.addClass('mazi-v-color', 'mazi-v-font-size', 'mazi-v-width', 'mazi-v-text-align', 'mazi-v-flex-shrink')
 
     const name = row.createDiv()
     name.textContent = file.basename
     name.title = file.path
-    name.style.cssText = 'font-size:14px;color:var(--text-normal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    name.setCssProps({ '--mazi-font-size': '14px', '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    name.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
     name.addEventListener('click', () => {
       void this.app.workspace.getLeaf(false).openFile(file)
     })
@@ -764,7 +813,8 @@ export class ChapterTreeView extends ItemView {
     const storedWc = fm?.[field] as number | undefined
 
     const wcEl = row.createDiv()
-    wcEl.style.cssText = 'font-size:12px;color:var(--text-muted);flex-shrink:0;'
+    wcEl.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-flex-shrink': '0' })
+    wcEl.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex-shrink')
     if (storedWc != null && storedWc > 0) {
       wcEl.textContent = `${storedWc.toLocaleString()} 字`
     } else {
@@ -781,9 +831,14 @@ export class ChapterTreeView extends ItemView {
       // 纯图标按钮补 aria-label，读屏与悬停提示都能说明用途；留 2px 间距降低误触
       b.setAttribute('aria-label', title)
       b.setAttribute('type', 'button')
-      b.style.cssText = 'width:26px;height:26px;margin-left:2px;font-size:13px;background:none;border:none;color:var(--text-faint);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;opacity:0;'
-      b.addEventListener('mouseenter', () => { b.style.color = 'var(--text-normal)'; b.style.background = 'var(--background-modifier-hover)' })
-      b.addEventListener('mouseleave', () => { b.style.color = 'var(--text-faint)'; b.style.background = 'none' })
+      b.setCssProps({ '--mazi-width': '26px', '--mazi-height': '26px', '--mazi-margin-left': '2px', '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0' })
+      b.addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity')
+      b.addEventListener('mouseenter', () => { b.setCssProps({ '--mazi-color': 'var(--text-normal)' })
+      b.addClass('mazi-v-color'); b.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+      b.addClass('mazi-v-background') })
+      b.addEventListener('mouseleave', () => { b.setCssProps({ '--mazi-color': 'var(--text-faint)' })
+      b.addClass('mazi-v-color'); b.setCssProps({ '--mazi-background': 'none' })
+      b.addClass('mazi-v-background') })
       b.addEventListener('click', (e) => { e.stopPropagation(); onClick() })
       return b
     }
@@ -805,20 +860,32 @@ export class ChapterTreeView extends ItemView {
     // hover 效果 + 显示操作按钮
     row.addEventListener('mouseenter', () => {
       // 用主题变量而非硬编码深色，避免浅色主题下 hover 变成突兀的黑块
-      row.style.background = 'var(--background-modifier-hover)'
-      row.style.cursor = 'grab'
-      renameBtn.style.opacity = '1'
-      metaBtn.style.opacity = '1'
-      historyBtn.style.opacity = '1'
-      delBtn.style.opacity = '1'
+      row.setCssProps({ '--mazi-background': 'var(--background-modifier-hover)' })
+      row.addClass('mazi-v-background')
+      row.setCssProps({ '--mazi-cursor': 'grab' })
+      row.addClass('mazi-v-cursor')
+      renameBtn.setCssProps({ '--mazi-opacity': '1' })
+      renameBtn.addClass('mazi-v-opacity')
+      metaBtn.setCssProps({ '--mazi-opacity': '1' })
+      metaBtn.addClass('mazi-v-opacity')
+      historyBtn.setCssProps({ '--mazi-opacity': '1' })
+      historyBtn.addClass('mazi-v-opacity')
+      delBtn.setCssProps({ '--mazi-opacity': '1' })
+      delBtn.addClass('mazi-v-opacity')
     })
     row.addEventListener('mouseleave', () => {
-      row.style.background = 'none'
-      row.style.cursor = 'default'
-      renameBtn.style.opacity = '0'
-      metaBtn.style.opacity = '0'
-      historyBtn.style.opacity = '0'
-      delBtn.style.opacity = '0'
+      row.setCssProps({ '--mazi-background': 'none' })
+      row.addClass('mazi-v-background')
+      row.setCssProps({ '--mazi-cursor': 'default' })
+      row.addClass('mazi-v-cursor')
+      renameBtn.setCssProps({ '--mazi-opacity': '0' })
+      renameBtn.addClass('mazi-v-opacity')
+      metaBtn.setCssProps({ '--mazi-opacity': '0' })
+      metaBtn.addClass('mazi-v-opacity')
+      historyBtn.setCssProps({ '--mazi-opacity': '0' })
+      historyBtn.addClass('mazi-v-opacity')
+      delBtn.setCssProps({ '--mazi-opacity': '0' })
+      delBtn.addClass('mazi-v-opacity')
     })
 
     // 右键菜单：历史版本 / 移到回收站（与 hover 按钮等价，显式入口）
@@ -852,7 +919,8 @@ export class ChapterTreeView extends ItemView {
   private showDropIndicator(parent: HTMLElement, targetRow: HTMLElement, before: boolean): void {
     this.clearDropIndicator()
     const indicator = parent.createDiv()
-    indicator.style.cssText = 'height:3px;background:var(--interactive-accent);border-radius:2px;margin:0 12px;'
+    indicator.setCssProps({ '--mazi-height': '3px', '--mazi-background': 'var(--interactive-accent)', '--mazi-border-radius': '2px', '--mazi-margin': '0 12px' })
+    indicator.addClass('mazi-v-height', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-margin')
     if (before) {
       targetRow.before(indicator)
     } else {

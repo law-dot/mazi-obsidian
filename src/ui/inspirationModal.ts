@@ -21,15 +21,17 @@ export class InspirationModal extends Modal {
   onOpen(): void {
     const { contentEl } = this
     contentEl.empty()
-    contentEl.style.minWidth = '480px'
+    contentEl.setCssProps({ '--mazi-min-width': '480px' })
+    contentEl.addClass('mazi-v-min-width')
 
     // 内容（多行）
     const label = contentEl.createDiv()
-    label.style.cssText = 'font-size:13px;font-weight:500;margin-bottom:6px;'
+    label.setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '500', '--mazi-margin-bottom': '6px' })
+    label.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-margin-bottom')
     label.textContent = '灵感内容'
     const ta = contentEl.createEl('textarea')
-    ta.style.cssText =
-      'width:100%;min-height:140px;padding:8px;font-size:14px;line-height:1.6;resize:vertical;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--background-primary);color:var(--text-normal);font-family:inherit;'
+    ta.setCssProps({ '--mazi-width': '100%', '--mazi-min-height': '140px', '--mazi-padding': '8px', '--mazi-font-size': '14px', '--mazi-line-height': '1.6', '--mazi-resize': 'vertical', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)', '--mazi-font-family': 'inherit' })
+    ta.addClass('mazi-v-width', 'mazi-v-min-height', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-line-height', 'mazi-v-resize', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-family')
     ta.placeholder = '一闪而过的桥段、对话、设定碎片…\n支持多行。'
     ta.value = this.content
     ta.addEventListener('input', () => (this.content = ta.value))
@@ -55,8 +57,8 @@ export class InspirationModal extends Modal {
       )
 
     const btnRow = contentEl.createDiv()
-    btnRow.style.cssText =
-      'display:flex;justify-content:flex-end;gap:8px;margin-top:12px;'
+    btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
+    btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
       .createEl('button', { text: '取消' })
       .addEventListener('click', () => this.close())
@@ -67,7 +69,8 @@ export class InspirationModal extends Modal {
     okBtn.addEventListener('click', () => this.submit())
 
     const tip = contentEl.createDiv()
-    tip.style.cssText = 'margin-top:8px;font-size:12px;color:var(--text-faint);'
+    tip.setCssProps({ '--mazi-margin-top': '8px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
+    tip.addClass('mazi-v-margin-top', 'mazi-v-font-size', 'mazi-v-color')
     tip.textContent = '💡 Cmd/Ctrl + Enter 快速提交'
   }
 

@@ -35,8 +35,10 @@ export class ChapterOutlineModal extends Modal {
     contentEl.empty()
     contentEl.addClass('mazi-chapter-outline-modal')
     // 固定宽度（比角色弹窗更大），配 maxWidth 防止窄屏溢出；固定后输入框不会随窗口抖动
-    this.modalEl.style.width = '760px'
-    this.modalEl.style.maxWidth = '94vw'
+    this.modalEl.setCssProps({ '--mazi-width': '760px' })
+    this.modalEl.addClass('mazi-v-width')
+    this.modalEl.setCssProps({ '--mazi-max-width': '94vw' })
+    this.modalEl.addClass('mazi-v-max-width')
 
     const data = await readChapterOutlineFromVolume(this.app, this.file)
     if (data) this.draft = { ...data }
@@ -136,7 +138,8 @@ export class ChapterOutlineModal extends Modal {
 
   private attachAutoGrow(area: HTMLTextAreaElement): void {
     const resize = () => {
-      area.style.height = 'auto'
+      area.setCssProps({ '--mazi-height': 'auto' })
+      area.addClass('mazi-v-height')
       area.style.height = `${area.scrollHeight}px`
     }
     // 输入时随内容自动增高；setValue 不触发 input，故首帧撑开已有内容，

@@ -476,12 +476,18 @@ export class MapStore {
       }
     }
 
-    // 3. 兜底：普通方式打开并明确告知，不再用定时器模拟切视图
+    // 3. 兜底：普通方式打开。Excalidraw 插件安装后会自行接管 .excalidraw.md，
+    //    延迟核对实际视图类型：若已正确进入绘图视图，不误报；仅当仍是普通笔记时才提示。
     await this.app.workspace.openLinkText(file.path, '', false)
-    new Notice(
-      '未检测到可用的 Excalidraw 接口，地图已按普通笔记打开；可在文件里手动切换为 Excalidraw 视图',
-      6000
-    )
+    window.setTimeout(() => {
+      const viewType = this.app.workspace.activeLeaf?.view?.getViewType?.() ?? ''
+      if (!viewType.toLowerCase().includes('excalidraw')) {
+        new Notice(
+          '未检测到可用的 Excalidraw 接口，地图已按普通笔记打开；可在文件里手动切换为 Excalidraw 视图',
+          6000
+        )
+      }
+    }, 600)
   }
 
   /** 获取 Excalidraw 插件实例（同样是非公开接口，可能为空） */

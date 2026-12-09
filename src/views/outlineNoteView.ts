@@ -421,7 +421,8 @@ export class OutlineNoteView extends ItemView {
     const rect = row.getBoundingClientRect()
     const parent = row.parentElement
     if (!parent) return
-    this.dropHint.style.position = 'fixed'
+    this.dropHint.setCssProps({ '--mazi-position': 'fixed' })
+    this.dropHint.addClass('mazi-v-position')
     this.dropHint.style.left = `${rect.left}px`
     this.dropHint.style.width = `${rect.width}px`
     this.dropHint.style.top = `${before ? rect.top : rect.bottom}px`

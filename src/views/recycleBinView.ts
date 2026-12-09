@@ -28,29 +28,32 @@ export class RecycleBinView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement
     root.empty()
-    ;(root.parentElement as HTMLElement).style.cssText =
-      'display:flex;flex-direction:column;height:100%;'
-    root.style.cssText = 'display:flex;flex-direction:column;height:100%;padding:0;'
+    ;(root.parentElement as HTMLElement).setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%' })
+    ;(root.parentElement as HTMLElement).addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height')
+    root.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-padding': '0' })
+    root.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-padding')
 
     const toolbar = root.createDiv()
-    toolbar.style.cssText =
-      'display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom')
 
     const title = toolbar.createDiv()
     title.textContent = '🗑 章节回收站'
-    title.style.cssText = 'font-weight:600;font-size:15px;flex:1;'
+    title.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-flex': '1' })
+    title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
     const hint = toolbar.createEl('span', { text: '永久保留 · 由你决定何时清理' })
-    hint.style.cssText = 'font-size:11px;color:var(--text-faint);'
+    hint.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+    hint.addClass('mazi-v-font-size', 'mazi-v-color')
 
     const refreshBtn = toolbar.createEl('button', { text: '↻ 刷新' })
-    refreshBtn.style.cssText =
-      'padding:3px 8px;font-size:12px;border:1px solid var(--background-modifier-border);border-radius:4px;background:var(--background-secondary);cursor:pointer;'
+    refreshBtn.setCssProps({ '--mazi-padding': '3px 8px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-secondary)', '--mazi-cursor': 'pointer' })
+    refreshBtn.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor')
     refreshBtn.addEventListener('click', () => void this.renderBody())
 
     const emptyBtn = toolbar.createEl('button', { text: '清空回收站' })
-    emptyBtn.style.cssText =
-      'padding:3px 8px;font-size:12px;border:1px solid var(--background-modifier-border);border-radius:4px;background:transparent;color:var(--text-error);cursor:pointer;'
+    emptyBtn.setCssProps({ '--mazi-padding': '3px 8px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'transparent', '--mazi-color': 'var(--text-error)', '--mazi-cursor': 'pointer' })
+    emptyBtn.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor')
     emptyBtn.addEventListener('click', () => {
       const ok = confirm('确定清空回收站吗？所有章节将被彻底删除，无法恢复。')
       if (!ok) return
@@ -61,11 +64,12 @@ export class RecycleBinView extends ItemView {
     })
 
     this.summaryEl = root.createDiv()
-    this.summaryEl.style.cssText =
-      'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);font-size:12px;'
+    this.summaryEl.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(3,1fr)', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-font-size': '12px' })
+    this.summaryEl.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-font-size')
 
     this.bodyEl = root.createDiv()
-    this.bodyEl.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:12px;'
+    this.bodyEl.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow': 'auto', '--mazi-padding': '12px' })
+    this.bodyEl.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow', 'mazi-v-padding')
 
     const binRoot = this.plugin.data.settings.recycleBinRoot || '小说/回收站'
     this.registerEvent(
@@ -113,19 +117,21 @@ export class RecycleBinView extends ItemView {
     ]
     for (const c of cards) {
       const card = this.summaryEl.createDiv()
-      card.style.cssText =
-        'background:var(--background-secondary);border-radius:6px;padding:8px 12px;text-align:center;'
-      card.createDiv({ text: c.value }).style.cssText =
-        'font-weight:700;font-size:16px;'
-      card.createDiv({ text: c.label }).style.cssText =
-        'font-size:11px;color:var(--text-muted);margin-top:2px;'
+      card.setCssProps({ '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-padding': '8px 12px', '--mazi-text-align': 'center' })
+      card.addClass('mazi-v-background', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-text-align')
+      card.createDiv({ text: c.value }).setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px' })
+      card.createDiv({ text: c.value }).addClass('mazi-v-font-weight', 'mazi-v-font-size')
+      card.createDiv({ text: c.label }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
+      card.createDiv({ text: c.label }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     }
 
     if (items.length === 0) {
       this.bodyEl.createDiv({
         text: '回收站空无一物。删除章节时会自动移到这里。'
-      }).style.cssText =
-        'padding:40px;text-align:center;color:var(--text-muted);font-size:13px;'
+      }).setCssProps({ '--mazi-padding': '40px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
+      this.bodyEl.createDiv({
+        text: '回收站空无一物。删除章节时会自动移到这里。'
+      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
       return
     }
 
@@ -139,8 +145,8 @@ export class RecycleBinView extends ItemView {
 
     for (const [vol, list] of groups) {
       const h = this.bodyEl.createDiv()
-      h.style.cssText =
-        'font-weight:600;font-size:13px;margin:14px 0 6px;color:var(--text-muted);letter-spacing:0.3px;'
+      h.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-margin': '14px 0 6px', '--mazi-color': 'var(--text-muted)', '--mazi-letter-spacing': '0.3px' })
+      h.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin', 'mazi-v-color', 'mazi-v-letter-spacing')
       h.textContent = `📂 ${vol} · ${list.length} 项`
 
       for (const it of list) {
@@ -151,9 +157,9 @@ export class RecycleBinView extends ItemView {
 
   private renderCard(item: RecycledItem): void {
     const card = this.bodyEl.createDiv()
-    card.style.cssText =
-      'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-primary);margin-bottom:6px;cursor:pointer;transition:box-shadow 0.15s;'
-    card.addEventListener('mouseenter', () => (card.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'))
+    card.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary)', '--mazi-margin-bottom': '6px', '--mazi-cursor': 'pointer', '--mazi-transition': 'box-shadow 0.15s' })
+    card.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom', 'mazi-v-cursor', 'mazi-v-transition')
+    card.addEventListener('mouseenter', () => ((card.setCssProps({ '--mazi-box-shadow': '0 2px 8px rgba(0,0,0,0.08)' }), card.addClass('mazi-v-box-shadow'))))
     card.addEventListener('mouseleave', () => (card.style.boxShadow = ''))
     card.addEventListener('click', () => {
       const file = this.app.vault.getAbstractFileByPath(item.path)
@@ -163,25 +169,28 @@ export class RecycleBinView extends ItemView {
     // 图标
     const icon = card.createDiv()
     icon.textContent = '📄'
-    icon.style.fontSize = '20px'
+    icon.setCssProps({ '--mazi-font-size': '20px' })
+    icon.addClass('mazi-v-font-size')
 
     // 主信息
     const main = card.createDiv()
-    main.style.cssText = 'flex:1;min-width:0;'
+    main.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '0' })
+    main.addClass('mazi-v-flex', 'mazi-v-min-width')
 
     const nameRow = main.createDiv()
-    nameRow.style.cssText = 'display:flex;align-items:center;gap:8px;'
+    nameRow.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px' })
+    nameRow.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap')
     const nameEl = nameRow.createEl('span', { text: item.name })
-    nameEl.style.cssText =
-      'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    nameEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+    nameEl.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
     const badge = nameRow.createEl('span', { text: '永久保留' })
-    badge.style.cssText =
-      'font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(56,139,253,0.2);color:var(--text-faint);'
+    badge.setCssProps({ '--mazi-font-size': '10px', '--mazi-padding': '1px 6px', '--mazi-border-radius': '8px', '--mazi-background': 'rgba(56,139,253,0.2)', '--mazi-color': 'var(--text-faint)' })
+    badge.addClass('mazi-v-font-size', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
 
     const meta = main.createDiv()
-    meta.style.cssText =
-      'font-size:11px;color:var(--text-faint);margin-top:2px;'
+    meta.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
+    meta.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const delTime = new Date(item.deletedAt).toLocaleString('zh-CN', {
       year: 'numeric',
       month: '2-digit',
@@ -193,7 +202,8 @@ export class RecycleBinView extends ItemView {
 
     // 操作按钮
     const btnGroup = card.createDiv()
-    btnGroup.style.cssText = 'display:flex;gap:4px;flex-shrink:0;'
+    btnGroup.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-flex-shrink': '0' })
+    btnGroup.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-flex-shrink')
     const btnStyle =
       'padding:3px 8px;font-size:11px;border:1px solid var(--background-modifier-border);border-radius:4px;background:transparent;cursor:pointer;'
 

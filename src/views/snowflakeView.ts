@@ -126,7 +126,8 @@ export class SnowflakeView extends ItemView {
 
     if (this.nodes.length === 0) {
       const empty = this.board.createDiv({ cls: 'mazi-empty-state' })
-      empty.style.margin = '60px'
+      empty.setCssProps({ '--mazi-margin': '60px' })
+      empty.addClass('mazi-v-margin')
       empty.createEl('div', { text: '从一张卡片开始 → 点上方「+ 根卡片」' })
       return
     }
@@ -204,8 +205,12 @@ export class SnowflakeView extends ItemView {
     const svg = document.createElementNS(svgNS, 'svg')
     svg.addClass('mazi-gingko-svg')
     svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%')
-    svg.style.position = 'absolute'; svg.style.inset = '0'
-    svg.style.pointerEvents = 'none'; svg.style.overflow = 'visible'
+    svg.setCssProps({ '--mazi-position': 'absolute' })
+    svg.addClass('mazi-v-position'); svg.setCssProps({ '--mazi-inset': '0' })
+    svg.addClass('mazi-v-inset')
+    svg.setCssProps({ '--mazi-pointer-events': 'none' })
+    svg.addClass('mazi-v-pointer-events'); svg.setCssProps({ '--mazi-overflow': 'visible' })
+    svg.addClass('mazi-v-overflow')
     for (const l of layout) {
       if (!l.parentId || !visible.has(l.parentId)) continue
       const parentLayout = layout.find((p) => p.id === l.parentId)

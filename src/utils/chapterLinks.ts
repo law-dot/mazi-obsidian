@@ -16,33 +16,38 @@ export function renderChapterLinks(
   const icon = options?.icon ?? '📜'
 
   const section = parent.createDiv()
-  section.style.cssText = 'margin-top:6px;border-top:1px dashed var(--background-modifier-border);padding-top:5px;'
+  section.setCssProps({ '--mazi-margin-top': '6px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-padding-top': '5px' })
+  section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
 
   const header = section.createEl('div', {
     text: `${icon} 出场章节（${chapters.length}）`
   })
-  header.style.cssText = 'font-size:11px;color:var(--text-faint);margin-bottom:3px;'
+  header.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '3px' })
+  header.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
 
   const list = section.createDiv()
-  list.style.cssText = 'display:flex;flex-direction:column;gap:2px;'
+  list.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-gap': '2px' })
+  list.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-gap')
 
   for (const ch of chapters.slice(0, maxShow)) {
     const link = list.createEl('a', {
       text: `${ch.volume} / ${ch.chapter}`,
       attr: { href: '#' }
     })
-    link.style.cssText =
-      'font-size:11px;color:var(--text-accent);text-decoration:none;cursor:pointer;'
+    link.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-accent)', '--mazi-text-decoration': 'none', '--mazi-cursor': 'pointer' })
+    link.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-text-decoration', 'mazi-v-cursor')
     link.addEventListener('click', (e) => {
       e.stopPropagation()
       e.preventDefault()
       app.workspace.openLinkText(ch.file.path, '', false)
     })
     link.addEventListener('mouseenter', () => {
-      link.style.textDecoration = 'underline'
+      link.setCssProps({ '--mazi-text-decoration': 'underline' })
+      link.addClass('mazi-v-text-decoration')
     })
     link.addEventListener('mouseleave', () => {
-      link.style.textDecoration = 'none'
+      link.setCssProps({ '--mazi-text-decoration': 'none' })
+      link.addClass('mazi-v-text-decoration')
     })
   }
 
@@ -50,6 +55,7 @@ export function renderChapterLinks(
     const more = section.createEl('div', {
       text: `… 还有 ${chapters.length - maxShow} 章`
     })
-    more.style.cssText = 'font-size:10px;color:var(--text-faint);margin-top:2px;'
+    more.setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
+    more.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
   }
 }

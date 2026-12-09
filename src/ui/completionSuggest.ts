@@ -112,11 +112,13 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
 
     const meta = COMPLETION_META[item.kind]
     const icon = el.createSpan({ text: meta.icon, cls: 'mazi-completion-icon' })
-    icon.style.cssText = 'margin-right:8px;font-size:15px;'
+    icon.setCssProps({ '--mazi-margin-right': '8px', '--mazi-font-size': '15px' })
+    icon.addClass('mazi-v-margin-right', 'mazi-v-font-size')
 
     const text = el.createDiv({ cls: 'mazi-completion-text' })
     const title = text.createDiv({ text: item.label })
-    title.style.cssText = 'font-size:14px;'
+    title.setCssProps({ '--mazi-font-size': '14px' })
+    title.addClass('mazi-v-font-size')
 
     const desc = text.createDiv({
       text:
@@ -124,7 +126,8 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
           ? '常用语 · 选中后插入整句'
           : `${meta.text} · 选中后插入链接`
     })
-    desc.style.cssText = 'font-size:11px;color:var(--text-muted);'
+    desc.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
+    desc.addClass('mazi-v-font-size', 'mazi-v-color')
   }
 
   selectSuggestion(item: CompletionItem, _evt: MouseEvent | KeyboardEvent): void {

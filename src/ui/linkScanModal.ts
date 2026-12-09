@@ -35,14 +35,16 @@ export class LinkScanModal extends Modal {
     const { contentEl, titleEl } = this
     titleEl.setText('🔍 扫描并转链接')
     contentEl.empty()
-    contentEl.style.width = 'min(680px, 92vw)'
-    contentEl.style.maxWidth = '100%'
+    contentEl.setCssProps({ '--mazi-width': 'min(680px, 92vw)' })
+    contentEl.addClass('mazi-v-width')
+    contentEl.setCssProps({ '--mazi-max-width': '100%' })
+    contentEl.addClass('mazi-v-max-width')
 
     const hint = contentEl.createDiv({
       text: '只匹配已建立的角色、场景、物品、词条的主名和别称。转换后正文会写成链接，之后修改文档名会自动同步。'
     })
-    hint.style.cssText =
-      'margin-bottom:12px;color:var(--text-muted);font-size:12px;line-height:1.6;'
+    hint.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
+    hint.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
 
     const alwaysUpdateLinks = (this.app.vault as any).getConfig?.(
       'alwaysUpdateLinks'
@@ -51,24 +53,24 @@ export class LinkScanModal extends Modal {
       const warn = contentEl.createDiv({
         text: '⚠ Obsidian 的「自动更新内部链接」未开启。转成链接后，修改文件名不会自动同步正文，请先到 设置 → 文件与链接 里打开。'
       })
-      warn.style.cssText =
-        'margin-bottom:12px;padding:10px 12px;background:rgba(230,170,80,0.12);border:1px solid rgba(230,170,80,0.35);border-radius:6px;font-size:12px;line-height:1.6;'
+      warn.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-padding': '10px 12px', '--mazi-background': 'rgba(230,170,80,0.12)', '--mazi-border': '1px solid rgba(230,170,80,0.35)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
+      warn.addClass('mazi-v-margin-bottom', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-line-height')
     }
 
     const loading = contentEl.createDiv({ text: '正在扫描全部章节…' })
-    loading.style.cssText =
-      'padding:20px;text-align:center;color:var(--text-muted);font-size:13px;'
+    loading.setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
+    loading.addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
 
     this.bodyEl = contentEl.createDiv()
-    this.bodyEl.style.cssText =
-      'max-height:52vh;overflow-y:auto;margin-top:8px;padding-right:4px;'
+    this.bodyEl.setCssProps({ '--mazi-max-height': '52vh', '--mazi-overflow-y': 'auto', '--mazi-margin-top': '8px', '--mazi-padding-right': '4px' })
+    this.bodyEl.addClass('mazi-v-max-height', 'mazi-v-overflow-y', 'mazi-v-margin-top', 'mazi-v-padding-right')
 
     const footer = contentEl.createDiv()
-    footer.style.cssText =
-      'display:flex;align-items:center;gap:8px;margin-top:14px;border-top:1px solid var(--background-modifier-border);padding-top:12px;'
+    footer.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-top': '14px', '--mazi-border-top': '1px solid var(--background-modifier-border)', '--mazi-padding-top': '12px' })
+    footer.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
     this.summaryEl = footer.createDiv()
-    this.summaryEl.style.cssText =
-      'flex:1;font-size:12px;color:var(--text-muted);'
+    this.summaryEl.setCssProps({ '--mazi-flex': '1', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
+    this.summaryEl.addClass('mazi-v-flex', 'mazi-v-font-size', 'mazi-v-color')
 
     const cancel = footer.createEl('button', { text: '取消' })
     cancel.addEventListener('click', () => this.close())
@@ -179,20 +181,20 @@ export class LinkScanModal extends Modal {
       const empty = this.bodyEl.createDiv({
         text: '没有发现可转换的名称。请先建立角色/场景/物品卡片，或在卡片里登记别称。'
       })
-      empty.style.cssText =
-        'padding:24px;background:var(--background-secondary);border-radius:6px;color:var(--text-muted);font-size:13px;line-height:1.6;'
+      empty.setCssProps({ '--mazi-padding': '24px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-line-height': '1.6' })
+      empty.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
       this.updateSummary()
       return
     }
 
     for (const scan of this.scans) {
       const group = this.bodyEl.createDiv()
-      group.style.cssText =
-        'margin-bottom:10px;border:1px solid var(--background-modifier-border);border-radius:6px;overflow:hidden;'
+      group.setCssProps({ '--mazi-margin-bottom': '10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-overflow': 'hidden' })
+      group.addClass('mazi-v-margin-bottom', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-overflow')
 
       const header = group.createDiv()
-      header.style.cssText =
-        'display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--background-secondary);'
+      header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '8px 10px', '--mazi-background': 'var(--background-secondary)' })
+      header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-background')
 
       const chapterBox = header.createEl('input', { type: 'checkbox' })
       const chapterKeys = scan.occurrences.map((occurrence) =>
@@ -209,13 +211,14 @@ export class LinkScanModal extends Modal {
       })
 
       const chapterName = header.createDiv({ text: scan.chapter })
-      chapterName.style.cssText =
-        'flex:1;min-width:0;font-size:13px;font-weight:600;overflow-wrap:anywhere;'
+      chapterName.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '0', '--mazi-font-size': '13px', '--mazi-font-weight': '600', '--mazi-overflow-wrap': 'anywhere' })
+      chapterName.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-overflow-wrap')
 
       const count = header.createDiv({
         text: `${scan.occurrences.length} 个名称`
       })
-      count.style.cssText = 'font-size:11px;color:var(--text-muted);'
+      count.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
+      count.addClass('mazi-v-font-size', 'mazi-v-color')
 
       for (const occurrence of scan.occurrences) {
         this.renderOccurrence(group, scan.file, occurrence)
@@ -231,8 +234,8 @@ export class LinkScanModal extends Modal {
     occurrence: LinkOccurrence
   ): void {
     const row = parent.createDiv()
-    row.style.cssText =
-      'display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-top:1px solid var(--background-modifier-border);'
+    row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'flex-start', '--mazi-gap': '8px', '--mazi-padding': '7px 10px', '--mazi-border-top': '1px solid var(--background-modifier-border)' })
+    row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-top')
 
     const key = this.keyOf(file.path, occurrence)
     const box = row.createEl('input', { type: 'checkbox' })
@@ -244,10 +247,12 @@ export class LinkScanModal extends Modal {
     })
 
     const main = row.createDiv()
-    main.style.cssText = 'flex:1;min-width:0;'
+    main.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '0' })
+    main.addClass('mazi-v-flex', 'mazi-v-min-width')
 
     const line = main.createDiv()
-    line.style.cssText = 'font-size:13px;line-height:1.5;'
+    line.setCssProps({ '--mazi-font-size': '13px', '--mazi-line-height': '1.5' })
+    line.addClass('mazi-v-font-size', 'mazi-v-line-height')
 
     const target = occurrence.target
     const nameText =
@@ -259,16 +264,17 @@ export class LinkScanModal extends Modal {
     const tag = line.createSpan({
       text: ` ${KIND_LABELS[target.kind]}`
     })
-    tag.style.cssText =
-      'margin-left:6px;font-size:10px;color:var(--text-faint);border:1px solid var(--background-modifier-border);border-radius:3px;padding:0 3px;'
+    tag.setCssProps({ '--mazi-margin-left': '6px', '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '3px', '--mazi-padding': '0 3px' })
+    tag.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding')
 
     const times = line.createSpan({ text: `  ${occurrence.count} 次` })
-    times.style.cssText = 'margin-left:4px;font-size:11px;color:var(--text-muted);'
+    times.setCssProps({ '--mazi-margin-left': '4px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
+    times.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color')
 
     if (occurrence.samples.length > 0) {
       const sample = main.createDiv({ text: occurrence.samples[0] })
-      sample.style.cssText =
-        'font-size:11px;color:var(--text-faint);margin-top:2px;overflow-wrap:anywhere;'
+      sample.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px', '--mazi-overflow-wrap': 'anywhere' })
+      sample.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-overflow-wrap')
     }
   }
 

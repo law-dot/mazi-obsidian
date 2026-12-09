@@ -20,53 +20,63 @@ export class SnapshotModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl, modalEl } = this
     contentEl.empty()
-    modalEl.style.width = '80vw'
-    modalEl.style.maxWidth = '1100px'
-    modalEl.style.height = '80vh'
-    contentEl.style.cssText = 'display:flex;flex-direction:column;height:100%;gap:10px;'
+    modalEl.setCssProps({ '--mazi-width': '80vw' })
+    modalEl.addClass('mazi-v-width')
+    modalEl.setCssProps({ '--mazi-max-width': '1100px' })
+    modalEl.addClass('mazi-v-max-width')
+    modalEl.setCssProps({ '--mazi-height': '80vh' })
+    modalEl.addClass('mazi-v-height')
+    contentEl.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-gap': '10px' })
+    contentEl.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-gap')
 
     // 顶部信息
     const info = contentEl.createDiv()
-    info.style.cssText = 'font-size:12px;color:var(--text-muted);'
+    info.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
+    info.addClass('mazi-v-font-size', 'mazi-v-color')
     info.textContent = `章节路径：${this.file.path}`
 
     // 主体：左列表 + 右 diff
     const body = contentEl.createDiv()
-    body.style.cssText = 'display:flex;flex:1;min-height:0;gap:12px;'
+    body.setCssProps({ '--mazi-display': 'flex', '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-gap': '12px' })
+    body.addClass('mazi-v-display', 'mazi-v-flex', 'mazi-v-min-height', 'mazi-v-gap')
 
     // 左：快照列表
     const left = body.createDiv()
-    left.style.cssText =
-      'flex:0 0 280px;display:flex;flex-direction:column;border:1px solid var(--background-modifier-border);border-radius:6px;overflow:hidden;'
+    left.setCssProps({ '--mazi-flex': '0 0 280px', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-overflow': 'hidden' })
+    left.addClass('mazi-v-flex', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-overflow')
     const leftHeader = left.createDiv()
     leftHeader.textContent = '快照列表'
-    leftHeader.style.cssText =
-      'padding:10px 12px;font-weight:600;font-size:13px;background:var(--background-secondary);border-bottom:1px solid var(--background-modifier-border);'
+    leftHeader.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    leftHeader.addClass('mazi-v-padding', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-bottom')
     this.listEl = left.createDiv()
-    this.listEl.style.cssText = 'flex:1;overflow:auto;'
+    this.listEl.setCssProps({ '--mazi-flex': '1', '--mazi-overflow': 'auto' })
+    this.listEl.addClass('mazi-v-flex', 'mazi-v-overflow')
 
     // 右：diff 视图
     const right = body.createDiv()
-    right.style.cssText =
-      'flex:1;display:flex;flex-direction:column;border:1px solid var(--background-modifier-border);border-radius:6px;overflow:hidden;'
+    right.setCssProps({ '--mazi-flex': '1', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-overflow': 'hidden' })
+    right.addClass('mazi-v-flex', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-overflow')
     const rightHeader = right.createDiv()
     rightHeader.textContent = '与当前版本对比'
-    rightHeader.style.cssText =
-      'padding:10px 12px;font-weight:600;font-size:13px;background:var(--background-secondary);border-bottom:1px solid var(--background-modifier-border);'
+    rightHeader.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    rightHeader.addClass('mazi-v-padding', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-bottom')
     this.diffEl = right.createDiv()
-    this.diffEl.style.cssText = 'flex:1;overflow:auto;font-family:var(--font-monospace);font-size:12px;'
+    this.diffEl.setCssProps({ '--mazi-flex': '1', '--mazi-overflow': 'auto', '--mazi-font-family': 'var(--font-monospace)', '--mazi-font-size': '12px' })
+    this.diffEl.addClass('mazi-v-flex', 'mazi-v-overflow', 'mazi-v-font-family', 'mazi-v-font-size')
 
     // 底部按钮
     const footer = contentEl.createDiv()
-    footer.style.cssText =
-      'display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--background-modifier-border);'
+    footer.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'space-between', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding-top': '8px', '--mazi-border-top': '1px solid var(--background-modifier-border)' })
+    footer.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding-top', 'mazi-v-border-top')
 
     const hintEl = footer.createDiv()
-    hintEl.style.cssText = 'font-size:12px;color:var(--text-faint);'
+    hintEl.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
+    hintEl.addClass('mazi-v-font-size', 'mazi-v-color')
     hintEl.textContent = '每章最多保留 20 个快照'
 
     const btnGroup = footer.createDiv()
-    btnGroup.style.cssText = 'display:flex;gap:8px;'
+    btnGroup.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px' })
+    btnGroup.addClass('mazi-v-display', 'mazi-v-gap')
 
     const deleteBtn = btnGroup.createEl('button', { text: '删除选中' })
     deleteBtn.addEventListener('click', () => void this.onDelete())
@@ -86,7 +96,10 @@ export class SnapshotModal extends Modal {
     if (list.length === 0) {
       this.listEl.createDiv({
         text: '暂无快照。修改并保存章节后会自动记录。'
-      }).style.cssText = 'padding:20px;text-align:center;color:var(--text-faint);font-size:12px;'
+      }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '12px' })
+      this.listEl.createDiv({
+        text: '暂无快照。修改并保存章节后会自动记录。'
+      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
       this.diffEl.empty()
       return
     }
@@ -99,10 +112,12 @@ export class SnapshotModal extends Modal {
       }`
       const time = row.createDiv()
       time.textContent = this.formatTime(meta.ts)
-      time.style.cssText = 'font-weight:500;'
+      time.setCssProps({ '--mazi-font-weight': '500' })
+      time.addClass('mazi-v-font-weight')
       const detail = row.createDiv()
       detail.textContent = `${meta.size} 字节`
-      detail.style.cssText = 'font-size:11px;opacity:0.7;margin-top:2px;'
+      detail.setCssProps({ '--mazi-font-size': '11px', '--mazi-opacity': '0.7', '--mazi-margin-top': '2px' })
+      detail.addClass('mazi-v-font-size', 'mazi-v-opacity', 'mazi-v-margin-top')
 
       row.addEventListener('click', () => {
         this.selected = meta
@@ -129,7 +144,10 @@ export class SnapshotModal extends Modal {
     if (oldText === newText) {
       this.diffEl.createDiv({
         text: '✓ 与当前版本完全一致'
-      }).style.cssText = 'padding:20px;text-align:center;color:var(--text-success);'
+      }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-success)' })
+      this.diffEl.createDiv({
+        text: '✓ 与当前版本完全一致'
+      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
       return
     }
 
@@ -137,41 +155,49 @@ export class SnapshotModal extends Modal {
     const { added, removed } = diffStats(diff)
 
     const summary = this.diffEl.createDiv()
-    summary.style.cssText =
-      'padding:8px 12px;background:var(--background-secondary);font-size:11px;color:var(--text-muted);border-bottom:1px solid var(--background-modifier-border);'
+    summary.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-background': 'var(--background-secondary)', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    summary.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border-bottom')
     const addedEl = summary.createEl('span', { text: `+${added} 行` })
-    addedEl.style.color = 'var(--text-success)'
+    addedEl.setCssProps({ '--mazi-color': 'var(--text-success)' })
+    addedEl.addClass('mazi-v-color')
     summary.createEl('span', { text: ' · ' })
     const removedEl = summary.createEl('span', { text: `-${removed} 行` })
-    removedEl.style.color = 'var(--text-error)'
+    removedEl.setCssProps({ '--mazi-color': 'var(--text-error)' })
+    removedEl.addClass('mazi-v-color')
 
     // 超大差异已退化为整段替换，逐行对比没有意义，明确提示用户
     if (diffTruncated(oldText, newText)) {
       const notice = this.diffEl.createDiv({
         text: '⚠️ 两个版本差异过大，为保证响应速度仅显示统计，未逐行比对。'
       })
-      notice.style.cssText =
-        'padding:10px 12px;background:var(--background-modifier-warning);color:var(--text-warning);font-size:12px;'
+      notice.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-background': 'var(--background-modifier-warning)', '--mazi-color': 'var(--text-warning)', '--mazi-font-size': '12px' })
+      notice.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
       return
     }
 
     const linesEl = this.diffEl.createDiv()
-    linesEl.style.cssText = 'padding:4px 0;'
+    linesEl.setCssProps({ '--mazi-padding': '4px 0' })
+    linesEl.addClass('mazi-v-padding')
 
     for (const line of diff) {
       const row = linesEl.createDiv()
-      row.style.cssText =
-        'padding:1px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.5;'
+      row.setCssProps({ '--mazi-padding': '1px 12px', '--mazi-white-space': 'pre-wrap', '--mazi-word-break': 'break-all', '--mazi-line-height': '1.5' })
+      row.addClass('mazi-v-padding', 'mazi-v-white-space', 'mazi-v-word-break', 'mazi-v-line-height')
       if (line.op === 'add') {
-        row.style.background = 'rgba(46,160,67,0.15)'
-        row.style.color = 'var(--text-success)'
+        row.setCssProps({ '--mazi-background': 'rgba(46,160,67,0.15)' })
+        row.addClass('mazi-v-background')
+        row.setCssProps({ '--mazi-color': 'var(--text-success)' })
+        row.addClass('mazi-v-color')
         row.textContent = `+ ${line.text}`
       } else if (line.op === 'del') {
-        row.style.background = 'rgba(248,81,73,0.12)'
-        row.style.color = 'var(--text-error)'
+        row.setCssProps({ '--mazi-background': 'rgba(248,81,73,0.12)' })
+        row.addClass('mazi-v-background')
+        row.setCssProps({ '--mazi-color': 'var(--text-error)' })
+        row.addClass('mazi-v-color')
         row.textContent = `- ${line.text}`
       } else {
-        row.style.color = 'var(--text-faint)'
+        row.setCssProps({ '--mazi-color': 'var(--text-faint)' })
+        row.addClass('mazi-v-color')
         row.textContent = `  ${line.text}`
       }
     }

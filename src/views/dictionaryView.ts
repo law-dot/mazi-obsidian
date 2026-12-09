@@ -83,32 +83,39 @@ export class DictionaryView extends ItemView {
   render(): void {
     const container = this.containerEl.children[1] as HTMLElement
     container.empty()
-    container.style.cssText = 'display:flex;flex-direction:column;height:100%;min-height:0;'
+    container.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-height': '100%', '--mazi-min-height': '0' })
+    container.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-height', 'mazi-v-min-height')
 
     // 工具栏
     const toolbar = container.createDiv()
-    toolbar.style.cssText = 'display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);align-items:center;flex-wrap:wrap;'
+    toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap' })
+    toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items', 'mazi-v-flex-wrap')
 
     const title = toolbar.createEl('strong', { text: '📚 设定/词条' })
-    title.style.cssText = 'font-size:16px;margin-right:auto;'
+    title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
+    title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
     const addBtn = toolbar.createEl('button', { text: '＋ 新建词条' })
-    addBtn.style.cssText = 'padding:4px 12px;font-size:13px;'
+    addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
+    addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => this.openModal(null))
 
     // 搜索
     const searchBox = container.createDiv()
-    searchBox.style.cssText = 'padding:8px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--background-modifier-border);'
+    searchBox.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-align-items': 'center', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+    searchBox.addClass('mazi-v-padding', 'mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-border-bottom')
 
     this.searchInput = searchBox.createEl('input', {
       type: 'search',
       placeholder: '🔍 搜索名称/标签/简介'
     })
-    this.searchInput.style.cssText = 'flex:1;padding:6px 10px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:14px;'
+    this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '14px' })
+    this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.searchInput.addEventListener('input', () => this.renderEntries())
 
     this.categoryFilter = searchBox.createEl('select')
-    this.categoryFilter.style.cssText = 'padding:6px 8px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:6px;font-size:13px;'
+    this.categoryFilter.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
+    this.categoryFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.categoryFilter.createEl('option', { value: '', text: `全部 (${this.entries.length})` })
     for (const [cat, count] of [...this.categoryCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       this.categoryFilter.createEl('option', { value: cat, text: `${cat} (${count})` })
@@ -117,7 +124,8 @@ export class DictionaryView extends ItemView {
 
     // 词条列表
     this.entriesContainer = container.createDiv()
-    this.entriesContainer.style.cssText = 'flex:1;min-height:0;overflow-y:auto;padding:8px 12px;'
+    this.entriesContainer.setCssProps({ '--mazi-flex': '1', '--mazi-min-height': '0', '--mazi-overflow-y': 'auto', '--mazi-padding': '8px 12px' })
+    this.entriesContainer.addClass('mazi-v-flex', 'mazi-v-min-height', 'mazi-v-overflow-y', 'mazi-v-padding')
     this.renderEntries()
   }
 
@@ -167,10 +175,12 @@ export class DictionaryView extends ItemView {
 
     for (const [category, list] of groups) {
       const group = this.entriesContainer.createDiv()
-      group.style.cssText = 'margin-bottom:16px;'
+      group.setCssProps({ '--mazi-margin-bottom': '16px' })
+      group.addClass('mazi-v-margin-bottom')
 
       const groupHead = group.createDiv()
-      groupHead.style.cssText = 'font-size:13px;font-weight:600;color:var(--text-faint);margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--background-modifier-border);'
+      groupHead.setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '6px', '--mazi-padding-bottom': '4px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
+      groupHead.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin-bottom', 'mazi-v-padding-bottom', 'mazi-v-border-bottom')
       groupHead.textContent = `${category} · ${list.length}`
 
       for (const e of list.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -181,9 +191,10 @@ export class DictionaryView extends ItemView {
 
   private renderEntryCard(parent: HTMLElement, entry: DictionaryEntry): void {
     const card = parent.createDiv()
-    card.style.cssText = 'padding:8px 12px;border:1px solid var(--background-modifier-border);border-radius:6px;background:var(--background-secondary);margin-bottom:6px;cursor:pointer;transition:border-color 120ms;position:relative;'
-    card.addEventListener('mouseenter', () => (card.style.borderColor = 'var(--interactive-accent)'))
-    card.addEventListener('mouseleave', () => (card.style.borderColor = 'var(--background-modifier-border)'))
+    card.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-margin-bottom': '6px', '--mazi-cursor': 'pointer', '--mazi-transition': 'border-color 120ms', '--mazi-position': 'relative' })
+    card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom', 'mazi-v-cursor', 'mazi-v-transition', 'mazi-v-position')
+    card.addEventListener('mouseenter', () => ((card.setCssProps({ '--mazi-border-color': 'var(--interactive-accent)' }), card.addClass('mazi-v-border-color'))))
+    card.addEventListener('mouseleave', () => ((card.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' }), card.addClass('mazi-v-border-color'))))
     card.addEventListener('click', (ev) => {
       // 如果点的是操作按钮，不打开文件
       if ((ev.target as HTMLElement).dataset.action) return
@@ -197,23 +208,28 @@ export class DictionaryView extends ItemView {
     })
 
     const head = card.createDiv()
-    head.style.cssText = 'display:flex;align-items:center;gap:8px;'
+    head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px' })
+    head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap')
 
     const name = head.createEl('strong', { text: entry.name })
-    name.style.cssText = 'font-size:14px;'
+    name.setCssProps({ '--mazi-font-size': '14px' })
+    name.addClass('mazi-v-font-size')
 
     if (entry.parent) {
       const parentTag = head.createEl('span', { text: `↑ ${entry.parent}` })
-      parentTag.style.cssText = 'font-size:11px;color:var(--text-faint);padding:0 4px;background:var(--background-modifier-hover);border-radius:3px;'
+      parentTag.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-padding': '0 4px', '--mazi-background': 'var(--background-modifier-hover)', '--mazi-border-radius': '3px' })
+      parentTag.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius')
     }
 
     const spacer = head.createDiv()
-    spacer.style.cssText = 'flex:1;'
+    spacer.setCssProps({ '--mazi-flex': '1' })
+    spacer.addClass('mazi-v-flex')
 
     // 操作按钮
     const editBtn = spacer.createEl('button', { text: '✎' })
     editBtn.dataset.action = 'edit'
-    editBtn.style.cssText = 'border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:14px;padding:0 4px;'
+    editBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '14px', '--mazi-padding': '0 4px' })
+    editBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding')
     editBtn.title = '编辑'
     editBtn.addEventListener('click', (ev) => {
       ev.stopPropagation()
@@ -222,7 +238,8 @@ export class DictionaryView extends ItemView {
 
     const delBtn = spacer.createEl('button', { text: '🗑' })
     delBtn.dataset.action = 'delete'
-    delBtn.style.cssText = 'border:none;background:transparent;cursor:pointer;color:var(--text-muted);font-size:14px;padding:0 4px;margin-left:4px;'
+    delBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '14px', '--mazi-padding': '0 4px', '--mazi-margin-left': '4px' })
+    delBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding', 'mazi-v-margin-left')
     delBtn.title = '删除'
     delBtn.addEventListener('click', (ev) => {
       ev.stopPropagation()
@@ -231,18 +248,22 @@ export class DictionaryView extends ItemView {
 
     if (entry.summary) {
       const summ = card.createDiv()
-      summ.style.cssText = 'font-size:12px;color:var(--text-muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;'
+      summ.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '4px', '--mazi-display': '-webkit-box', '--mazi--webkit-line-clamp': '2', '--mazi--webkit-box-orient': 'vertical', '--mazi-overflow': 'hidden' })
+      summ.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-display', 'mazi-v--webkit-line-clamp', 'mazi-v--webkit-box-orient', 'mazi-v-overflow')
       summ.textContent = entry.summary
     }
 
     if (entry.tags.length > 0 || entry.relatedCharacters.length > 0) {
       const foot = card.createDiv()
-      foot.style.cssText = 'display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;'
+      foot.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-top': '4px', '--mazi-flex-wrap': 'wrap' })
+      foot.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-flex-wrap')
       for (const t of entry.tags.slice(0, 4)) {
-        foot.createEl('span', { text: `#${t}` }).style.cssText = 'font-size:11px;color:var(--text-faint);background:var(--background-modifier-hover);padding:0 4px;border-radius:3px;'
+        foot.createEl('span', { text: `#${t}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-background': 'var(--background-modifier-hover)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
+        foot.createEl('span', { text: `#${t}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
       }
       for (const c of entry.relatedCharacters.slice(0, 3)) {
-        foot.createEl('span', { text: `👤 ${c}` }).style.cssText = 'font-size:11px;color:var(--text-on-accent);background:var(--interactive-accent);padding:0 4px;border-radius:3px;'
+        foot.createEl('span', { text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
+        foot.createEl('span', { text: `👤 ${c}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
       }
     }
   }

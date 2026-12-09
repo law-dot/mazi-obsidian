@@ -14,13 +14,14 @@ export class SnippetManagerModal extends Modal {
     const { contentEl, titleEl } = this
     titleEl.setText('💬 常用语补全')
     contentEl.empty()
-    contentEl.style.minWidth = '560px'
+    contentEl.setCssProps({ '--mazi-min-width': '560px' })
+    contentEl.addClass('mazi-v-min-width')
 
     const hint = contentEl.createDiv({
       text: '在正文里选中文字，右键「加入补全」也能添加。之后输入前两个字，就会出现在补全候选里。'
     })
-    hint.style.cssText =
-      'margin-bottom:12px;color:var(--text-muted);font-size:12px;line-height:1.6;'
+    hint.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
+    hint.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
 
     new Setting(contentEl)
       .setName('添加常用语')
@@ -45,11 +46,12 @@ export class SnippetManagerModal extends Modal {
       )
 
     this.listEl = contentEl.createDiv()
-    this.listEl.style.cssText = 'margin-top:12px;'
+    this.listEl.setCssProps({ '--mazi-margin-top': '12px' })
+    this.listEl.addClass('mazi-v-margin-top')
 
     const footer = contentEl.createDiv()
-    footer.style.cssText =
-      'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;'
+    footer.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'space-between', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-top': '16px' })
+    footer.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-top')
     const openFile = footer.createEl('button', { text: '打开补全库文件' })
     openFile.addEventListener('click', () => {
       void this.openSnippetFile()
@@ -77,23 +79,23 @@ export class SnippetManagerModal extends Modal {
       const empty = this.listEl.createDiv({
         text: '还没有常用语。选中正文文字后右键「加入补全」，或在上方输入后点「添加」。'
       })
-      empty.style.cssText =
-        'padding:16px;background:var(--background-secondary);border-radius:6px;color:var(--text-muted);font-size:12px;line-height:1.6;'
+      empty.setCssProps({ '--mazi-padding': '16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
+      empty.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
       return
     }
 
     for (const item of this.items) {
       const row = this.listEl.createDiv()
-      row.style.cssText =
-        'display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:6px;background:var(--background-secondary);margin-bottom:6px;'
+      row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'flex-start', '--mazi-gap': '8px', '--mazi-padding': '8px 10px', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-margin-bottom': '6px' })
+      row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom')
 
       const text = row.createDiv({ text: item })
-      text.style.cssText =
-        'flex:1;min-width:0;font-size:13px;line-height:1.6;word-break:break-word;'
+      text.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '0', '--mazi-font-size': '13px', '--mazi-line-height': '1.6', '--mazi-word-break': 'break-word' })
+      text.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-font-size', 'mazi-v-line-height', 'mazi-v-word-break')
 
       const remove = row.createEl('button', { text: '删除' })
-      remove.style.cssText =
-        'flex-shrink:0;padding:2px 8px;font-size:12px;border-radius:4px;'
+      remove.setCssProps({ '--mazi-flex-shrink': '0', '--mazi-padding': '2px 8px', '--mazi-font-size': '12px', '--mazi-border-radius': '4px' })
+      remove.addClass('mazi-v-flex-shrink', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border-radius')
       remove.addEventListener('click', () => {
         void this.remove(item)
       })
