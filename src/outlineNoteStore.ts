@@ -7,6 +7,7 @@ import {
   reorderLinesByRootIds,
   serializeOutlineNote
 } from './utils/outlineNoteModel'
+import { listFilesUnder } from './utils/vaultScope'
 
 /**
  * 大纲笔记数据层：每篇笔记是一个普通 md 文件，集中放在「大纲目录/大纲笔记/」下。
@@ -100,7 +101,7 @@ export class OutlineNoteStore {
     const direct = this.app.vault.getAbstractFileByPath(`${dir}/${base}.md`)
     if (direct instanceof TFile) return direct
     // basename 全局唯一约定，但容忍同名的边缘情况：目录内再找一次
-    const found = this.app.vault.getMarkdownFiles().find(
+    const found = listFilesUnder(this.app, dir, { markdownOnly: true }).find(
       (f) => f.basename === base && f.parent?.path === dir
     )
     return found ?? null

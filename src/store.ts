@@ -2,6 +2,7 @@ import { App, normalizePath, TFile } from 'obsidian'
 import type { Character, CharacterDraft, Relation } from './types'
 import type { MaziSettings } from './settings'
 import { SerialQueue } from './utils/serialQueue'
+import { listFilesUnder } from './utils/vaultScope'
 
 const TYPE_KEY = 'mazi-type'
 const TYPE_VALUE = 'character'
@@ -24,8 +25,7 @@ export class CharacterStore {
   list(): Character[] {
     const folder = this.folder()
     const result: Character[] = []
-    for (const file of this.app.vault.getMarkdownFiles()) {
-      if (folder && !file.path.startsWith(folder + '/')) continue
+    for (const file of listFilesUnder(this.app, folder, { markdownOnly: true })) {
       const character = this.parse(file)
       if (character) result.push(character)
     }

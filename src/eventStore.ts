@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian'
+import { listFilesUnder } from './utils/vaultScope'
 
 export interface EventEntry {
   file: TFile
@@ -47,11 +48,10 @@ export class EventStore {
 
   async scan(): Promise<EventEntry[]> {
     const entries: EventEntry[] = []
-    const files = this.app.vault.getMarkdownFiles()
     const root = this.root()
+    const files = listFilesUnder(this.app, root, { markdownOnly: true })
 
     for (const f of files) {
-      if (!f.path.startsWith(`${root}/`)) continue
       let fm = this.app.metadataCache.getFileCache(f)?.frontmatter
       let body = ''
 

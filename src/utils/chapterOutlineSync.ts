@@ -1,5 +1,6 @@
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
 import { chapterTitle, parseName } from './chapterNaming'
+import { listFilesUnder } from './vaultScope'
 
 /**
  * 章节 ↔ 大纲 名称联动工具。
@@ -28,9 +29,7 @@ export function findOutlineForChapter(
   outlineRoot: string
 ): TFile | null {
   const root = outlineRoot.replace(/\/$/, '')
-  const candidates = app.vault
-    .getMarkdownFiles()
-    .filter((f) => f.path.startsWith(root + '/'))
+  const candidates = listFilesUnder(app, root, { markdownOnly: true })
 
   // 1) chapterPath 精确命中
   for (const f of candidates) {
@@ -319,9 +318,7 @@ async function fixChapterPathsUnderFolder(
   oldChapterFolderPath: string,
   newChapterFolderPath: string
 ): Promise<void> {
-  const files = app.vault
-    .getMarkdownFiles()
-    .filter((f) => f.path.startsWith(outlineFolderPath.replace(/\/$/, '') + '/'))
+  const files = listFilesUnder(app, outlineFolderPath, { markdownOnly: true })
   for (const f of files) {
     const cp = chapterPathOf(app, f)
     if (cp && cp.startsWith(oldChapterFolderPath + '/')) {

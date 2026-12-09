@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath } from './utils/aiChatPath'
+import { listFilesUnder } from './utils/vaultScope'
 import {
   isAiDataPath, aiDataRoot, aiChatFolder, aiMemoryFilePath,
   AI_DATA_LEAF, AI_MEMORY_LEAF,
@@ -1247,9 +1248,9 @@ export default class MaziPlugin extends Plugin {
    * 先扫描并弹确认，用户同意后才删除；只删快照根目录内的目录，不动任何章节正文。
    */
   async cleanOrphanSnapshots(): Promise<void> {
-    const files = this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => this.isChapterPath(f.path))
+    const files = listFilesUnder(this.app, this.chapterRootPath(), {
+      markdownOnly: true
+    }).filter((f) => this.isChapterPath(f.path))
     const orphans = await this.snapshotStore.findOrphanDirs(files)
     if (orphans.length === 0) {
       new Notice('没有发现孤儿快照文件夹')
@@ -1297,12 +1298,8 @@ export default class MaziPlugin extends Plugin {
     try {
       const root = this.chapterRootPath()
       const field = this.data.settings.wordCountField || '字数'
-      const files = this.app.vault
-        .getMarkdownFiles()
-        .filter(
-          (f) =>
-            f.path.startsWith(root + '/') && !isVolumeOutlinePath(f.path, root)
-        )
+      const files = listFilesUnder(this.app, root, { markdownOnly: true })
+        .filter((f) => !isVolumeOutlinePath(f.path, root))
       let updated = 0
       for (const f of files) {
         const fm = this.app.metadataCache.getFileCache(f)?.frontmatter

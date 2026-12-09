@@ -1,4 +1,5 @@
 import { App, Notice, TFile, Vault } from 'obsidian'
+import { listFilesUnder } from './utils/vaultScope'
 
 export type MapType = 'world' | 'country' | 'city' | 'scene' | 'custom'
 export type MapPinStyle = 'pin' | 'label'
@@ -71,11 +72,9 @@ export class MapStore {
   /** 扫描地图目录，返回扁平列表 */
   async scan(): Promise<MapMeta[]> {
     const root = this.getMapRoot()
-    const files = this.app.vault
-      .getFiles()
-      .filter(
-        (f) => f.path.startsWith(root + '/') && f.path.endsWith(MAP_FILE_EXT)
-      )
+    const files = listFilesUnder(this.app, root).filter(
+      (f) => f.path.endsWith(MAP_FILE_EXT)
+    )
 
     const results: MapMeta[] = []
     for (const file of files) {

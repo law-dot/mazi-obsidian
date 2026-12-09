@@ -5,6 +5,7 @@ import {
   aiReportFolder, ensureFolder, reportFileName
 } from '../utils/aiPaths'
 import { analyzeConsistency } from '../aiConsistencyAnalyzer'
+import { listFilesUnder } from '../utils/vaultScope'
 import type { AiClientConfig } from '../aiClient'
 
 export const VIEW_TYPE_CONSISTENCY = 'mazi-consistency-view'
@@ -363,9 +364,11 @@ export class ConsistencyView extends ItemView {
     let file = this.app.vault.getAbstractFileByPath(rawPath)
     if (!(file instanceof TFile) && !rawPath.includes('/')) {
       const bare = rawPath.replace(/\.md$/, '')
-      const matches = this.app.vault.getMarkdownFiles().filter(
-        (f) => f.basename === bare
-      )
+      const matches = listFilesUnder(
+        this.app,
+        this.plugin.data.settings.projectRoot || '',
+        { markdownOnly: true }
+      ).filter((f) => f.basename === bare)
       file = matches[0] ?? null
     }
     if (!(file instanceof TFile)) {

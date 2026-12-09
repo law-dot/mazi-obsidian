@@ -305,7 +305,8 @@ export class ItemModal extends Modal {
           this.draft.avatar = file.path
           this.updateAvatarPreview()
         },
-        this.plugin.data.settings.assetFolder
+        this.plugin.data.settings.assetFolder,
+        this.plugin.data.settings.projectRoot
       ).open()
     })
     if (this.draft.avatar) {

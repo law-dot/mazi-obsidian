@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian'
+import { listFilesUnder } from './utils/vaultScope'
 
 export interface DictionaryEntry {
   file: TFile
@@ -55,11 +56,10 @@ export class DictionaryStore {
 
   async scan(): Promise<DictionaryEntry[]> {
     const entries: DictionaryEntry[] = []
-    const files = this.app.vault.getMarkdownFiles()
     const root = this.root()
+    const files = listFilesUnder(this.app, root, { markdownOnly: true })
 
     for (const f of files) {
-      if (!f.path.startsWith(`${root}/`)) continue
       const cache = this.app.metadataCache.getFileCache(f)
       let fm = cache?.frontmatter
       let body = ''

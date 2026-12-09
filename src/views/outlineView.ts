@@ -11,6 +11,7 @@ import type MaziPlugin from '../main'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { listVolumes } from '../utils/chapterOutlineSync'
+import { listFilesUnder } from '../utils/vaultScope'
 import {
   chapterTitle,
   formatChapterName,
@@ -166,13 +167,8 @@ export class OutlineView extends ItemView {
     try {
       this.entries = []
       const chapterRoot = this.plugin.chapterRootPath().replace(/\/$/, '')
-      const files = this.app.vault
-        .getMarkdownFiles()
-        .filter(
-          (f) =>
-            f.path.startsWith(`${chapterRoot}/`) &&
-            !isVolumeOutlinePath(f.path, chapterRoot)
-        )
+      const files = listFilesUnder(this.app, chapterRoot, { markdownOnly: true })
+        .filter((f) => !isVolumeOutlinePath(f.path, chapterRoot))
 
       // 按卷批量读一次「大纲.md」，避免每章都单独读文件
       const volumeMaps = new Map<string, Map<string, ChapterOutlineData>>()

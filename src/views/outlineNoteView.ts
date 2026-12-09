@@ -12,6 +12,7 @@ import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
 import { listVolumes } from '../utils/chapterOutlineSync'
 import { formatVolumeName, parseName } from '../utils/chapterNaming'
+import { listFilesUnder } from '../utils/vaultScope'
 import { expandChapterFromCard } from '../utils/snowflakeChapterExpand'
 import {
   OutlineNoteLine,
@@ -909,7 +910,11 @@ export class OutlineNoteView extends ItemView {
     if (!line.chapterLink) return
     const target = wikiTargetBasename(line.chapterLink)
     // 全库按 basename 找章节正文（章节名全局唯一，命名规范已保证卷内序号）
-    const files = this.app.vault.getMarkdownFiles().filter((f) => f.basename === target)
+    const files = listFilesUnder(
+      this.app,
+      this.plugin.data.settings.projectRoot || '',
+      { markdownOnly: true }
+    ).filter((f) => f.basename === target)
     if (files.length === 0) {
       new Notice(`找不到章节「${target}」，可能已被删除`)
       return

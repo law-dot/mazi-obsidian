@@ -1,5 +1,6 @@
 import { App, TFile } from 'obsidian'
 import { computeChapterWordCount } from './wordCount'
+import { listFilesUnder } from './vaultScope'
 
 /**
  * 章节统计：文件树标注 / 章节树 / 写作首页共用同一份结果。
@@ -92,11 +93,10 @@ export class ChapterStatsService {
   private async compute(): Promise<ChapterStatsSnapshot> {
     const root = normalizePath(this.getRoot())
     const field = (this.getField() || '字数').trim() || '字数'
-    const prefix = `${root}/`
-    const files = this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => f.path.startsWith(prefix) && !this.isExcluded(f.path))
+    const files = listFilesUnder(this.app, root, { markdownOnly: true })
+      .filter((f) => !this.isExcluded(f.path))
       .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'))
+    const prefix = `${root}/`
 
     const perFile = new Map<string, number>()
     const missing: TFile[] = []

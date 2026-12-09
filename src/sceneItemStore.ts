@@ -7,6 +7,7 @@ import {
   parseItemTimeline,
   upsertTimelineBlock
 } from './utils/itemTimeline'
+import { listFilesUnder } from './utils/vaultScope'
 
 export interface SceneEntry {
   file: TFile
@@ -112,8 +113,7 @@ export class SceneStore {
   async scan(): Promise<SceneEntry[]> {
     const root = this.root()
     const out: SceneEntry[] = []
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (!f.path.startsWith(`${root}/`)) continue
+    for (const f of listFilesUnder(this.app, root, { markdownOnly: true })) {
       let fm = this.app.metadataCache.getFileCache(f)?.frontmatter
       let body = ''
       if (!fm) {
@@ -221,8 +221,7 @@ export class ItemStore {
   async scan(): Promise<ItemEntry[]> {
     const root = this.root()
     const out: ItemEntry[] = []
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (!f.path.startsWith(`${root}/`)) continue
+    for (const f of listFilesUnder(this.app, root, { markdownOnly: true })) {
       let fm = this.app.metadataCache.getFileCache(f)?.frontmatter
       let body = ''
       if (!fm) {

@@ -18,6 +18,7 @@ import {
   VOLUME_OUTLINE_FM_TYPE,
   writeChapterOutlineToVolume
 } from './volumeOutline'
+import { listFilesUnder } from './vaultScope'
 
 /**
  * v0.0.54 架构升级迁移（方向反转）：
@@ -94,15 +95,13 @@ export async function hasAnythingToMigrate(
 ): Promise<boolean> {
   const root = chapterRoot.replace(/\/$/, '')
   const outline = outlineRoot.replace(/\/$/, '')
-  const hasLegacy = app.vault.getMarkdownFiles().some(
+  const hasLegacy = listFilesUnder(app, outline, { markdownOnly: true }).some(
     (f) =>
-      f.path.startsWith(`${outline}/`) &&
       app.metadataCache.getFileCache(f)?.frontmatter?.['mazi-type'] === 'outline'
   )
   if (hasLegacy) return true
-  const chapterFiles = app.vault
-    .getMarkdownFiles()
-    .filter((f) => f.path.startsWith(`${root}/`) && !isVolumeOutlinePath(f.path, root))
+  const chapterFiles = listFilesUnder(app, root, { markdownOnly: true })
+    .filter((f) => !isVolumeOutlinePath(f.path, root))
   // 卷大纲文件尚未建立 → 需要迁移
   const volumeNames = new Set(
     chapterFiles.map((f) => f.path.slice(root.length + 1).split('/')[0]).filter(Boolean)
@@ -125,9 +124,8 @@ export async function hasAnythingToMigrate(
 /** 兼容旧调用名：是否还存在旧独立大纲文件 */
 export function hasLegacyOutlines(app: App, outlineRoot: string): boolean {
   const root = outlineRoot.replace(/\/$/, '')
-  return app.vault.getMarkdownFiles().some(
+  return listFilesUnder(app, root, { markdownOnly: true }).some(
     (f) =>
-      f.path.startsWith(`${root}/`) &&
       app.metadataCache.getFileCache(f)?.frontmatter?.['mazi-type'] === 'outline'
   )
 }
@@ -149,9 +147,8 @@ export async function migrateToVolumeOutlines(
   const root = chapterRoot.replace(/\/$/, '')
   const outline = outlineRoot.replace(/\/$/, '')
 
-  const chapterFiles = app.vault
-    .getMarkdownFiles()
-    .filter((f) => f.path.startsWith(`${root}/`) && !isVolumeOutlinePath(f.path, root))
+  const chapterFiles = listFilesUnder(app, root, { markdownOnly: true })
+    .filter((f) => !isVolumeOutlinePath(f.path, root))
 
   // ---- 1) 正文里的「章节设定」区块 ----
   for (const chapter of chapterFiles) {
@@ -207,9 +204,8 @@ export async function migrateToVolumeOutlines(
   }
 
   // ---- 3) 更早版本的独立大纲文件 ----
-  const legacy = app.vault.getMarkdownFiles().filter(
+  const legacy = listFilesUnder(app, outline, { markdownOnly: true }).filter(
     (f) =>
-      f.path.startsWith(`${outline}/`) &&
       app.metadataCache.getFileCache(f)?.frontmatter?.['mazi-type'] === 'outline'
   )
   for (const legacyFile of legacy) {
@@ -282,8 +278,7 @@ export async function relocateVolumeOutlines(
   const destRoot = outlineRoot.replace(/\/+$/, '')
 
   // 正文目录下 <卷>/大纲.md（正好两层），且确为卷大纲
-  const misplaced = app.vault.getMarkdownFiles().filter((f) => {
-    if (!f.path.startsWith(root + '/')) return false
+  const misplaced = listFilesUnder(app, root, { markdownOnly: true }).filter((f) => {
     if (f.name !== VOLUME_OUTLINE_FILENAME) return false
     const rest = f.path.slice(root.length + 1)
     if (rest.split('/').length !== 2) return false

@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian'
 import type { OutlineNoteStore } from '../outlineNoteStore'
 import { isVolumeOutlinePath } from './volumeOutline'
+import { listFilesUnder } from './vaultScope'
 
 /**
  * @deprecated 零引用，当前无任何调用点（v1.26.0 收官自查复核确认）。
@@ -94,8 +95,7 @@ export async function mapBlocksToChapters(
 ): Promise<Map<string, TFile>> {
   const result = new Map<string, TFile>()
   const root = (chapterRoot || '').replace(/\/+$/, '')
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!root || !file.path.startsWith(root + '/')) continue
+  for (const file of listFilesUnder(app, root, { markdownOnly: true })) {
     if (isVolumeOutlinePath(file.path)) continue
     let raw: string | null = null
     try {

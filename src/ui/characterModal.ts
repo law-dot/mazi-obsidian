@@ -12,6 +12,7 @@ import type MaziPlugin from '../main'
 import { WEIGHT_OPTIONS, type Character, type CharacterDraft, type Relation } from '../types'
 import { EMPTY_DRAFT } from '../types'
 import { findSimilarNames } from '../utils/nameSimilarity'
+import { listFilesUnder } from '../utils/vaultScope'
 import { TextPromptModal } from './textPromptModal'
 import {
   dismissNamePair,
@@ -32,14 +33,17 @@ export class ImagePickerModal extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
     private onPick: (file: TFile) => void,
-    private assetFolder = ''
+    private assetFolder = '',
+    private rootPath = ''
   ) {
     super(app)
     this.setPlaceholder('搜索图片文件名…')
   }
 
   getItems(): TFile[] {
-    const images = this.app.vault.getFiles().filter((file) => IMAGE_EXT.test(file.path))
+    const images = listFilesUnder(this.app, this.rootPath).filter((file) =>
+      IMAGE_EXT.test(file.path)
+    )
     const asset = this.assetFolder.replace(/^\/+|\/+$/g, '')
     if (!asset) return images
     // 素材目录（含其子目录）内的图片优先，其余保持原顺序
@@ -487,7 +491,8 @@ export class CharacterModal extends Modal {
           this.draft.avatar = file.path
           this.updateAvatarPreview()
         },
-        this.plugin.data.settings.assetFolder
+        this.plugin.data.settings.assetFolder,
+        this.plugin.data.settings.projectRoot
       ).open()
     })
     if (this.draft.avatar) {

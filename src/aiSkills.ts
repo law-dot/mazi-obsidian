@@ -6,6 +6,8 @@ import { configuredOutlineRootPath, readVolumeOutlineMap } from './utils/volumeO
 import { listVolumes } from './utils/chapterOutlineSync'
 import { buildCompletionIndex, type CompletionKind } from './utils/completionIndex'
 import { isAiChatPath } from './utils/aiChatPath'
+import { aiChatFolder } from './utils/aiPaths'
+import { listFilesUnder } from './utils/vaultScope'
 
 /**
  * 内置 Skill 机制（v1.3.0，第一步「能读」）
@@ -273,7 +275,11 @@ export async function buildVaultHistoryContext(
   if (!isRecallRequest(question)) return ''
   const keywords = extractKeywords(question)
   if (!keywords.length) return ''
-  const files = plugin.app.vault.getMarkdownFiles().filter((f) => isAiChatPath(f.path))
+  const files = listFilesUnder(
+    plugin.app,
+    aiChatFolder(plugin.data.settings.systemRoot),
+    { markdownOnly: true }
+  ).filter((f) => isAiChatPath(f.path))
   const scored: { title: string; body: string; score: number }[] = []
   for (const file of files) {
     if (currentSessionId && file.basename.includes(currentSessionId)) continue

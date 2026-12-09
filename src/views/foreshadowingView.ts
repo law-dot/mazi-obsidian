@@ -150,7 +150,8 @@ class MarkResolvedModal extends Modal {
     app: MarkResolvedModal['app'],
     private item: Foreshadowing,
     private onSubmit: (chapter: { name: string; path: string }) => void,
-    private isChapterPath: (path: string) => boolean
+    private isChapterPath: (path: string) => boolean,
+    private chapterRoot: string
   ) {
     super(app)
   }
@@ -181,7 +182,8 @@ class MarkResolvedModal extends Modal {
         },
         // 只列正文卷下的真实章节：排除快照/回收站/卷大纲/设定等 md，
         // 否则长篇下大量时间戳快照会被误选为「回收章节」。
-        (path: string) => this.isChapterPath(path)
+        (path: string) => this.isChapterPath(path),
+        this.chapterRoot
       ).open()
     })
 
@@ -338,7 +340,8 @@ export class ForeshadowingView extends ItemView {
         new ChapterPickerModal(
           this.app,
           (file: TFile) => cb({ name: file.basename, path: file.path }),
-          (path: string) => this.plugin.isChapterPath(path)
+          (path: string) => this.plugin.isChapterPath(path),
+          this.plugin.chapterRootPath()
         ).open()
       }
     })
@@ -410,7 +413,8 @@ export class ForeshadowingView extends ItemView {
             this.render()
             void this.scheduleSave()
           },
-          (path: string) => this.plugin.isChapterPath(path)
+          (path: string) => this.plugin.isChapterPath(path),
+          this.plugin.chapterRootPath()
         ).open()
       } else {
         item.status = 'pending'

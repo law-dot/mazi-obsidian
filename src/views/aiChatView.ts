@@ -7,6 +7,7 @@ import {
   type ChatMessage, type AiChatSession
 } from '../aiClient'
 import { isAiChatPath } from '../utils/aiChatPath'
+import { listFilesUnder } from '../utils/vaultScope'
 import {
   buildAlwaysRules, buildOutputRules, wrapDataBlock,
   buildSkillsText, buildGlobalIndex, buildScopeRules,
@@ -370,7 +371,11 @@ export class AiChatView extends ItemView {
 
   /** 弹出文件选择器，手动指定「当前文档」 */
   private pickDoc(): void {
-    const files = this.app.vault.getMarkdownFiles().filter(
+    const files = listFilesUnder(
+      this.app,
+      this.plugin.data.settings.projectRoot || '',
+      { markdownOnly: true }
+    ).filter(
       (f) => !this.plugin.isInternalPath(f.path) && !isAiChatPath(f.path)
     )
     const modal = new AiDocPickerModal(this.app, files, (file) => {

@@ -18,6 +18,7 @@ import {
 } from './project'
 import { VIEW_TYPE_HOME } from './views/homeView'
 import { generateExampleContent, guideIntroContent } from './exampleContent'
+import { listFilesUnder } from './utils/vaultScope'
 
 export interface WizardValues {
   projectName: string
@@ -242,9 +243,9 @@ export class ProjectService {
     const hasExample =
       withGuide !== null
         ? withGuide
-        : this.app.vault
-            .getMarkdownFiles()
-            .some((f) => f.path.includes('/正文/') && /雨夜来客/.test(f.name))
+        : listFilesUnder(this.app, this.plugin.chapterRootPath(), {
+            markdownOnly: true
+          }).some((f) => /雨夜来客/.test(f.name))
     const guideIntro = hasExample ? guideIntroContent(settings) : ''
     const content = systemReadmeContent(version, guideIntro)
     const existing = this.app.vault.getAbstractFileByPath(path)
@@ -333,9 +334,8 @@ export class ProjectService {
     const chapterRoot = this.plugin.chapterRootPath()
 
     const snap = await this.plugin.chapterStats.get()
-    const allFiles = this.app.vault.getFiles()
     const countUnder = (dir: string): number =>
-      dir ? allFiles.filter((f) => f.path.startsWith(`${dir}/`)).length : 0
+      dir ? listFilesUnder(this.app, dir).length : 0
 
     const chapterDir = this.app.vault.getAbstractFileByPath(chapterRoot)
     const volumes =

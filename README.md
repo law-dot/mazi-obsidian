@@ -12,6 +12,8 @@ Mazi Novel is a structured writing assistant for long-form fiction in Obsidian. 
 
 **Network**: AI features send the text you select to the model provider you configure; web search sends query keywords to the selected search provider. No telemetry is collected.
 
+**Permissions**: Clipboard is written only when you click a copy button, and read only when you paste into the AI input. The plugin enumerates files under the project folder only (default `小说/`), not the entire vault.
+
 ## 功能
 
 - 章节树：按卷管理章节，新建、删除、恢复，扫描正文把角色/场景/物品名转成链接
@@ -77,6 +79,8 @@ Mazi Novel is a structured writing assistant for long-form fiction in Obsidian. 
 ## 网络与数据
 
 - 插件本身不收集遥测，不上传整库，稿件默认只存在本地。
+- 文件枚举：只遍历项目根目录（默认 `小说/`）及其子目录，不扫描库里的其他笔记。
+- 剪贴板：只有你点击「复制」按钮时才会写入；只有你主动粘贴到 AI 输入框时才会读取，插件不会在后台读取剪贴板。
 - 使用 AI 功能时，会把当前对话、选中的正文片段或资料块发送到你在设置里配置的模型服务商；API Key 由你自己填写，请求直连该服务商。
 - 使用联网检索时，会把检索关键词发送到所选服务（搜狗、360、DuckDuckGo、Tavily 或博查）。
 - 关闭 AI 与联网功能后，插件不产生任何外部请求。
