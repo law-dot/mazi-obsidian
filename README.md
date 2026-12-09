@@ -4,6 +4,14 @@
 
 面向长篇小说写作的 Obsidian 插件。数据全部以 Markdown 正文、frontmatter 或 `mazi-*` JSON 代码块的形式存在库里，纯本地、可被 Obsidian Sync / git 同步，卸载插件不会丢失稿件。
 
+## English
+
+Mazi Novel is a structured writing assistant for long-form fiction in Obsidian. It organizes volumes and chapters, outlines, character cards, relationship graphs, foreshadowing, timelines, items, events, scenes, and character-state history. AI-assisted consistency checks, chapter extraction, and project memory help keep a long manuscript coherent. All data is stored as local Markdown and frontmatter, so uninstalling the plugin does not delete your manuscript.
+
+**Install**: Settings → Community plugins → Browse → search "Mazi Novel". Requires Obsidian 1.11.4+ on desktop.
+
+**Network**: AI features send the text you select to the model provider you configure; web search sends query keywords to the selected search provider. No telemetry is collected.
+
 ## 功能
 
 - 章节树：按卷管理章节，新建、删除、恢复，扫描正文把角色/场景/物品名转成链接
