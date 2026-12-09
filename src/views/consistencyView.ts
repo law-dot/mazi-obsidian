@@ -365,7 +365,7 @@ export class ConsistencyView extends ItemView {
             row.addClass('mazi-v-background')
           })
           row.addEventListener('mouseleave', () => {
-            row.style.background = ''
+            row.removeClass('mazi-v-background')
           })
           row.addEventListener('click', () => void this.openFile(issue.filePath!))
         }

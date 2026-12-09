@@ -252,7 +252,7 @@ export class InspirationView extends ItemView {
       card.addClass('mazi-v-box-shadow')
     })
     card.addEventListener('mouseleave', () => {
-      card.style.boxShadow = ''
+      card.removeClass('mazi-v-box-shadow')
     })
 
     // 内容

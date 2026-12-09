@@ -323,7 +323,7 @@ export class AiChatView extends ItemView {
     const scope = this.activeScope
 
     if (scope === 'web') {
-      this.scopeDocRowEl.style.display = ''
+      this.scopeDocRowEl.toggle(true)
       const s = this.plugin.data.settings
       const on = s.aiWebEnabled === true
       this.scopeDocRowEl.createSpan({
@@ -339,7 +339,7 @@ export class AiChatView extends ItemView {
     }
 
     const isDoc = scope === 'document'
-    this.scopeDocRowEl.style.display = isDoc ? '' : 'none'
+    this.scopeDocRowEl.toggle(isDoc)
     if (!isDoc) return
     const path = this.resolveDocPath()
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null

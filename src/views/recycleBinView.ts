@@ -160,7 +160,7 @@ export class RecycleBinView extends ItemView {
     card.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary)', '--mazi-margin-bottom': '6px', '--mazi-cursor': 'pointer', '--mazi-transition': 'box-shadow 0.15s' })
     card.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom', 'mazi-v-cursor', 'mazi-v-transition')
     card.addEventListener('mouseenter', () => ((card.setCssProps({ '--mazi-box-shadow': '0 2px 8px rgba(0,0,0,0.08)' }), card.addClass('mazi-v-box-shadow'))))
-    card.addEventListener('mouseleave', () => (card.style.boxShadow = ''))
+    card.addEventListener('mouseleave', () => card.removeClass('mazi-v-box-shadow'))
     card.addEventListener('click', () => {
       const file = this.app.vault.getAbstractFileByPath(item.path)
       if (file instanceof TFile) void this.app.workspace.getLeaf(true).openFile(file)

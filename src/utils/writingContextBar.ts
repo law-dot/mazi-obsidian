@@ -84,7 +84,7 @@ export class WritingContextBar {
 
   private renderIdle(): void {
     this.el.empty()
-    this.el.style.display = ''
+    this.el.removeClass('mazi-v-display')
     this.el.createSpan({
       cls: 'mazi-context-idle',
       text: '✍️ 打开一章正文，这里会显示本章相关设定'
@@ -101,7 +101,7 @@ export class WritingContextBar {
     }
   ): void {
     this.el.empty()
-    this.el.style.display = ''
+    this.el.removeClass('mazi-v-display')
     this.el.createSpan({ cls: 'mazi-context-label', text: '本章' })
 
     const any =

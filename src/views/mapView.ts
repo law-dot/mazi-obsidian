@@ -181,7 +181,7 @@ export class MapView extends ItemView {
       row.addClass('mazi-v-background')
     })
     row.addEventListener('mouseleave', () => {
-      row.style.background = ''
+      row.removeClass('mazi-v-background')
     })
 
     // 类型图标

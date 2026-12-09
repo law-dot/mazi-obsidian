@@ -422,9 +422,9 @@ export class CharacterModal extends Modal {
     }
 
     trigger.addEventListener('click', () => {
-      if (panel.style.display === 'none') {
+      if (panel.classList.contains('mazi-v-display')) {
         renderPanel()
-        panel.style.display = ''
+        panel.removeClass('mazi-v-display')
       } else {
         panel.setCssProps({ '--mazi-display': 'none' })
         panel.addClass('mazi-v-display')

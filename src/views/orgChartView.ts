@@ -315,10 +315,11 @@ export class OrgChartView extends ItemView {
     })
 
     // 悬浮高亮
-    node.addEventListener('mouseenter', () => { node.style.borderColor = accent; node.setCssProps({ '--mazi-transform': 'translateY(-1px)' })
+    node.addEventListener('mouseenter', () => { node.setCssProps({ '--mazi-border-color': accent })
+    node.addClass('mazi-v-border-color'); node.setCssProps({ '--mazi-transform': 'translateY(-1px)' })
     node.addClass('mazi-v-transform'); })
     node.addEventListener('mouseleave', () => { node.setCssProps({ '--mazi-border-color': 'var(--background-modifier-border)' })
-    node.addClass('mazi-v-border-color'); node.style.transform = ''; })
+    node.removeClass('mazi-v-transform'); })
   }
 
   private drawEdge(parent: LayoutNode, child: LayoutNode): void {
