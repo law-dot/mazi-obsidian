@@ -1,4 +1,4 @@
-import { ItemView, TFile, WorkspaceLeaf } from 'obsidian'
+import { ItemView, Setting, TFile, WorkspaceLeaf } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { ChapterMeta } from '../chapterMetaStore'
 
@@ -338,8 +338,9 @@ export class ChapterMetaView extends ItemView {
     const total = this.metas.length
     const max = sorted[0]?.[1] || 1
 
-    wrapper.createEl('h3', { text: '各角色 POV 章节数' }).style.cssText =
-      'margin:0 0 12px 0;font-size:14px;'
+    const povHeading = new Setting(wrapper).setName('各角色 POV 章节数').setHeading()
+    povHeading.settingEl.style.cssText =
+      'padding:0;border:none;margin:0 0 12px 0;'
 
     const colors = ['#5B8FF9', '#5AD8A6', '#F6BD16', '#E8684A', '#945FB9', '#36CFC9', '#5D7092']
     sorted.forEach(([name, count], idx) => {
@@ -390,8 +391,8 @@ export class ChapterMetaView extends ItemView {
 
       const section = wrapper.createDiv()
       section.style.cssText = 'margin-bottom:24px;'
-      section.createEl('h3', { text: `${icon} ${title}` }).style.cssText =
-        'margin:0 0 10px 0;font-size:14px;'
+      const groupHeading = new Setting(section).setName(`${icon} ${title}`).setHeading()
+      groupHeading.settingEl.style.cssText = 'padding:0;border:none;margin:0 0 10px 0;'
 
       if (sorted.length === 0) {
         section.createEl('div', { text: '暂无数据' }).style.cssText =

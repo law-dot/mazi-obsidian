@@ -227,7 +227,7 @@ export class MaziSettingTab extends PluginSettingTab {
     containerEl.empty()
     const s = this.plugin.data.settings
 
-    containerEl.createEl('h3', { text: '项目与初始化' })
+    new Setting(containerEl).setName('项目与初始化').setHeading()
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
@@ -315,7 +315,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '系统数据（插件维护，请勿手动编辑）' })
+    new Setting(containerEl).setName('系统数据（插件维护，请勿手动编辑）').setHeading()
 
     new Setting(containerEl)
       .setName('打开系统数据文件时提醒')
@@ -490,7 +490,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '章节树' })
+    new Setting(containerEl).setName('章节树').setHeading()
 
     new Setting(containerEl)
       .setName('章节根目录')
@@ -556,7 +556,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '设定/词条' })
+    new Setting(containerEl).setName('设定/词条').setHeading()
 
     new Setting(containerEl)
       .setName('词条根目录')
@@ -572,7 +572,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '事件 / 场景 / 物品' })
+    new Setting(containerEl).setName('事件 / 场景 / 物品').setHeading()
 
     new Setting(containerEl)
       .setName('事件目录')
@@ -753,7 +753,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '导出' })
+    new Setting(containerEl).setName('导出').setHeading()
 
     new Setting(containerEl)
       .setName('导出目录')
@@ -798,7 +798,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '地图' })
+    new Setting(containerEl).setName('地图').setHeading()
 
     new Setting(containerEl)
       .setName('地图目录')
@@ -815,7 +815,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '输入补全' })
+    new Setting(containerEl).setName('输入补全').setHeading()
 
     new Setting(containerEl)
       .setName('启用输入补全')
@@ -860,7 +860,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '写作引导' })
+    new Setting(containerEl).setName('写作引导').setHeading()
 
     new Setting(containerEl)
       .setName('启用无感引导轻提示')
@@ -877,7 +877,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: '写作首页' })
+    new Setting(containerEl).setName('写作首页').setHeading()
 
     new Setting(containerEl)
       .setName('启动时打开写作首页')
@@ -894,7 +894,7 @@ export class MaziSettingTab extends PluginSettingTab {
           })
       )
 
-    containerEl.createEl('h3', { text: 'AI 接入（实验性 · 默认关闭）' })
+    new Setting(containerEl).setName('AI 接入（实验性 · 默认关闭）').setHeading()
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
@@ -1051,7 +1051,7 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     // ===== AI 记忆（v1.6.0）=====
-    containerEl.createEl('h3', { text: 'AI 记忆（防止多轮后失忆）' })
+    new Setting(containerEl).setName('AI 记忆（防止多轮后失忆）').setHeading()
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
@@ -1132,7 +1132,7 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     // ===== AI 写权限：逐步开放，先预留开关 =====
-    containerEl.createEl('h3', { text: 'AI 写权限（预留开关）' })
+    new Setting(containerEl).setName('AI 写权限（预留开关）').setHeading()
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
@@ -1160,7 +1160,7 @@ export class MaziSettingTab extends PluginSettingTab {
       )
 
     // ===== 联网搜索（v1.5.3 插件侧检索）=====
-    containerEl.createEl('h3', { text: '联网搜索（互联网档）' })
+    new Setting(containerEl).setName('联网搜索（互联网档）').setHeading()
     containerEl.createEl('div', {
       cls: 'mazi-settings-intro',
       text:
