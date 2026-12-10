@@ -1,7 +1,7 @@
 {
   "name": "mazi-obsidian",
-  "version": "2.0.8",
-  "description": "长篇小说结构化写作助手：章节树、大纲、设定卡片与 AI 对话",
+  "version": "2.0.9",
+  "description": "Long-form novel writing assistant for Obsidian: chapter tree, outlines, setting cards and AI chat",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
