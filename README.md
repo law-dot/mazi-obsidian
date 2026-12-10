@@ -1,116 +1,108 @@
-# Mazi Novel（码字助手）
+# Mazi Novel
 
-> **关于这个项目**：本插件从 v0.0.1 到 v1.0.0（共 74 个版本迭代）**全部由 AI 开发完成**，包括设计决策、架构实现、bug 修复、版本迭代、测试验证与文档编写。开发者仅提出需求方向与目标约束，具体代码、交互、数据模型、发布流程均由 AI 独立完成。如果你觉得有什么用，欢迎 Star / Fork / PR；也欢迎在 issue 里提需求或报 bug。
+> **English** | [简体中文](README_CN.md)
 
-面向长篇小说写作的 Obsidian 插件。数据全部以 Markdown 正文、frontmatter 或 `mazi-*` JSON 代码块的形式存在库里，纯本地、可被 Obsidian Sync / git 同步，卸载插件不会丢失稿件。
+> **About this project**: From v0.0.1 to v1.0.0 (74 version iterations), this plugin was **developed entirely by AI** — including design decisions, architecture, bug fixes, version iteration, testing, and documentation. The developer only provided requirements and goals; the actual code, interactions, data model, and release process were all completed by AI independently. If you find it useful, feel free to Star / Fork / PR, and open an issue for requests or bug reports.
 
-## English
+An Obsidian plugin for long-form fiction writing. All data lives in your vault as Markdown body text, frontmatter, or `mazi-*` JSON code blocks — fully local, syncable via Obsidian Sync / git, and uninstalling the plugin never deletes your manuscript.
 
-Mazi Novel is a structured writing assistant for long-form fiction in Obsidian. It organizes volumes and chapters, outlines, character cards, relationship graphs, foreshadowing, timelines, items, events, scenes, and character-state history. AI-assisted consistency checks, chapter extraction, and project memory help keep a long manuscript coherent. All data is stored as local Markdown and frontmatter, so uninstalling the plugin does not delete your manuscript.
+## Features
 
-**Install**: Settings → Community plugins → Browse → search "Mazi Novel". Requires Obsidian 1.11.4+ on desktop.
+- Chapter tree: organize chapters by volume; create, delete, restore; scan body text to turn character / scene / item names into links
+- Outlines and story beats (Blake Snyder beat sheet)
+- Character cards, character state timelines, relationship graphs, org charts
+- Foreshadowing, timelines, dictionary entries, events, scenes, items
+- Chapter metadata analysis, consistency checks, word-count stats, daily tasks
+- Writing homepage, input completion, inspiration notes, common phrases
+- Chapter snapshots and rollback, chapter recycle bin, whole-book / per-volume export
+- File Explorer word-count labels: a count next to chapter files, "N chapters · M words" next to volume folders, and a book-wide total at the chapter root
+- Project setup wizard: enter project name, total word goal, planned chapter count, etc.; creates all project folders in one pass (numbered prefixes, auto-sorted, including an assets folder for avatars / illustrations)
+- Trial mode / formal writing state machine + one-click reset: clear and start over after the trial, with a real inventory listed and confirmed before clearing
+- Writing homepage: word-count heatmap, today's overview (stats + goal progress), daily tasks, book-plan completion, chapter word distribution (click to jump)
+- System data files stored centrally, an anti-accidental-edit warning on open, and an option to hide the folder in File Explorer
+- Maps (works with the Excalidraw plugin to add scene pins)
 
-**Network**: AI features send the text you select to the model provider you configure; web search sends query keywords to the selected search provider. No telemetry is collected.
+## Installation
 
-**Permissions**: Clipboard is written only when you click a copy button, and read only when you paste into the AI input. The plugin enumerates files under the project folder only (default `小说/`), not the entire vault.
+Requires Obsidian ≥ 1.11.4, desktop only.
 
-## 功能
+**Community plugins (recommended)**: Settings → Community plugins → Browse → search "Mazi Novel" → install and enable.
 
-- 章节树：按卷管理章节，新建、删除、恢复，扫描正文把角色/场景/物品名转成链接
-- 大纲、故事节拍（Blake Snyder 节拍表）
-- 角色卡片、角色状态时间线、关系图谱、组织架构图
-- 伏笔、时间线、词条设定、事件、场景、物品
-- 章节元数据分析、一致性检查、码字统计、今日待办
-- 写作首页、输入补全、灵感速记、常用语
-- 章节版本快照与回滚、章节回收站、全书/分卷导出
-- 文件管理器字数标注：章节文件旁显示字数，卷文件夹旁显示「N 章 · M 字」，章节根目录显示全书汇总
-- 初始化项目向导：填项目名、总字数目标、计划章节数等，按写作流程一次建齐全部项目目录（带序号前缀，自动按序显示，含存放头像/插图的素材目录）
-- 体验模式 / 正式写作状态机 + 一键清空重置：试用结束后清空重来，清空前列出真实清单并确认
-- 写作首页：码字热力图、今日概览（含码字统计与目标进度）、今日待办、全书规划完成度、章节字数分布（逐章可点击跳转）
-- 系统数据文件集中存放、打开时防误写提醒、可选在文件管理器里隐藏
-- 地图（可配合 Excalidraw 插件添加场景钉点）
-
-## 安装
-
-要求 Obsidian ≥ 1.11.4，桌面端。
-
-**社区市场（推荐）**：设置 → 第三方插件 → 浏览 → 搜索「码字助手」→ 安装并启用。
-
-**手动部署**：把以下 4 个文件复制到 `<库>/.obsidian/plugins/mazi-novel/`：
+**Manual install**: copy the following 4 files to `<vault>/.obsidian/plugins/mazi-novel/`:
 
 - `manifest.json`
 - `main.js`
 - `styles.css`
 - `versions.json`
 
-然后重启 Obsidian（或执行 `Reload app without saving`），到「设置 → 第三方插件」启用「码字助手」。
+Then restart Obsidian (or run `Reload app without saving`) and enable "Mazi Novel" under Settings → Community plugins.
 
-## 数据放在哪里
+## Where Your Data Lives
 
-默认都在库内 `小说/` 下，设置里可逐项修改。**新项目**的目录按写作流程带序号前缀，在文件管理器里自然按序显示：
+By default everything is under `小说/` in your vault; every path can be changed in settings. **New projects** use numbered prefixes that follow the writing workflow, so folders appear in natural order in File Explorer:
 
-| 顺序 | 内容 | 默认位置（新项目） |
+| Order | Content | Default location (new projects) |
 |---|---|---|
-| 01 | 大纲 | `小说/01-大纲/<卷>/大纲.md`（每卷一份章节设定） |
-| 02 | 设定词条 | `小说/02-设定` |
-| 03 | 角色笔记 | `小说/03-角色` |
-| 04 | 素材（头像 / 插图 / 图片） | `小说/04-素材` |
-| 05 | 正文章节 | `小说/05-正文/<卷>/<章>.md`（只有正文，无大纲设定） |
-| 06 | 场景 | `小说/06-场景` |
-| 07 | 物品 | `小说/07-物品` |
-| 08 | 事件 | `小说/08-事件` |
-| 09 | 地图 | `小说/09-地图` |
-| 10 | 雪花手稿 | `小说/10-雪花` |
-| 11 | 系统数据（伏笔、时间线、待办、统计…） | `小说/11-系统数据/*.md` 里的 `mazi-*` 代码块 |
-| 12 | 导出 txt | `小说/12-导出` |
-| 13 | 历史快照 | `小说/13-快照` |
-| 14 | 回收站 | `小说/14-回收站` |
+| 01 | Outlines | `小说/01-大纲/<volume>/大纲.md` (one chapter plan per volume) |
+| 02 | Dictionary entries | `小说/02-设定` |
+| 03 | Character notes | `小说/03-角色` |
+| 04 | Assets (avatars / illustrations / images) | `小说/04-素材` |
+| 05 | Chapter manuscripts | `小说/05-正文/<volume>/<chapter>.md` (body text only, no outline data) |
+| 06 | Scenes | `小说/06-场景` |
+| 07 | Items | `小说/07-物品` |
+| 08 | Events | `小说/08-事件` |
+| 09 | Maps | `小说/09-地图` |
+| 10 | Snowflake manuscript | `小说/10-雪花` |
+| 11 | System data (foreshadowing, timelines, tasks, stats…) | `mazi-*` code blocks inside `小说/11-系统数据/*.md` |
+| 12 | Exported txt | `小说/12-导出` |
+| 13 | History snapshots | `小说/13-快照` |
+| 14 | Recycle bin | `小说/14-回收站` |
 
-> 旧项目（0.0.29 及更早初始化的）仍使用无前缀路径（如 `小说/正文`），不受影响；只有新建或清空重来的项目才用上面的带序号结构。
+> Older projects (initialized at 0.0.29 or earlier) still use unprefixed paths such as `小说/正文` and are unaffected; only new or reset projects use the numbered structure above.
 
-**章节大纲（0.0.54 起，0.0.55 修正存放位置）**：每卷的章节设定集中存于「大纲目录」下本卷同名子目录里的 `大纲.md`（即 `小说/01-大纲/<卷>/大纲.md`），用 `## [[章节文件名]]` 分章，下面记该章的概要 / 情节 / 伏笔 / 状态，整卷连续记录、便于通看。**正文目录里只有正文**，章节正文里也不放大纲内容，只有 frontmatter 里一条指向本卷大纲的卷级入口（`设定总览`）。这样正文输入不受干扰，导出成书也不会带上大纲设定。修改设定请到「章节大纲」看板点「写大纲」，或章节树卷头点「📄 本卷大纲」。章节标题是 wiki 链接，Obsidian 会在改名时自动跟随；插件按章节文件名在本卷大纲里定位段落，不依赖任何跨文件路径映射。0.0.54 曾把卷大纲误放在正文目录，0.0.55 升级后启动时会自动搬到大纲目录；更早把设定写在正文里的项目也会一并自动迁移（失败则下次重试），命令面板也可手动执行。
+**Chapter outlines (since 0.0.54; location corrected in 0.0.55)**: each volume's chapter plans are kept together in `大纲.md` under a same-named subfolder of the outline directory (`小说/01-大纲/<volume>/大纲.md`), split by `## [[chapter filename]]`, with summary / plot / foreshadowing / status recorded under each heading so the whole volume can be reviewed in one place. **The manuscript directory contains body text only** — no outline content inside chapter notes, just one volume-level entry in frontmatter pointing to the volume outline (`设定总览`). This keeps writing distraction-free and prevents outline data from leaking into book exports. To edit plans, open the "Chapter Outline" board and click "Write outline", or click "📄 Volume Outline" on a volume header in the chapter tree. Chapter headings are wiki links, so Obsidian follows renames automatically; the plugin locates paragraphs by chapter filename in the volume outline and relies on no cross-file path mapping. In 0.0.54 the volume outline was mistakenly placed in the manuscript directory; 0.0.55 moves it to the outline directory automatically on startup. Projects that stored plans in body text earlier are migrated in the same pass (retried next launch on failure) and can also be migrated manually from the command palette.
 
-`小说/11-系统数据/`（旧项目为 `小说/_系统数据/`）是插件自己维护的数据目录（内有「说明.md」）。这些文件仍是普通 Markdown / Canvas，可被同步与备份，但**请勿手动编辑**内部 JSON 数据块；打开时插件会提示一次（说明文档除外）。设置页可列出全部路径，也可打开「在文件管理器中隐藏系统数据目录」（默认关闭，避免找不到数据）。旧项目可在设置页点「整理到统一目录」把散落的系统文件整体移动过去（移动而非复制）。
+`小说/11-系统数据/` (older projects: `小说/_系统数据/`) is the plugin-managed data directory (containing `说明.md`). These files remain ordinary Markdown / Canvas and can be synced and backed up, but **do not hand-edit** the internal JSON blocks; the plugin warns once when they are opened (except the guide document). The settings page lists every path and offers "Hide system data folder in File Explorer" (off by default so you can still find the data). Older projects can click "Tidy into one folder" in settings to move scattered system files together (move, not copy).
 
-`说明.md` 是一份**完整使用手册**：示例项目配置、目录地图、10 个系统数据文件清单、写作首页各区块、常用工作流、命令与设置速查、数据安全、常见问题。手册是通用文档，全文使用统一的假想示例项目（《示例项目》），**不读取或写入任何项目真实配置**（项目名、字数目标、日期、自定义路径），因此不会夹带私人数据、也不会随设置变化而过时；你自己的实际配置请在设置页查看。它带 `mazi-doc-version` 版本标记，初始化时旧版会自动升级；也可随时 `Ctrl+P` → 「打开使用说明」/「重新生成使用说明」，或在设置页「系统数据」区点对应按钮（重新生成会覆盖你写在该文档里的批注）。即使隐藏了系统数据目录，仍可从命令面板打开手册。
+`说明.md` is a **complete user manual**: sample project configuration, directory map, the list of 10 system data files, sections of the writing homepage, common workflows, command and settings quick reference, data safety, and FAQ. It is a generic document written around one consistent fictional sample project and **never reads or writes your real project configuration** (project name, word goal, dates, custom paths), so it carries no private data and never goes stale as settings change. Check your own actual configuration in settings. It carries a `mazi-doc-version` marker and older versions upgrade automatically at initialization; you can also run `Ctrl+P` → "Open user guide" / "Regenerate user guide" at any time, or use the corresponding buttons in Settings → System Data (regenerating overwrites annotations you wrote in that document). The guide can be opened from the command palette even while the system data folder is hidden.
 
-> 0.0.13 及之前，历史快照放在 `.obsidian/plugins/mazi-novel/snapshots`（卸载插件会丢）。升级后启动时会自动复制一份到「小说/快照」，**旧文件不删除**，确认无误后可自行清理；旧快照仍可在面板里查看和回滚。迁移成功后只执行一次并记下标记，之后清理库内副本不会在重启时被重新复制回来。
+> Before 0.0.13, history snapshots lived in `.obsidian/plugins/mazi-novel/snapshots` (lost on uninstall). After upgrading, the plugin copies them to `小说/快照` on startup; **old files are not deleted** — clean them up yourself once verified. Old snapshots remain viewable and restorable in the panel. Migration runs once and records a marker, so a later cleanup of the vault copies is not re-copied on restart.
 
-## 网络与数据
+## Network & Data
 
-- 插件本身不收集遥测，不上传整库，稿件默认只存在本地。
-- 文件枚举：只遍历项目根目录（默认 `小说/`）及其子目录，不扫描库里的其他笔记。
-- 剪贴板：只有你点击「复制」按钮时才会写入；只有你主动粘贴到 AI 输入框时才会读取，插件不会在后台读取剪贴板。
-- 使用 AI 功能时，会把当前对话、选中的正文片段或资料块发送到你在设置里配置的模型服务商；API Key 由你自己填写，请求直连该服务商。
-- 使用联网检索时，会把检索关键词发送到所选服务（搜狗、360、DuckDuckGo、Tavily 或博查）。
-- 关闭 AI 与联网功能后，插件不产生任何外部请求。
+- The plugin collects no telemetry, never uploads the whole vault, and manuscripts stay local by default.
+- File enumeration: only the project root (default `小说/`) and its subfolders are walked; other notes in the vault are not scanned.
+- Clipboard: written only when you click a Copy button, read only when you paste into the AI input; there is no background clipboard access.
+- With AI features, the current conversation, selected body text, or reference blocks are sent to the model provider you configured in settings; you supply the API key yourself and requests go directly to that provider.
+- With web search, query keywords are sent to the chosen provider (Sogou, 360, DuckDuckGo, Tavily, or Bocha).
+- With AI and web search disabled, the plugin makes no external requests.
 
-## 项目初始化与清空重置
+## Project Setup & Reset
 
-- 全新安装后第一次启动**只打开本插件的设置页**，不会自动弹向导、不会自动建目录或改动库内任何内容；用户看过设置后自行选择。初始化与清空都只从设置页或命令面板进入，写作首页不放这两个按钮（避免误操作）。
-- 向导收集项目名、项目根目录、全书总字数目标、计划章节数、每日目标、开始日期与项目模式，提交后一次建齐 13 个目录，并把 10 个系统数据文件集中到 `_系统数据/`。**首次初始化会把旧位置的系统文件移动过去（不是复制/删除），正文笔记不动。**
-- 已初始化的项目再次打开向导只更新规划信息，不改写任何路径设置；如需更换项目根目录，先清空再初始化。
-- 「清空项目并重新初始化」（命令 / 设置页）适用于「试用 → 正式开写」：确认框会列出真实清单（章节数、总字数、卷数、快照数、系统文件数）与全部待清除路径；正式模式或字数较多时**必须输入项目名**才能继续。执行时只删项目根目录下白名单内的路径，绕过章节删除拦截，移入**操作系统回收站**（可找回），项目根目录之外的文件一律不动；清空后自动进入初始化向导，默认切到正式模式。
+- On first launch after a fresh install, **only the plugin's settings page opens**; no wizard pops up automatically, no folders are created, and nothing in the vault is changed — you decide after reviewing the settings. Setup and reset are reachable only from settings or the command palette, never from the writing homepage (to avoid misclicks).
+- The wizard collects project name, project root, total word goal, planned chapter count, daily goal, start date, and project mode; on submit it creates 13 folders at once and gathers 10 system data files into `_系统数据/`. **First-time setup moves system files from old locations (move, not copy or delete); manuscript notes are untouched.**
+- Reopening the wizard on an initialized project only updates planning info and never overwrites path settings; to change the project root, reset first and then set up again.
+- "Clear project and reinitialize" (command / settings) is for "trial → real writing": the confirmation lists a real inventory (chapter count, word count, volume count, snapshot count, system file count) and every path to clear; in formal mode or with a large word count, **you must type the project name** to continue. Only whitelisted paths under the project root are removed (bypassing the chapter-delete guard) and moved to the **operating system trash** (recoverable); nothing outside the project root is touched. Clearing automatically opens the setup wizard and switches to formal mode by default.
 
-## 行为说明
+## Behavior Notes
 
-- 首页、章节树与文件管理器共用同一份章节统计（一次遍历，优先读 frontmatter 字数字段），数字始终一致，不再重复读全库全文。
-- 顶部驾驶舱按纵向分栏：码字热力图独占一栏（近 53 周，最后一列为本周；格子不写死像素，按栏宽弹性均分并自动缩放，始终铺满整栏；摘要按自然年显示「今年已码字 X 天共 X 字」，图中跨到去年的格子照常着色但不计入今年汇总；「少 / 多」色阶图例常驻，不再重复显示每日目标）；「今日概览」独占一栏（以原「码字进度」宽卡为主体，并入日期、星期、项目第 X 天，栏目名固定为「今日概览」，全页只保留一条目标进度条）；今日待办与全书规划各自一栏。这些全书级面板无论当前是否打开某一章都会显示（新项目、刚清空或只看设定笔记时同样可见）；单个面板出错只会跳过它，不会让整页空白。
-- 删除章节不再接管系统删除键：在文件管理器右键菜单点「移到回收站（码字助手）」，或在章节树 / 章节大纲卡片的右键菜单（或 🗑 按钮）操作，章节会移入库内回收站。系统 Delete 键与 Obsidian 原生「删除」完全交还 Obsidian（会进操作系统回收站）。回收站文件**永久保留**，由用户手动恢复或彻底删除。
-- 章节快照每章最多保留 20 份，超出自动清理最旧的。
-- 所有结构化数据的「读-改-写」都经过串行队列，避免自动保存与手动保存并发导致丢更新。
-- 文件管理器标注直接读章节 frontmatter 的「字数」字段（零全文读取），字数写入后约 1–3 秒刷新；只处理章节根目录，其他目录不受影响。可在「设置 → 第三方插件 → 码字助手 → 章节树」关闭。该功能依赖 Obsidian 文件树的 DOM 结构（无官方 API），客户端升级导致结构变化时会静默跳过，不影响其他功能。
-- 地图依赖 Excalidraw 的非公开接口；未安装或接口变更时会自动降级为普通 Markdown 笔记打开，并给出提示。
+- The homepage, chapter tree, and File Explorer share a single chapter-statistics pass (one traversal, frontmatter word-count field preferred), so the numbers always agree without re-reading the whole vault.
+- The top dashboard uses vertical columns: the word-count heatmap gets its own column (last 53 weeks, the final column is the current week; cells are not fixed pixels but flex evenly to fill the column and auto-scale; the summary reads "X days, X words written this year" by calendar year; cells spilling into last year are still colored but excluded from this year's total; the "less / more" color legend stays visible and the daily goal is no longer repeated); "Today's Overview" gets its own column (built on the former wide "Writing Progress" card, merged with date, weekday, and project day X, with the column name fixed as "Today's Overview" and a single goal-progress bar on the whole page); daily tasks and book planning each get a column. These book-level panels show regardless of whether a chapter is open (also visible in new projects, right after a reset, or when only viewing setting notes); a failing panel is skipped rather than blanking the whole page.
+- Chapter deletion no longer intercepts the system Delete key: use the File Explorer context menu "Move to recycle bin (Mazi Novel)", or the context menu / 🗑 button on chapter tree or chapter outline cards, and the chapter moves to the in-vault recycle bin. The system Delete key and Obsidian's native "Delete" are left entirely to Obsidian (which uses the operating system trash). Recycled files are **kept permanently** for manual restore or permanent deletion.
+- Each chapter keeps at most 20 snapshots; the oldest are removed automatically beyond that.
+- All structured-data read-modify-write goes through a serial queue, avoiding lost updates from concurrent autosave and manual save.
+- File Explorer labels read chapter frontmatter's word-count field directly (zero full-text reads) and refresh about 1–3 seconds after a write; only the chapter root is processed and other folders are unaffected. Disable at Settings → Community plugins → Mazi Novel → Chapter Tree. This feature relies on Obsidian's File Explorer DOM (there is no official API) and silently skips if a client upgrade changes the structure, without affecting other features.
+- Maps rely on Excalidraw's non-public interface; if Excalidraw is not installed or its interface changes, maps fall back to opening as plain Markdown with a notice.
 
-## 开发
+## Development
 
 ```bash
 npm install
-npm run build   # tsc 类型检查 + esbuild 生产构建，产出 main.js
+npm run build   # tsc type check + esbuild production build, outputs main.js
 ```
 
-源码在 `src/`：`main.ts` 为入口，`*Store.ts` 为数据层，`views/` 面板，`ui/` 弹窗，`utils/` 工具。
+Source code is in `src/`: `main.ts` is the entry point, `*Store.ts` the data layer, `views/` the panels, `ui/` the modals, and `utils/` the utilities.
 
-## 许可
+## License
 
-MIT，见 `LICENSE`。
+MIT, see `LICENSE`.
