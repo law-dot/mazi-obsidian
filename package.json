@@ -1,7 +1,7 @@
 {
   "name": "mazi-obsidian",
-  "version": "2.0.9",
-  "description": "Long-form novel writing assistant for Obsidian: chapter tree, outlines, setting cards and AI chat",
+  "version": "2.0.10",
+  "description": "Long-form novel writing assistant: chapter tree, outlines, setting cards and AI chat",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
