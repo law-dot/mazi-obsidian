@@ -193,12 +193,9 @@ export class SceneView extends ItemView {
       media.style.border = `3px solid ${color}`
       media.setCssProps({ '--mazi-box-sizing': 'border-box' })
       media.addClass('mazi-v-box-sizing')
-      media.createEl('img', {
+      media.createEl('img', { cls: 'mazi-v-width mazi-v-height mazi-v-object-fit mazi-v-object-position mazi-v-display',
         attr: { src: this.app.vault.getResourcePath(avatarFile), alt: entry.name }
       }).setCssProps({ '--mazi-width': '100%', '--mazi-height': '100%', '--mazi-object-fit': 'cover', '--mazi-object-position': 'center center', '--mazi-display': 'block' })
-      media.createEl('img', {
-        attr: { src: this.app.vault.getResourcePath(avatarFile), alt: entry.name }
-      }).addClass('mazi-v-width', 'mazi-v-height', 'mazi-v-object-fit', 'mazi-v-object-position', 'mazi-v-display')
     } else {
       const initial = media.createDiv()
       initial.style.cssText = `display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:52px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.45);background:${color};`
@@ -209,8 +206,7 @@ export class SceneView extends ItemView {
     header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
     header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     header.createDiv().style.cssText = `width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;`
-    header.createEl('strong', { text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
-    header.createEl('strong', { text: entry.name }).addClass('mazi-v-font-size')
+    header.createEl('strong', { cls: 'mazi-v-font-size', text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
     const spacer = header.createDiv()
     spacer.setCssProps({ '--mazi-flex': '1' })
     spacer.addClass('mazi-v-flex')
@@ -238,12 +234,10 @@ export class SceneView extends ItemView {
     }
 
     if (entry.timeOfDay) {
-      card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
-      card.createEl('div', { text: `🕐 ${entry.timeOfDay}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
+      card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: `🕐 ${entry.timeOfDay}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
     }
     if (entry.atmosphere) {
-      card.createEl('div', { text: `💨 ${entry.atmosphere}` }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '3px' })
-      card.createEl('div', { text: `💨 ${entry.atmosphere}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
+      card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: `💨 ${entry.atmosphere}` }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '3px' })
     }
     if (entry.summary) {
       const s = card.createEl('div', { text: entry.summary })
@@ -255,12 +249,10 @@ export class SceneView extends ItemView {
       row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-top': '6px', '--mazi-flex-wrap': 'wrap' })
       row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-flex-wrap')
       for (const c of entry.relatedCharacters.slice(0, 4)) {
-        row.createEl('span', { text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
-        row.createEl('span', { text: `👤 ${c}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
+        row.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-background mazi-v-padding mazi-v-border-radius', text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
       }
       if (entry.relatedCharacters.length > 4) {
-        row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
-        row.createEl('span', { text: `+${entry.relatedCharacters.length - 4}` }).addClass('mazi-v-font-size', 'mazi-v-color')
+        row.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: `+${entry.relatedCharacters.length - 4}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
       }
     }
     // 反查：这个场景出现在哪些章节

@@ -53,21 +53,13 @@ export class MapView extends ItemView {
 
     const title = header.createDiv()
     title.createDiv({
-      cls: 'mazi-view-title',
+      cls: 'mazi-view-title mazi-v-font-size',
       text: '🗺 地图'
     }).setCssProps({ '--mazi-font-size': '16px' })
     title.createDiv({
-      cls: 'mazi-view-title',
-      text: '🗺 地图'
-    }).addClass('mazi-v-font-size')
-    title.createDiv({
-      cls: 'mazi-view-subtitle',
+      cls: 'mazi-view-subtitle mazi-v-font-size mazi-v-color mazi-v-margin-top',
       text: '基于 Excalidraw · 手绘风格 · 多层级嵌套'
     }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
-    title.createDiv({
-      cls: 'mazi-view-subtitle',
-      text: '基于 Excalidraw · 手绘风格 · 多层级嵌套'
-    }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
 
     const actions = header.createDiv()
     actions.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px' })
@@ -129,42 +121,29 @@ export class MapView extends ItemView {
     empty.setCssProps({ '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-padding': '40px 20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
     empty.addClass('mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
 
-    empty.createDiv({
+    empty.createDiv({ cls: 'mazi-v-font-size',
       text: '🗺'
     }).setCssProps({ '--mazi-font-size': '40px' })
-    empty.createDiv({
-      text: '🗺'
-    }).addClass('mazi-v-font-size')
 
-    empty.createDiv({
+    empty.createDiv({ cls: 'mazi-v-margin-top mazi-v-font-size mazi-v-color',
       text: '还没有地图'
     }).setCssProps({ '--mazi-margin-top': '12px', '--mazi-font-size': '15px', '--mazi-color': 'var(--text-normal)' })
-    empty.createDiv({
-      text: '还没有地图'
-    }).addClass('mazi-v-margin-top', 'mazi-v-font-size', 'mazi-v-color')
 
-    empty.createDiv({
+    empty.createDiv({ cls: 'mazi-v-margin-top mazi-v-font-size',
       text: '点上方「＋ 新建地图」开始绘制'
     }).setCssProps({ '--mazi-margin-top': '4px', '--mazi-font-size': '12px' })
-    empty.createDiv({
-      text: '点上方「＋ 新建地图」开始绘制'
-    }).addClass('mazi-v-margin-top', 'mazi-v-font-size')
 
     // 示例层级提示
     const tips = empty.createDiv()
     tips.setCssProps({ '--mazi-margin-top': '20px', '--mazi-padding': '12px 16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '8px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-text-align': 'left', '--mazi-max-width': '280px' })
     tips.addClass('mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-text-align', 'mazi-v-max-width')
-    tips.createDiv({ text: '💡 地图层级建议' }).setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)' })
-    tips.createDiv({ text: '💡 地图层级建议' }).addClass('mazi-v-margin-bottom', 'mazi-v-font-weight', 'mazi-v-color')
+    tips.createDiv({ cls: 'mazi-v-margin-bottom mazi-v-font-weight mazi-v-color', text: '💡 地图层级建议' }).setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)' })
     tips.createDiv({
       text: '🌍 世界地图 → 🏛 国家/区域 → 🏙 城市 → 📍 小场景'
     })
-    tips.createDiv({
+    tips.createDiv({ cls: 'mazi-v-margin-top',
       text: '点击地图行后的 📌，选择场景即可自动添加带链接的钉点，无需手写场景名。'
     }).setCssProps({ '--mazi-margin-top': '4px' })
-    tips.createDiv({
-      text: '点击地图行后的 📌，选择场景即可自动添加带链接的钉点，无需手写场景名。'
-    }).addClass('mazi-v-margin-top')
   }
 
   private renderMapNode(

@@ -257,13 +257,11 @@ export class CharacterStateView extends ItemView {
       const head = card.createDiv()
       head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '8px' })
       head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
-      head.createEl('strong', { text: `👤 ${name}` }).setCssProps({ '--mazi-font-size': '14px' })
-      head.createEl('strong', { text: `👤 ${name}` }).addClass('mazi-v-font-size')
+      head.createEl('strong', { cls: 'mazi-v-font-size', text: `👤 ${name}` }).setCssProps({ '--mazi-font-size': '14px' })
       const spacer = head.createDiv()
       spacer.setCssProps({ '--mazi-flex': '1' })
       spacer.addClass('mazi-v-flex')
-      spacer.createEl('span', { text: `${arr.length} 条` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
-      spacer.createEl('span', { text: `${arr.length} 条` }).addClass('mazi-v-font-size', 'mazi-v-color')
+      spacer.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: `${arr.length} 条` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
 
       // 最新 3 条
       for (const e of arr.slice(0, 3)) {
@@ -273,12 +271,10 @@ export class CharacterStateView extends ItemView {
         const color = STATE_TYPE_COLORS[e.type]
         row.createDiv().style.cssText = `width:6px;height:6px;border-radius:50%;background:${color};flex-shrink:0;`
         row.createEl('span', { text: e.type }).style.cssText = `color:${color};font-size:11px;flex-shrink:0;`
-        row.createEl('span', { text: e.value }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
-        row.createEl('span', { text: e.value }).addClass('mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
+        row.createEl('span', { cls: 'mazi-v-color mazi-v-flex mazi-v-overflow mazi-v-text-overflow mazi-v-white-space', text: e.value }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
       }
       if (arr.length > 3) {
-        card.createEl('div', { text: `查看全部 ${arr.length} 条 →` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '6px', '--mazi-text-align': 'right' })
-        card.createEl('div', { text: `查看全部 ${arr.length} 条 →` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-text-align')
+        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top mazi-v-text-align', text: `查看全部 ${arr.length} 条 →` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '6px', '--mazi-text-align': 'right' })
       }
     }
   }
@@ -318,8 +314,7 @@ export class CharacterStateView extends ItemView {
       const head = card.createDiv()
       head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-bottom': '4px', '--mazi-flex-wrap': 'wrap' })
       head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom', 'mazi-v-flex-wrap')
-      head.createEl('span', { text: e.chapter || `顺序 ${e.chapterOrder}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
-      head.createEl('span', { text: e.chapter || `顺序 ${e.chapterOrder}` }).addClass('mazi-v-font-size', 'mazi-v-color')
+      head.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: e.chapter || `顺序 ${e.chapterOrder}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
       const typeTag = head.createEl('span', { text: e.type })
       typeTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;`
       const spacer = head.createDiv()
@@ -336,11 +331,9 @@ export class CharacterStateView extends ItemView {
       delBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding', 'mazi-v-margin-left')
       delBtn.addEventListener('click', () => this.confirmDelete(e))
 
-      card.createEl('div', { text: e.value }).setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)' })
-      card.createEl('div', { text: e.value }).addClass('mazi-v-font-size', 'mazi-v-color')
+      card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color', text: e.value }).setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)' })
       if (e.note) {
-        card.createEl('div', { text: e.note }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '4px', '--mazi-white-space': 'pre-wrap' })
-        card.createEl('div', { text: e.note }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-white-space')
+        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top mazi-v-white-space', text: e.note }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '4px', '--mazi-white-space': 'pre-wrap' })
       }
     }
 
@@ -348,8 +341,7 @@ export class CharacterStateView extends ItemView {
     const summaryCard = wrapper.createDiv()
     summaryCard.setCssProps({ '--mazi-margin-left': '40px', '--mazi-margin-top': '20px', '--mazi-padding': '12px', '--mazi-border': '1px dashed var(--background-modifier-border-hover)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary-alt)' })
     summaryCard.addClass('mazi-v-margin-left', 'mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background')
-    summaryCard.createEl('div', { text: '📌 最新状态汇总（按类型各取一条）' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
-    summaryCard.createEl('div', { text: '📌 最新状态汇总（按类型各取一条）' }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
+    summaryCard.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: '📌 最新状态汇总（按类型各取一条）' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
 
     const latestByType = new Map<StateType, CharacterState>()
     for (const e of sorted) latestByType.set(e.type, e)
@@ -362,10 +354,8 @@ export class CharacterStateView extends ItemView {
       row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-font-size': '12px', '--mazi-margin-top': '4px' })
       row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-font-size', 'mazi-v-margin-top')
       row.createEl('span', { text: type }).style.cssText = `color:${color};min-width:36px;`
-      row.createEl('span', { text: e.value }).setCssProps({ '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1' })
-      row.createEl('span', { text: e.value }).addClass('mazi-v-color', 'mazi-v-flex')
-      row.createEl('span', { text: e.chapter }).setCssProps({ '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '11px' })
-      row.createEl('span', { text: e.chapter }).addClass('mazi-v-color', 'mazi-v-font-size')
+      row.createEl('span', { cls: 'mazi-v-color mazi-v-flex', text: e.value }).setCssProps({ '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1' })
+      row.createEl('span', { cls: 'mazi-v-color mazi-v-font-size', text: e.chapter }).setCssProps({ '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '11px' })
     }
   }
 

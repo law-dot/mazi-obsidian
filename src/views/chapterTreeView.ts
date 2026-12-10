@@ -597,14 +597,10 @@ export class ChapterTreeView extends ItemView {
       const empty = root.createDiv()
       empty.setCssProps({ '--mazi-padding': '60px 20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)' })
       empty.addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
-      empty.createEl('div', { text: '📭 还没有卷' }).setCssProps({ '--mazi-font-size': '18px', '--mazi-margin-bottom': '10px', '--mazi-color': 'var(--text-muted)' })
-      empty.createEl('div', { text: '📭 还没有卷' }).addClass('mazi-v-font-size', 'mazi-v-margin-bottom', 'mazi-v-color')
-      empty.createEl('p', {
+      empty.createEl('div', { cls: 'mazi-v-font-size mazi-v-margin-bottom mazi-v-color', text: '📭 还没有卷' }).setCssProps({ '--mazi-font-size': '18px', '--mazi-margin-bottom': '10px', '--mazi-color': 'var(--text-muted)' })
+      empty.createEl('p', { cls: 'mazi-v-font-size',
         text: '点上方「＋ 新建卷」创建第一卷'
       }).setCssProps({ '--mazi-font-size': '14px' })
-      empty.createEl('p', {
-        text: '点上方「＋ 新建卷」创建第一卷'
-      }).addClass('mazi-v-font-size')
       return
     }
 

@@ -209,16 +209,12 @@ export class ChapterMetaView extends ItemView {
     list.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '10px', '--mazi-flex-wrap': 'wrap' })
     list.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-flex-wrap')
     for (const s of silent.slice(0, 8)) {
-      list.createEl('span', {
+      list.createEl('span', { cls: 'mazi-v-color',
         text: `${s.name} · ${s.absent} 章未出场${s.lastOrder > 0 ? `（最后在 #${s.lastOrder}）` : '（从未出场）'}`
       }).setCssProps({ '--mazi-color': 'var(--text-muted)' })
-      list.createEl('span', {
-        text: `${s.name} · ${s.absent} 章未出场${s.lastOrder > 0 ? `（最后在 #${s.lastOrder}）` : '（从未出场）'}`
-      }).addClass('mazi-v-color')
     }
     if (silent.length > 8) {
-      list.createEl('span', { text: `+${silent.length - 8} 更多` }).setCssProps({ '--mazi-color': 'var(--text-faint)' })
-      list.createEl('span', { text: `+${silent.length - 8} 更多` }).addClass('mazi-v-color')
+      list.createEl('span', { cls: 'mazi-v-color', text: `+${silent.length - 8} 更多` }).setCssProps({ '--mazi-color': 'var(--text-faint)' })
     }
   }
 
@@ -340,12 +336,9 @@ export class ChapterMetaView extends ItemView {
     wrapper.addClass('mazi-v-padding')
 
     if (povCount.size === 0) {
-      wrapper.createEl('div', {
+      wrapper.createEl('div', { cls: 'mazi-v-color mazi-v-text-align mazi-v-padding',
         text: '还没有任何章节标注 POV 视角。在章节 frontmatter 里加 pov: 李云飞。'
       }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-text-align': 'center', '--mazi-padding': '40px' })
-      wrapper.createEl('div', {
-        text: '还没有任何章节标注 POV 视角。在章节 frontmatter 里加 pov: 李云飞。'
-      }).addClass('mazi-v-color', 'mazi-v-text-align', 'mazi-v-padding')
       return
     }
 
@@ -362,29 +355,22 @@ export class ChapterMetaView extends ItemView {
       const row = wrapper.createDiv()
       row.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-margin-bottom': '8px' })
       row.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
-      row.createEl('span', { text: name }).setCssProps({ '--mazi-min-width': '80px', '--mazi-font-size': '13px' })
-      row.createEl('span', { text: name }).addClass('mazi-v-min-width', 'mazi-v-font-size')
+      row.createEl('span', { cls: 'mazi-v-min-width mazi-v-font-size', text: name }).setCssProps({ '--mazi-min-width': '80px', '--mazi-font-size': '13px' })
       const bar = row.createDiv()
       bar.setCssProps({ '--mazi-flex': '1', '--mazi-height': '18px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '3px', '--mazi-position': 'relative', '--mazi-overflow': 'hidden' })
       bar.addClass('mazi-v-flex', 'mazi-v-height', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-position', 'mazi-v-overflow')
       const fill = bar.createDiv()
       const pct = (count / total) * 100
       fill.style.cssText = `height:100%;width:${(count / max) * 100}%;background:${colors[idx % colors.length]};transition:width 200ms;`
-      row.createEl('span', {
+      row.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-min-width mazi-v-text-align',
         text: `${count} 章 (${pct.toFixed(1)}%)`
       }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-min-width': '90px', '--mazi-text-align': 'right' })
-      row.createEl('span', {
-        text: `${count} 章 (${pct.toFixed(1)}%)`
-      }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-min-width', 'mazi-v-text-align')
     })
 
     if (unassigned > 0) {
-      wrapper.createEl('div', {
+      wrapper.createEl('div', { cls: 'mazi-v-margin-top mazi-v-font-size mazi-v-color',
         text: `⚠️ ${unassigned} 章未标注 POV（${((unassigned / total) * 100).toFixed(1)}%）`
       }).setCssProps({ '--mazi-margin-top': '16px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
-      wrapper.createEl('div', {
-        text: `⚠️ ${unassigned} 章未标注 POV（${((unassigned / total) * 100).toFixed(1)}%）`
-      }).addClass('mazi-v-margin-top', 'mazi-v-font-size', 'mazi-v-color')
     }
   }
 
@@ -419,8 +405,7 @@ export class ChapterMetaView extends ItemView {
       groupHeading.settingEl.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-margin')
 
       if (sorted.length === 0) {
-        section.createEl('div', { text: '暂无数据' }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px' })
-        section.createEl('div', { text: '暂无数据' }).addClass('mazi-v-color', 'mazi-v-font-size')
+        section.createEl('div', { cls: 'mazi-v-color mazi-v-font-size', text: '暂无数据' }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px' })
         return
       }
 
@@ -436,14 +421,10 @@ export class ChapterMetaView extends ItemView {
         card.addEventListener('click', () => {
           this.app.workspace.openLinkText(chapters[0].file.path, '', false)
         })
-        card.createEl('div', { text: name }).setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '500', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
-        card.createEl('div', { text: name }).addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
-        card.createEl('div', {
+        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-font-weight mazi-v-overflow mazi-v-text-overflow mazi-v-white-space', text: name }).setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '500', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
+        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top',
           text: `${chapters.length} 章 · 最近 #${chapters[chapters.length - 1].order}`
         }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
-        card.createEl('div', {
-          text: `${chapters.length} 章 · 最近 #${chapters[chapters.length - 1].order}`
-        }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
       }
     }
 

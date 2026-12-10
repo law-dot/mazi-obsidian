@@ -94,12 +94,9 @@ export class SnapshotModal extends Modal {
     this.listEl.empty()
 
     if (list.length === 0) {
-      this.listEl.createDiv({
+      this.listEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color mazi-v-font-size',
         text: '暂无快照。修改并保存章节后会自动记录。'
       }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '12px' })
-      this.listEl.createDiv({
-        text: '暂无快照。修改并保存章节后会自动记录。'
-      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
       this.diffEl.empty()
       return
     }
@@ -142,12 +139,9 @@ export class SnapshotModal extends Modal {
     ])
 
     if (oldText === newText) {
-      this.diffEl.createDiv({
+      this.diffEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color',
         text: '✓ 与当前版本完全一致'
       }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-success)' })
-      this.diffEl.createDiv({
-        text: '✓ 与当前版本完全一致'
-      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
       return
     }
 

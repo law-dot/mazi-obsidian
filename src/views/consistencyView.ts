@@ -99,8 +99,7 @@ export class ConsistencyView extends ItemView {
     if (this.scanning || this.aiAnalyzing) return
     this.setBusy(true)
     this.bodyEl.empty()
-    this.bodyEl.createDiv({ text: '扫描中...' }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
-    this.bodyEl.createDiv({ text: '扫描中...' }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
+    this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color', text: '扫描中...' }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
     this.statusEl.textContent = '扫描中...'
 
     try {
@@ -113,12 +112,9 @@ export class ConsistencyView extends ItemView {
       this.render()
     } catch (err) {
       this.bodyEl.empty()
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color',
         text: `扫描失败：${(err as Error).message}`
       }).setCssProps({ '--mazi-padding': '24px', '--mazi-color': 'var(--text-error)' })
-      this.bodyEl.createDiv({
-        text: `扫描失败：${(err as Error).message}`
-      }).addClass('mazi-v-padding', 'mazi-v-color')
       console.error('[mazi] 一致性检查失败', err)
     } finally {
       this.setBusy(false)
@@ -149,12 +145,9 @@ export class ConsistencyView extends ItemView {
       this.aiBtn.textContent = '✦ 分析中…'
     }
     this.bodyEl.empty()
-    this.bodyEl.createDiv({
+    this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color',
       text: 'AI 正在通读库内结构并检索相关片段，请稍候…'
     }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
-    this.bodyEl.createDiv({
-      text: 'AI 正在通读库内结构并检索相关片段，请稍候…'
-    }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
     this.statusEl.textContent = 'AI 分析中…'
 
     const config: AiClientConfig = {
@@ -178,12 +171,9 @@ export class ConsistencyView extends ItemView {
       )
     } catch (err) {
       this.bodyEl.empty()
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color',
         text: `AI 分析失败：${(err as Error).message}`
       }).setCssProps({ '--mazi-padding': '24px', '--mazi-color': 'var(--text-error)' })
-      this.bodyEl.createDiv({
-        text: `AI 分析失败：${(err as Error).message}`
-      }).addClass('mazi-v-padding', 'mazi-v-color')
       console.error('[mazi] AI 一致性分析失败', err)
     } finally {
       this.aiAnalyzing = false
@@ -264,24 +254,17 @@ export class ConsistencyView extends ItemView {
       `${errCount} 错误 · ${warnCount} 警告 · ${infoCount} 提示${aiPart} · ${timeStr}`
 
     // === 确定性检查区块 ===
-    this.bodyEl.createDiv({
+    this.bodyEl.createDiv({ cls: 'mazi-v-font-size mazi-v-font-weight mazi-v-color mazi-v-margin',
       text: '结构检查（确定性结果）'
     }).setCssProps({ '--mazi-font-size': '12px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)', '--mazi-margin': '2px 0 8px' })
-    this.bodyEl.createDiv({
-      text: '结构检查（确定性结果）'
-    }).addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin')
 
     if (this.deterministicIssues.length === 0) {
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-margin-bottom mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
         text: '✓ 结构一致性良好，未发现登记/缺失类问题。'
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-margin-bottom': '18px', '--mazi-color': 'var(--text-success)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
-      this.bodyEl.createDiv({
-        text: '✓ 结构一致性良好，未发现登记/缺失类问题。'
-      }).addClass('mazi-v-padding', 'mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-radius')
     } else {
       this.renderIssueGroup(this.deterministicIssues)
-      this.bodyEl.createDiv().setCssProps({ '--mazi-height': '18px' })
-      this.bodyEl.createDiv().addClass('mazi-v-height')
+      this.bodyEl.createDiv({ cls: 'mazi-v-height' }).setCssProps({ '--mazi-height': '18px' })
     }
 
     // === AI 语义分析区块 ===
@@ -294,19 +277,13 @@ export class ConsistencyView extends ItemView {
     reportLink.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin-left')
 
     if (this.aiIssues === null) {
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
         text: '尚未运行 AI 分析。点右上角「✦ AI 分析」开始（只读，报告会留痕）。'
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
-      this.bodyEl.createDiv({
-        text: '尚未运行 AI 分析。点右上角「✦ AI 分析」开始（只读，报告会留痕）。'
-      }).addClass('mazi-v-padding', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-radius')
     } else if (this.aiIssues.length === 0) {
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
         text: '✓ AI 未发现明显的语义层问题。'
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-color': 'var(--text-success)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
-      this.bodyEl.createDiv({
-        text: '✓ AI 未发现明显的语义层问题。'
-      }).addClass('mazi-v-padding', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-radius')
     } else {
       this.renderIssueGroup(this.aiIssues, true)
     }
@@ -334,20 +311,15 @@ export class ConsistencyView extends ItemView {
       header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-padding': '8px 12px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px 6px 0 0', '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-border': '1px solid var(--background-modifier-border)' })
       header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-border')
       if (ai) {
-        header.createEl('span', { text: '✦' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-accent)' })
-        header.createEl('span', { text: '✦' }).addClass('mazi-v-font-size', 'mazi-v-color')
+        header.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: '✦' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-accent)' })
       }
       const sevLabel = header.createEl('span', { text: SEVERITY_LABEL[this.maxSeverity(group)] })
       sevLabel.setCssProps({ '--mazi-font-size': '12px' })
       sevLabel.addClass('mazi-v-font-size')
-      header.createEl('span', { text: type }).setCssProps({ '--mazi-flex': '1' })
-      header.createEl('span', { text: type }).addClass('mazi-v-flex')
-      header.createEl('span', {
+      header.createEl('span', { cls: 'mazi-v-flex', text: type }).setCssProps({ '--mazi-flex': '1' })
+      header.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-font-weight',
         text: `${group.length} 项`
       }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-font-weight': '400' })
-      header.createEl('span', {
-        text: `${group.length} 项`
-      }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-font-weight')
 
       const list = section.createDiv()
       list.setCssProps({ '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-top': 'none', '--mazi-border-radius': '0 0 6px 6px', '--mazi-overflow': 'hidden' })
@@ -375,8 +347,7 @@ export class ConsistencyView extends ItemView {
         text.addClass('mazi-v-flex')
         text.createDiv({ text: issue.message })
         if (issue.detail) {
-          text.createDiv({ text: issue.detail }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px', '--mazi-white-space': 'pre-wrap' })
-          text.createDiv({ text: issue.detail }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-white-space')
+          text.createDiv({ cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top mazi-v-white-space', text: issue.detail }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px', '--mazi-white-space': 'pre-wrap' })
         }
         if (issue.filePath) {
           const arrow = row.createDiv({ text: '→' })

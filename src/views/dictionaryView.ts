@@ -258,12 +258,10 @@ export class DictionaryView extends ItemView {
       foot.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-top': '4px', '--mazi-flex-wrap': 'wrap' })
       foot.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-flex-wrap')
       for (const t of entry.tags.slice(0, 4)) {
-        foot.createEl('span', { text: `#${t}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-background': 'var(--background-modifier-hover)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
-        foot.createEl('span', { text: `#${t}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
+        foot.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-background mazi-v-padding mazi-v-border-radius', text: `#${t}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-background': 'var(--background-modifier-hover)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
       }
       for (const c of entry.relatedCharacters.slice(0, 3)) {
-        foot.createEl('span', { text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
-        foot.createEl('span', { text: `👤 ${c}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
+        foot.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-background mazi-v-padding mazi-v-border-radius', text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
       }
     }
   }

@@ -280,8 +280,7 @@ export class EventView extends ItemView {
       inv.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-top': '4px', '--mazi-flex-wrap': 'wrap' })
       inv.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-top', 'mazi-v-flex-wrap')
       for (const c of entry.involved) {
-        inv.createEl('span', { text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
-        inv.createEl('span', { text: `👤 ${c}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-padding', 'mazi-v-border-radius')
+        inv.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-background mazi-v-padding mazi-v-border-radius', text: `👤 ${c}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-on-accent)', '--mazi-background': 'var(--interactive-accent)', '--mazi-padding': '0 4px', '--mazi-border-radius': '3px' })
       }
 
       // 反查：涉及人物出场过的章节
@@ -296,8 +295,7 @@ export class EventView extends ItemView {
         const section = card.createDiv()
         section.setCssProps({ '--mazi-margin-top': '5px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-padding-top': '4px' })
         section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
-        section.createEl('div', { text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
-        section.createEl('div', { text: `📜 相关章节（${allChapters.size}）` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
+        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
         for (const p of chs) {
           const name = p.split('/').pop()?.replace(/\.md$/, '') || p
           const vol = p.split('/').slice(-2)[0] || ''
@@ -307,8 +305,7 @@ export class EventView extends ItemView {
           link.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); this.app.workspace.openLinkText(p, '', false) })
         }
         if (allChapters.size > 3) {
-          section.createEl('div', { text: `… 还有 ${allChapters.size - 3} 章` }).setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
-          section.createEl('div', { text: `… 还有 ${allChapters.size - 3} 章` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
+          section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: `… 还有 ${allChapters.size - 3} 章` }).setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
         }
       }
     }
@@ -336,20 +333,17 @@ export class EventView extends ItemView {
     dateBar.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
     dateBar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     dateBar.createDiv().style.cssText = `width:8px;height:8px;border-radius:50%;background:${color};`
-    dateBar.createEl('span', { text: entry.date || '未标注' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
-    dateBar.createEl('span', { text: entry.date || '未标注' }).addClass('mazi-v-font-size', 'mazi-v-color')
+    dateBar.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: entry.date || '未标注' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
     dateBar.createEl('span', { text: entry.status }).style.cssText = `font-size:11px;color:${color};margin-left:auto;`
 
-    card.createEl('strong', { text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
-    card.createEl('strong', { text: entry.name }).addClass('mazi-v-font-size')
+    card.createEl('strong', { cls: 'mazi-v-font-size', text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
     if (entry.summary) {
       const s = card.createEl('div', { text: entry.summary })
       s.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '3px', '--mazi-display': '-webkit-box', '--mazi--webkit-line-clamp': '2', '--mazi--webkit-box-orient': 'vertical', '--mazi-overflow': 'hidden' })
       s.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-display', 'mazi-v--webkit-line-clamp', 'mazi-v--webkit-box-orient', 'mazi-v-overflow')
     }
     if (entry.location) {
-      card.createEl('div', { text: `📍 ${entry.location}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
-      card.createEl('div', { text: `📍 ${entry.location}` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
+      card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: `📍 ${entry.location}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
     }
 
     // 反查：涉及人物出场过的章节
@@ -364,8 +358,7 @@ export class EventView extends ItemView {
         const section = card.createDiv()
         section.setCssProps({ '--mazi-margin-top': '5px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-padding-top': '4px' })
         section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
-        section.createEl('div', { text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
-        section.createEl('div', { text: `📜 相关章节（${allChapters.size}）` }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
+        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
         const chs = Array.from(allChapters).slice(0, 3)
         for (const p of chs) {
           const name = p.split('/').pop()?.replace(/\.md$/, '') || p

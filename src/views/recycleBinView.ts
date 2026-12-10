@@ -119,19 +119,14 @@ export class RecycleBinView extends ItemView {
       const card = this.summaryEl.createDiv()
       card.setCssProps({ '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-padding': '8px 12px', '--mazi-text-align': 'center' })
       card.addClass('mazi-v-background', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-text-align')
-      card.createDiv({ text: c.value }).setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px' })
-      card.createDiv({ text: c.value }).addClass('mazi-v-font-weight', 'mazi-v-font-size')
-      card.createDiv({ text: c.label }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
-      card.createDiv({ text: c.label }).addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
+      card.createDiv({ cls: 'mazi-v-font-weight mazi-v-font-size', text: c.value }).setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px' })
+      card.createDiv({ cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: c.label }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
     }
 
     if (items.length === 0) {
-      this.bodyEl.createDiv({
+      this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color mazi-v-font-size',
         text: '回收站空无一物。删除章节时会自动移到这里。'
       }).setCssProps({ '--mazi-padding': '40px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
-      this.bodyEl.createDiv({
-        text: '回收站空无一物。删除章节时会自动移到这里。'
-      }).addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
       return
     }
 
