@@ -10,6 +10,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
@@ -75,11 +76,11 @@ class ConfirmModal extends Modal {
 
   onOpen(): void {
     const { contentEl, titleEl } = this
-    titleEl.setText('请确认')
+    titleEl.setText(t('common.confirm'))
     contentEl.createEl('p', { text: this.message })
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
     const ok = footer.createEl('button', { cls: 'mod-cta', text: this.confirmText })
     ok.addEventListener('click', () => {
@@ -97,10 +98,10 @@ class RenumberBookModal extends Modal {
 
   onOpen(): void {
     const { contentEl, titleEl } = this
-    titleEl.setText('全书重新编号')
+    titleEl.setText(t('ct.renumberBook'))
     contentEl.createEl('p', {
       cls: 'mazi-muted',
-      text: `将把全书 ${this.volumeCount} 卷的卷序号重排为 001、002、003…（连续）。章节编号请选择一种模式：`
+      text: t('ct.renumberBook.intro', { n: this.volumeCount })
     })
 
     const opt = (
@@ -111,10 +112,10 @@ class RenumberBookModal extends Modal {
       const card = contentEl.createDiv()
       card.setCssProps({ '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-padding': '12px', '--mazi-margin-top': '10px', '--mazi-cursor': 'pointer' })
       card.addClass('mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding', 'mazi-v-margin-top', 'mazi-v-cursor')
-      const t = card.createDiv()
-      t.textContent = title
-      t.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '14px', '--mazi-margin-bottom': '4px' })
-      t.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
+      const titleEl = card.createDiv()
+      titleEl.textContent = title
+      titleEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '14px', '--mazi-margin-bottom': '4px' })
+      titleEl.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin-bottom')
       const d = card.createDiv()
       d.textContent = desc
       d.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5' })
@@ -136,19 +137,19 @@ class RenumberBookModal extends Modal {
     }
 
     opt(
-      '① 全书连续编号',
-      '章节序号跨卷累加，全书唯一：第一卷 001–010，第二卷 011–020…（长篇小说通用）',
+      t('ct.mode.continuous'),
+      t('ct.mode.continuousDesc'),
       'global'
     )
     opt(
-      '② 每卷独立编号',
-      '每卷章节都从 001 重起：第一卷 001–010，第二卷 001–015…',
+      t('ct.mode.perVolume'),
+      t('ct.mode.perVolumeDesc'),
       'perVolume'
     )
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
   }
 }
@@ -168,17 +169,17 @@ class NewVolumeModal extends Modal {
 
   onOpen(): void {
     const { contentEl, titleEl } = this
-    titleEl.setText('新建卷')
+    titleEl.setText(t('ct.newVolume'))
 
     const hint = contentEl.createEl('p', {
       cls: 'mazi-muted',
-      text: `目标：${this.rootPath}/`
+      text: t('ct.target', { path: this.rootPath })
     })
 
     const input = contentEl.createEl('input', {
       type: 'text',
       cls: 'mazi-volume-input',
-      placeholder: '例如：大赵风云起'
+      placeholder: t('ct.newVolume.placeholder')
     })
     input.setCssProps({ '--mazi-width': '100%' })
     input.addClass('mazi-v-width')
@@ -192,7 +193,7 @@ class NewVolumeModal extends Modal {
     const updateName = () => {
       const title = input.value.trim()
       this.draftName = formatVolumeName(nextNum, title)
-      preview.textContent = `将保存为：${this.draftName}`
+      preview.textContent = t('ct.willSaveAs', { name: this.draftName })
     }
     input.select()
     input.addEventListener('input', updateName)
@@ -204,16 +205,16 @@ class NewVolumeModal extends Modal {
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('common.create') })
     save.addEventListener('click', () => this.submit())
   }
 
   private submit(): void {
     const name = this.draftName.trim()
     if (!name) {
-      new Notice('请输入卷名')
+      new Notice(t('ct.newVolume.validate'))
       return
     }
     this.onSubmit(name)
@@ -258,35 +259,35 @@ class NewChapterModal extends Modal {
 
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
-    titleEl.setText('新建章节')
+    titleEl.setText(t('ct.newChapter'))
     contentEl.setCssProps({ '--mazi-min-width': '480px' })
     contentEl.addClass('mazi-v-min-width')
 
     contentEl.createEl('p', {
       cls: 'mazi-muted',
-      text: `目标：${this.volumePath}/`
+      text: t('ct.target', { path: this.volumePath })
     })
 
     // 章节名：用户只填标题，序号与「第X章」按卷内已有最大编号派生
-    const nameLabel = contentEl.createEl('label', { text: '章节名 *' })
+    const nameLabel = contentEl.createEl('label', { text: t('ct.newChapter.label') })
     nameLabel.setCssProps({ '--mazi-display': 'block', '--mazi-font-size': '13px', '--mazi-margin-top': '8px', '--mazi-margin-bottom': '4px' })
     nameLabel.addClass('mazi-v-display', 'mazi-v-font-size', 'mazi-v-margin-top', 'mazi-v-margin-bottom')
     const nameInput = contentEl.createEl('input', {
       type: 'text',
       cls: 'mazi-chapter-input',
-      placeholder: '例如：旧书阁'
+      placeholder: t('ct.newChapter.placeholder')
     })
     nameInput.setCssProps({ '--mazi-width': '100%', '--mazi-padding': '6px 10px', '--mazi-font-size': '14px' })
     nameInput.addClass('mazi-v-width', 'mazi-v-padding', 'mazi-v-font-size')
     const nextNum = nextOrder(this.existingChapterNames)
-    nameInput.value = '新章节'
+    nameInput.value = t('ct.newChapter.default')
     const preview = contentEl.createDiv()
     preview.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '4px' })
     preview.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const updateName = () => {
-      const title = nameInput.value.trim() || '新章节'
+      const title = nameInput.value.trim() || t('ct.newChapter.default')
       this.draft.name = formatChapterName(nextNum, title)
-      preview.textContent = `将保存为：${this.draft.name}`
+      preview.textContent = t('ct.willSaveAs', { name: this.draft.name })
     }
     nameInput.select()
     nameInput.addEventListener('input', updateName)
@@ -323,22 +324,22 @@ class NewChapterModal extends Modal {
       for (const c of candidates) dl.createEl('option', { value: c })
     }
 
-    addField('视角（POV）', '本章从哪个角色的视角叙述，如：李云飞', allCharacters, (v) => (this.draft.pov = v))
-    addField('出场角色', '逗号分隔，如：李云飞, 林夕', allCharacters, (v) => {
+    addField(t('ct.field.pov'), t('ct.field.pov.placeholder'), allCharacters, (v) => (this.draft.pov = v))
+    addField(t('common.characters'), t('ct.field.chars.placeholder'), allCharacters, (v) => {
       this.draft.characters = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
     })
-    addField('涉及场景', '逗号分隔', allScenes, (v) => {
+    addField(t('common.scenes'), t('ct.field.comma'), allScenes, (v) => {
       this.draft.scenes = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
     })
-    addField('涉及物品', '逗号分隔', allItems, (v) => {
+    addField(t('common.items'), t('ct.field.comma'), allItems, (v) => {
       this.draft.items = v.split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
     })
 
     // 本章概要（写进正文的章节设定区块）
-    const sumLabel = contentEl.createEl('label', { text: '本章概要（可选，写入章节设定）' })
+    const sumLabel = contentEl.createEl('label', { text: t('ct.field.summary') })
     sumLabel.setCssProps({ '--mazi-display': 'block', '--mazi-font-size': '13px', '--mazi-margin-top': '10px', '--mazi-margin-bottom': '4px' })
     sumLabel.addClass('mazi-v-display', 'mazi-v-font-size', 'mazi-v-margin-top', 'mazi-v-margin-bottom')
-    const summary = contentEl.createEl('textarea', { placeholder: '一句话概括这一章发生什么' })
+    const summary = contentEl.createEl('textarea', { placeholder: t('ct.field.summary.placeholder') })
     summary.setCssProps({ '--mazi-width': '100%', '--mazi-padding': '6px 10px', '--mazi-font-size': '13px', '--mazi-min-height': '60px', '--mazi-font-family': 'inherit' })
     summary.addClass('mazi-v-width', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-min-height', 'mazi-v-font-family')
     summary.addEventListener('input', () => (this.draft.summary = summary.value))
@@ -346,16 +347,16 @@ class NewChapterModal extends Modal {
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '14px' })
     footer.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('common.create') })
     save.addEventListener('click', () => this.submit())
   }
 
   private submit(): void {
     const name = this.draft.name.trim()
     if (!name) {
-      new Notice('请输入章节名')
+      new Notice(t('ct.newChapter.validate'))
       return
     }
     this.onSubmit({ ...this.draft, name })
@@ -406,7 +407,7 @@ export class ChapterTreeView extends ItemView {
     return VIEW_TYPE_CHAPTER_TREE
   }
   getDisplayText(): string {
-    return '章节树'
+    return t('ct.title')
   }
   getIcon(): string {
     return 'book-open'
@@ -423,7 +424,7 @@ export class ChapterTreeView extends ItemView {
       errDiv.addClass('mazi-v-padding')
       errDiv.setCssProps({ '--mazi-color': 'var(--text-error)' })
       errDiv.addClass('mazi-v-color')
-      errDiv.textContent = `章节树加载失败：${(err as Error).message}`
+      errDiv.textContent = t('ct.err.load', { msg: (err as Error).message })
     }
   }
 
@@ -530,13 +531,13 @@ export class ChapterTreeView extends ItemView {
     top.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '10px', '--mazi-padding': '12px 16px', '--mazi-border-bottom': '1px solid var(--background-modifier-border-hover)', '--mazi-background': 'var(--background-secondary)' })
     top.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-background')
     const title = top.createEl('div')
-    title.textContent = '📖 章节树'
+    title.textContent = t('ct.header')
     title.setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px', '--mazi-color': 'var(--text-normal)' })
     title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color')
     const snap = this.plugin.chapterStats.peek()
     if (snap && snap.chapters > 0) {
       const sum = top.createEl('div')
-      sum.textContent = `共 ${this.volumes.length} 卷 · ${snap.chapters} 章 · ${snap.words.toLocaleString()} 字`
+      sum.textContent = t('ct.header.stats', { volumes: this.volumes.length, chapters: snap.chapters, words: snap.words.toLocaleString() })
       sum.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-left': '12px', '--mazi-white-space': 'nowrap' })
       sum.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-left', 'mazi-v-white-space')
     }
@@ -555,25 +556,25 @@ export class ChapterTreeView extends ItemView {
       return b
     }
 
-    const addVolBtn = mkBtn('＋ 新建卷')
+    const addVolBtn = mkBtn(t('ct.btn.newVolume'))
     addVolBtn.addEventListener('click', () => this.createVolume())
 
-    const addChBtn = mkBtn('＋ 新建章节')
+    const addChBtn = mkBtn(t('ct.btn.newChapter'))
     addChBtn.addEventListener('click', () => this.createChapterInActiveVolume())
 
-    const refreshBtn = mkBtn('⟳ 刷新')
+    const refreshBtn = mkBtn(t('common.refreshLong'))
     refreshBtn.addEventListener('click', () => this.scanAndRender())
 
-    const expandAllBtn = mkBtn('⊞ 全部展开')
-    expandAllBtn.title = '一键展开所有卷'
+    const expandAllBtn = mkBtn(t('ct.btn.expandAll'))
+    expandAllBtn.title = t('ct.btn.expandAll.desc')
     expandAllBtn.addEventListener('click', () => {
       this.collapsed.clear()
       for (const vol of this.volumes) vol.collapsed = false
       this.render()
     })
 
-    const collapseAllBtn = mkBtn('⊟ 全部收拢')
-    collapseAllBtn.title = '一键收拢所有卷'
+    const collapseAllBtn = mkBtn(t('ct.btn.collapseAll'))
+    collapseAllBtn.title = t('ct.btn.collapseAll.desc')
     collapseAllBtn.addEventListener('click', () => {
       for (const vol of this.volumes) {
         this.collapsed.add(vol.folder.path)
@@ -582,12 +583,12 @@ export class ChapterTreeView extends ItemView {
       this.render()
     })
 
-    const renumberAllBtn = mkBtn('🔢 全书重新编号')
-    renumberAllBtn.title = '按当前卷顺序与章顺序，统一重排卷序号与章节序号'
+    const renumberAllBtn = mkBtn(t('ct.btn.renumberBook'))
+    renumberAllBtn.title = t('ct.btn.renumberBook.desc')
     renumberAllBtn.addEventListener('click', () => this.renumberBook())
 
-    const linkBtn = mkBtn('🔍 扫描转链接')
-    linkBtn.title = '扫描正文，把已建立的角色/场景/物品名转成链接'
+    const linkBtn = mkBtn(t('ct.btn.scanLinks'))
+    linkBtn.title = t('ct.btn.scanLinks.desc')
     linkBtn.addEventListener('click', () => {
       new LinkScanModal(this.app, this.plugin).open()
     })
@@ -597,9 +598,9 @@ export class ChapterTreeView extends ItemView {
       const empty = root.createDiv()
       empty.setCssProps({ '--mazi-padding': '60px 20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)' })
       empty.addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color')
-      empty.createEl('div', { cls: 'mazi-v-font-size mazi-v-margin-bottom mazi-v-color', text: '📭 还没有卷' }).setCssProps({ '--mazi-font-size': '18px', '--mazi-margin-bottom': '10px', '--mazi-color': 'var(--text-muted)' })
+      empty.createEl('div', { cls: 'mazi-v-font-size mazi-v-margin-bottom mazi-v-color', text: t('ct.empty') }).setCssProps({ '--mazi-font-size': '18px', '--mazi-margin-bottom': '10px', '--mazi-color': 'var(--text-muted)' })
       empty.createEl('p', { cls: 'mazi-v-font-size',
-        text: '点上方「＋ 新建卷」创建第一卷'
+        text: t('ct.empty.hint')
       }).setCssProps({ '--mazi-font-size': '14px' })
       return
     }
@@ -688,9 +689,9 @@ export class ChapterTreeView extends ItemView {
     const volStat = this.plugin.chapterStats.peek()?.folders.get(vol.folder.path)
     count.textContent =
       volStat && volStat.chapters > 0
-        ? `${vol.chapters.length} 章 · ${volStat.words.toLocaleString()} 字`
-        : `${vol.chapters.length} 章`
-    count.title = '本卷章节数与总字数'
+        ? t('ct.vol.stats', { chapters: vol.chapters.length, words: volStat.words.toLocaleString() })
+        : t('common.chapterCount', { n: vol.chapters.length })
+    count.title = t('ct.vol.stat')
     count.setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-faint)', '--mazi-white-space': 'nowrap' })
     count.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-white-space')
 
@@ -710,23 +711,23 @@ export class ChapterTreeView extends ItemView {
       return b
     }
 
-    mkIconBtn('＋', '在此卷下新建章节', () => this.createChapterInVolume(vol.folder))
-    mkIconBtn('🔢', '重新编号：消除本卷跳号（按当前顺序重排为 001、002…）', () =>
+    mkIconBtn('＋', t('ct.vol.newChapter'), () => this.createChapterInVolume(vol.folder))
+    mkIconBtn('🔢', t('ct.vol.renumber'), () =>
       this.renumberVolume(vol)
     )
-    mkIconBtn('📄', '打开本卷大纲（通看整卷设定）', () => {
+    mkIconBtn('📄', t('ct.vol.openOutline'), () => {
       void (async () => {
         try {
           const outline = await ensureVolumeOutline(this.app, vol.folder.path)
           await this.app.workspace.getLeaf(false).openFile(outline)
         } catch (err) {
-          new Notice(`打开失败：${(err as Error).message}`)
+          new Notice(t('common.err.open', { msg: (err as Error).message }))
         }
       })()
     })
-    mkIconBtn('📦', '导出本卷为 txt', () => this.exportVolume(vol.folder))
-    mkIconBtn('✎', '重命名卷', () => this.renameVolume(vol.folder))
-    mkIconBtn('🗑', '删除卷（含所有章节）', () => this.deleteVolume(vol.folder))
+    mkIconBtn('📦', t('ct.vol.export'), () => this.exportVolume(vol.folder))
+    mkIconBtn('✎', t('ct.vol.rename'), () => this.renameVolume(vol.folder))
+    mkIconBtn('🗑', t('ct.vol.delete'), () => this.deleteVolume(vol.folder))
 
     if (!vol.collapsed) {
       const chList = parent.createDiv()
@@ -805,18 +806,18 @@ export class ChapterTreeView extends ItemView {
 
     // 字数
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-    const field = this.plugin.data.settings.wordCountField || '字数'
+    const field = this.plugin.data.settings.wordCountField || t('common.words')
     const storedWc = fm?.[field] as number | undefined
 
     const wcEl = row.createDiv()
     wcEl.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-flex-shrink': '0' })
     wcEl.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex-shrink')
     if (storedWc != null && storedWc > 0) {
-      wcEl.textContent = `${storedWc.toLocaleString()} 字`
+      wcEl.textContent = t('h.plan.words', { n: storedWc.toLocaleString() })
     } else {
       wcEl.textContent = '…'
       void this.computeWordCount(file).then((wc) => {
-        wcEl.textContent = `${wc.toLocaleString()} 字`
+        wcEl.textContent = t('h.plan.words', { n: wc.toLocaleString() })
       })
     }
 
@@ -839,19 +840,19 @@ export class ChapterTreeView extends ItemView {
       return b
     }
 
-    const renameBtn = mkIconBtn('✎', '重命名', () => this.renameChapter(file))
-    const metaBtn = mkIconBtn('📋', '章节信息（出场角色/视角/场景/物品）', () => {
+    const renameBtn = mkIconBtn('✎', t('common.rename'), () => this.renameChapter(file))
+    const metaBtn = mkIconBtn('📋', t('ct.chapter.meta'), () => {
       // 动态 import 避免循环依赖
       import('../ui/chapterMetaModal').then(({ ChapterMetaModal }) => {
         new ChapterMetaModal(this.app, this.plugin, file).open()
       })
     })
-    const historyBtn = mkIconBtn('⏱', '历史版本', () => {
+    const historyBtn = mkIconBtn('⏱', t('common.history'), () => {
       import('../ui/snapshotModal').then(({ SnapshotModal }) => {
         new SnapshotModal(this.app, this.plugin, file).open()
       })
     })
-    const delBtn = mkIconBtn('🗑', '移到回收站', () => this.deleteChapter(file))
+    const delBtn = mkIconBtn('🗑', t('common.moveToTrash'), () => this.deleteChapter(file))
 
     // hover 效果 + 显示操作按钮
     row.addEventListener('mouseenter', () => {
@@ -891,7 +892,7 @@ export class ChapterTreeView extends ItemView {
       const menu = new Menu()
       menu.addItem((item) => {
         item
-          .setTitle('历史版本')
+          .setTitle(t('common.history'))
           .setIcon('history')
           .onClick(() => {
             import('../ui/snapshotModal').then(({ SnapshotModal }) => {
@@ -901,7 +902,7 @@ export class ChapterTreeView extends ItemView {
       })
       menu.addItem((item) => {
         item
-          .setTitle('移到回收站')
+          .setTitle(t('common.moveToTrash'))
           .setIcon('trash')
           .setSection('danger')
           .onClick(() => void this.deleteChapter(file))
@@ -958,9 +959,9 @@ export class ChapterTreeView extends ItemView {
       // 单向方案：章节树是转换后的唯一维护真源，重排只影响章节自身，不回写大纲笔记。
       const volPath = vol.folder.path
       await reorderChapterFiles(this.app, volPath, arr)
-      new Notice('章节顺序已更新')
+      new Notice(t('ct.chapter.orderUpdated'))
     } catch (err) {
-      new Notice(`排序失败：${(err as Error).message}`)
+      new Notice(t('ct.err.sort', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -969,14 +970,14 @@ export class ChapterTreeView extends ItemView {
   private renumberVolume(vol: Volume): void {
     const ordered = [...vol.chapters]
     if (ordered.length < 2) {
-      new Notice('本卷不足两章，无需重排')
+      new Notice(t('ct.vol.tooFew'))
       return
     }
     const hasGap = ordered.some((f, i) => parseName(f.basename).order !== i + 1)
     const msg = hasGap
-      ? `本卷「${vol.folder.name}」共 ${ordered.length} 章，编号存在跳号或重复。将按当前显示顺序重排为 001、002、003…（章节标题保留，正文与大纲设定不变）。是否继续？`
-      : `本卷「${vol.folder.name}」共 ${ordered.length} 章，编号已连续。仍要按当前顺序重新编号吗？`
-    new ConfirmModal(this.app, msg, '重新编号', () => {
+      ? t('ct.renumberVol.gaps', { name: vol.folder.name, n: ordered.length })
+      : t('ct.renumberVol.continuous', { name: vol.folder.name, n: ordered.length })
+    new ConfirmModal(this.app, msg, t('common.renumber'), () => {
       void this.doRenumberVolume(vol, ordered)
     }).open()
   }
@@ -985,13 +986,13 @@ export class ChapterTreeView extends ItemView {
     try {
       const result = await reorderChapterFiles(this.app, vol.folder.path, ordered)
       if (!result) {
-        new Notice('编号已连续，无需改动')
+        new Notice(t('ct.vol.noChange'))
         return
       }
-      new Notice(`已重新编号 ${result.length} 章`)
+      new Notice(t('ct.renumberVol.done', { n: result.length }))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`重新编号失败：${(err as Error).message}`)
+      new Notice(t('ct.renumberVol.failed', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -999,16 +1000,16 @@ export class ChapterTreeView extends ItemView {
   /** 全书重新编号：先选模式，再确认（会批量改卷名 + 章名 + 同步大纲） */
   private renumberBook(): void {
     if (this.volumes.length === 0) {
-      new Notice('还没有卷，无需重编号')
+      new Notice(t('ct.vol.noneToRenumber'))
       return
     }
     new RenumberBookModal(this.app, this.volumes.length, (mode) => {
-      const modeLabel = mode === 'global' ? '全书连续编号' : '每卷独立编号'
+      const modeLabel = mode === 'global' ? t('ct.mode.continuousShort') : t('ct.mode.perVolumeShort')
       const totalChapters = this.volumes.reduce((n, v) => n + v.chapters.length, 0)
       const msg =
-        `将按当前卷顺序把 ${this.volumes.length} 卷重排为连续卷号，并按「${modeLabel}」重排 ${totalChapters} 章。` +
-        `章节标题保留，正文与各卷大纲设定不变；此操作会批量重命名文件并同步大纲链接。是否继续？`
-      new ConfirmModal(this.app, msg, '开始重编号', () => {
+        t('ct.renumberBook.introLine', { volumes: this.volumes.length, mode: modeLabel, chapters: totalChapters }) +
+        t('ct.renumberBook.confirm')
+      new ConfirmModal(this.app, msg, t('ct.renumberBook.start'), () => {
         void this.doRenumberBook(mode)
       }).open()
     }).open()
@@ -1022,11 +1023,11 @@ export class ChapterTreeView extends ItemView {
         mode
       })
       new Notice(
-        `全书重编号完成：卷 ${result.volumesRenamed} 个 · 章 ${result.chaptersRenamed} 章`
+        t('ct.renumberBook.done', { volumes: result.volumesRenamed, chapters: result.chaptersRenamed })
       )
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`全书重编号失败：${(err as Error).message}`)
+      new Notice(t('ct.renumberBook.failed', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -1051,10 +1052,10 @@ export class ChapterTreeView extends ItemView {
         this.app,
         arr.map((v) => v.folder)
       )
-      new Notice('卷顺序已更新')
+      new Notice(t('ct.vol.orderUpdated'))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`卷排序失败：${(err as Error).message}`)
+      new Notice(t('ct.err.sortVolume', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -1091,10 +1092,10 @@ export class ChapterTreeView extends ItemView {
         sourceRemaining,
         sourceStartOrder
       })
-      new Notice('章节已移动到目标卷')
+      new Notice(t('ct.chapter.moved'))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`跨卷移动失败：${(err as Error).message}`)
+      new Notice(t('ct.err.move', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -1144,10 +1145,10 @@ export class ChapterTreeView extends ItemView {
         } catch (outlineErr) {
           console.warn('[chapter-tree] 创建卷大纲失败（不影响建卷）', outlineErr)
         }
-        new Notice(`已创建卷：${name}`)
+        new Notice(t('ct.vol.created', { name }))
         this.scanAndRender()
       } catch (err) {
-        new Notice(`创建失败：${(err as Error).message}`)
+        new Notice(t('common.err.create', { msg: (err as Error).message }))
       }
     }).open()
   }
@@ -1156,7 +1157,7 @@ export class ChapterTreeView extends ItemView {
 
   async createChapterInActiveVolume(): Promise<void> {
     if (this.volumes.length === 0) {
-      new Notice('还没有卷，请先创建卷')
+      new Notice(t('ct.chapter.needVolume'))
       return
     }
     if (this.volumes.length === 1) {
@@ -1200,9 +1201,9 @@ export class ChapterTreeView extends ItemView {
           await this.app.fileManager.processFrontMatter(file, (fm) => {
             // 「章节」字段与批量转章节 / 示例数据统一，导出时优先取纯标题
             fm['章节'] = strippedTitle
-            fm['出场角色'] = draft.characters
-            fm['涉及场景'] = draft.scenes
-            fm['涉及物品'] = draft.items
+            fm[t('common.characters')] = draft.characters
+            fm[t('common.scenes')] = draft.scenes
+            fm[t('common.items')] = draft.items
             fm['视角'] = draft.pov
           })
         } catch (fmErr) {
@@ -1221,11 +1222,11 @@ export class ChapterTreeView extends ItemView {
           console.warn('[chapter-tree] 写入卷大纲失败（不影响创建）', outlineErr)
         }
 
-        new Notice('已创建章节')
+        new Notice(t('ct.chapter.created'))
         this.scanAndRender()
         await this.app.workspace.getLeaf(false).openFile(file)
       } catch (err) {
-        new Notice(`创建失败：${(err as Error).message}`)
+        new Notice(t('common.err.create', { msg: (err as Error).message }))
       }
     }).open()
   }
@@ -1239,10 +1240,10 @@ export class ChapterTreeView extends ItemView {
     const idx = siblings.findIndex((f) => f.path === folder.path) + 1
     const parsed = parseName(folder.name)
     new TextPromptModal(this.app, {
-      title: '重命名卷',
-      label: '卷名（只填标题，序号不变）',
+      title: t('ct.vol.rename'),
+      label: t('ct.rename.volumeLabel'),
       defaultValue: parsed.title || folder.name,
-      submitText: '重命名',
+      submitText: t('common.rename'),
       onSubmit: (input) => {
         // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
         const order = parsed.order || idx || 1
@@ -1250,7 +1251,7 @@ export class ChapterTreeView extends ItemView {
         if (!input.trim() || newName === folder.name) return
         const newPath = `${folder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, '')
         if (this.app.vault.getAbstractFileByPath(newPath)) {
-          new Notice('重命名失败：目标卷已存在')
+          new Notice(t('ct.rename.volumeExists'))
           return
         }
         const oldVolumeName = folder.name
@@ -1265,7 +1266,7 @@ export class ChapterTreeView extends ItemView {
             }
             this.scanAndRender()
           })
-          .catch((err) => new Notice(`重命名失败：${(err as Error).message}`))
+          .catch((err) => new Notice(t('common.err.rename', { msg: (err as Error).message })))
       }
     }).open()
   }
@@ -1273,10 +1274,10 @@ export class ChapterTreeView extends ItemView {
   async renameChapter(file: TFile): Promise<void> {
     const parsed = parseName(file.basename)
     new TextPromptModal(this.app, {
-      title: '重命名章节',
-      label: '章节名（只填标题，序号不变）',
+      title: t('ct.rename.chapter'),
+      label: t('ct.rename.chapterLabel'),
       defaultValue: parsed.title || file.basename,
-      submitText: '重命名',
+      submitText: t('common.rename'),
       onSubmit: (input) => {
         // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
         const order = parsed.order || 1
@@ -1284,7 +1285,7 @@ export class ChapterTreeView extends ItemView {
         if (!input.trim() || newName === file.basename) return
         const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
         if (this.app.vault.getAbstractFileByPath(newPath)) {
-          new Notice('重命名失败：目标章节已存在')
+          new Notice(t('ct.rename.chapterExists'))
           return
         }
         const oldBasename = file.basename
@@ -1298,7 +1299,7 @@ export class ChapterTreeView extends ItemView {
             }
             this.scanAndRender()
           } catch (err) {
-            new Notice(`重命名失败：${(err as Error).message}`)
+            new Notice(t('common.err.rename', { msg: (err as Error).message }))
           }
         })()
       }
@@ -1319,10 +1320,10 @@ export class ChapterTreeView extends ItemView {
       )
       this.plugin.notifyExportDone(
         outputPath,
-        `导出成功：${folder.name} · ${r.chapterCount} 章 · ${r.wordCount} 字`
+        t('ct.export.done', { name: folder.name, chapters: r.chapterCount, words: r.wordCount })
       )
     } catch (err) {
-      new Notice(`导出失败：${(err as Error).message}`)
+      new Notice(t('ct.export.failed', { msg: (err as Error).message }))
     }
   }
 
@@ -1330,8 +1331,8 @@ export class ChapterTreeView extends ItemView {
 
   async deleteVolume(folder: TFolder): Promise<void> {
     const confirmed = confirm(
-      `确定删除卷「${folder.name}」吗？\n` +
-        '卷内所有 .md（章节与本卷「大纲.md」）会先移到插件回收站，可恢复；图片等其它附件会随卷目录一起永久删除，请先自行备份。'
+      t('ct.vol.confirmDelete', { name: folder.name }) +
+        t('ct.vol.deleteWarn')
     )
     if (!confirmed) return
     try {
@@ -1365,13 +1366,13 @@ export class ChapterTreeView extends ItemView {
       this.collapsed.delete(folder.path)
       this.scanAndRender()
     } catch (err) {
-      new Notice(`删除失败：${(err as Error).message}`)
+      new Notice(t('common.err.delete', { msg: (err as Error).message }))
     }
   }
 
   async deleteChapter(file: TFile): Promise<void> {
     const confirmed = confirm(
-      `确定删除章节「${file.basename}」吗？\n它会先移到回收站。`
+      t('ct.chapter.confirmDelete', { name: file.basename })
     )
     if (!confirmed) return
     try {
@@ -1384,7 +1385,7 @@ export class ChapterTreeView extends ItemView {
       await this.plugin.recycleBinStore!.moveToBin(file)
       this.scanAndRender()
     } catch (err) {
-      new Notice(`删除失败：${(err as Error).message}`)
+      new Notice(t('common.err.delete', { msg: (err as Error).message }))
     }
   }
 

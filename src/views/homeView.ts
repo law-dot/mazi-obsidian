@@ -1,4 +1,5 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { countWords } from '../utils/wordCount'
 import { isVolumeOutlinePath } from '../utils/volumeOutline'
@@ -41,7 +42,7 @@ export class HomeView extends ItemView {
     return VIEW_TYPE_HOME
   }
   getDisplayText() {
-    return '写作首页'
+    return t('h.title')
   }
   getIcon() {
     return 'home'
@@ -54,26 +55,26 @@ export class HomeView extends ItemView {
 
     // 顶栏
     const toolbar = container.createDiv({ cls: 'mazi-home-toolbar' })
-    toolbar.createEl('span', { cls: 'mazi-home-logo', text: '码字助手' })
+    toolbar.createEl('span', { cls: 'mazi-home-logo', text: t('h.brand') })
     toolbar.createEl('span', { cls: 'mazi-home-toolbar-spacer' })
 
     const refreshBtn = toolbar.createEl('button', {
       cls: 'mazi-home-tool-btn',
-      text: '↻ 刷新'
+      text: t('common.refresh')
     })
     refreshBtn.addEventListener('click', () => void this.renderBody())
 
     // 导出全书：直接可见的按钮，不必去命令面板翻找
     const exportBtn = toolbar.createEl('button', {
       cls: 'mazi-home-tool-btn',
-      text: '📦 导出全书'
+      text: t('h.exportBook')
     })
-    exportBtn.title = '把全书导出为单个 txt，保存到导出目录'
+    exportBtn.title = t('h.exportBook.desc')
     exportBtn.addEventListener('click', () => void this.plugin.exportWholeBook())
 
     const menuBtn = toolbar.createEl('button', {
       cls: 'mazi-home-tool-btn mod-cta',
-      text: '全部功能'
+      text: t('h.allFeatures')
     })
     menuBtn.addEventListener('click', () => this.plugin.openMenu())
 
@@ -141,13 +142,13 @@ export class HomeView extends ItemView {
       text: '🧪'
     })
     const text = banner.createDiv({ cls: 'mazi-trial-banner-text' })
-    text.createEl('strong', { text: '当前是体验模式' })
+    text.createEl('strong', { text: t('h.trial.title') })
     text.createEl('span', {
-      text: ' · 里面是供试用的示例内容，随便写、随便点。熟悉后一键清空，换成你自己的正式项目。'
+      text: t('h.trial.desc')
     })
     const btn = banner.createEl('button', {
       cls: 'mod-cta mazi-trial-banner-btn',
-      text: '清空并重来'
+      text: t('h.trial.clear')
     })
     btn.addEventListener('click', () => {
       new ResetProjectModal(this.app, this.plugin).open()
@@ -161,8 +162,8 @@ export class HomeView extends ItemView {
     card.setAttribute('role', 'button')
     card.tabIndex = 0
     card.title = enabled
-      ? '打开 AI 助手对话面板'
-      : '尚未启用 AI 接入；点此仍可打开对话面板，启用请到 设置 → 码字助手 → AI 接入'
+      ? t('h.ai.open')
+      : t('h.ai.disabledTitle')
 
     const icon = card.createEl('div', { cls: 'mazi-home-ai-entry-icon', text: '🤖' })
     icon.setAttribute('aria-hidden', 'true')
@@ -170,13 +171,13 @@ export class HomeView extends ItemView {
     const text = card.createDiv({ cls: 'mazi-home-ai-entry-text' })
     text.createEl('div', {
       cls: 'mazi-home-ai-entry-title',
-      text: enabled ? 'AI 助手' : 'AI 助手（未启用）'
+      text: enabled ? t('h.ai.title') : t('h.ai.titleOff')
     })
     text.createEl('div', {
       cls: 'mazi-home-ai-entry-sub',
       text: enabled
-        ? '聊天问答 · 检索资料 · 排查写作闭环 —— 点此打开对话面板'
-        : '请到 设置 → 码字助手 → AI 接入 填地址、模型与 Key 并启用'
+        ? t('h.ai.sub')
+        : t('h.ai.subOff')
     })
 
     card.createEl('span', { cls: 'mazi-home-ai-entry-arrow', text: '›' })
@@ -212,9 +213,9 @@ export class HomeView extends ItemView {
     if (chapter) {
       const head = this.bodyEl.createDiv({ cls: 'mazi-home-head' })
       const headIcon = head.createEl('div', { cls: 'mazi-home-head-icon', text: '✍' })
-      headIcon.title = '当前章节'
+      headIcon.title = t('h.currentChapter')
       const headMain = head.createDiv({ cls: 'mazi-home-head-main' })
-      headMain.createEl('div', { cls: 'mazi-home-head-eyebrow', text: '正在写 · 点击标题继续' })
+      headMain.createEl('div', { cls: 'mazi-home-head-eyebrow', text: t('h.writingNow') })
       const title = headMain.createEl('div', {
         cls: 'mazi-home-title',
         text: chapter.basename
@@ -222,24 +223,24 @@ export class HomeView extends ItemView {
       title.addEventListener('click', () => {
         void this.app.workspace.getLeaf(false).openFile(chapter)
       })
-      title.title = '点击回到这一章继续写'
+      title.title = t('h.backToChapter')
     }
 
     // ===== 全书级面板：每块独占一栏，与当前是否打开章节无关 =====
     // 新项目、刚清空、或只是打开了一篇设定笔记时也必须显示。
     const topRow = this.bodyEl.createDiv({ cls: 'mazi-home-top-row' })
     // ① 热力图单独一栏
-    await this.safePanel('码字热力图', () => this.renderCalendar(topRow))
+    await this.safePanel(t('h.heatmap'), () => this.renderCalendar(topRow))
     // ② 今日概览（以原「码字进度」宽卡为主体，已并入日期 / 项目天数 / 打卡信息）
-    await this.safePanel('今日概览', () => this.renderTodayCard(topRow))
+    await this.safePanel(t('h.today'), () => this.renderTodayCard(topRow))
     // ③ 今日待办
-    await this.safePanel('今日待办', () => this.renderTodoCard(topRow))
+    await this.safePanel(t('h.todo'), () => this.renderTodoCard(topRow))
 
     // ④ 待补全清单：自动检测章节元数据 / 设定库里没填全的地方
-    await this.safePanel('待补全清单', () => this.renderCompletionCard())
+    await this.safePanel(t('h.completion'), () => this.renderCompletionCard())
 
     // ===== 全书规划完成度 + 章节字数分布（复用同一份章节统计，不再读第二遍全库）=====
-    await this.safePanel('全书规划', () => this.renderProjectPlan())
+    await this.safePanel(t('h.plan'), () => this.renderProjectPlan())
 
     if (!chapter) {
       this.renderEmpty()
@@ -257,20 +258,20 @@ export class HomeView extends ItemView {
     )
 
     const cards = this.bodyEl.createDiv({ cls: 'mazi-home-cards' })
-    this.makeCard(cards, '本章字数', chapterWords.toLocaleString(), '实时统计', 'accent', '📝')
+    this.makeCard(cards, t('h.card.words'), chapterWords.toLocaleString(), t('h.card.live'), 'accent', '📝')
     this.makeCard(
       cards,
-      '本章伏笔',
+      t('h.card.foreshadow'),
       String(chapterForeshadowing.length),
-      chapterForeshadowing.length ? '个待回收' : '暂无',
+      chapterForeshadowing.length ? t('h.card.openItems') : t('common.none'),
       chapterForeshadowing.length ? 'warn' : 'purple',
       '◇'
     )
     this.makeCard(
       cards,
-      '出场角色',
+      t('common.characters'),
       String(meta?.characters.length ?? 0),
-      meta?.pov ? `视角 · ${meta.pov}` : '位',
+      meta?.pov ? t('h.card.pov', { pov: meta.pov }) : t('h.card.charUnit'),
       'teal',
       '👥'
     )
@@ -279,7 +280,7 @@ export class HomeView extends ItemView {
     const related = this.bodyEl.createDiv({ cls: 'mazi-home-section' })
     const relatedTitle = related.createDiv({ cls: 'mazi-home-section-title' })
     relatedTitle.createEl('span', { cls: 'mazi-home-section-icon', text: '🔗' })
-    relatedTitle.createEl('span', { text: '这一章的相关信息' })
+    relatedTitle.createEl('span', { text: t('h.related') })
     const chips = related.createDiv({ cls: 'mazi-home-chips' })
 
     const addChips = (label: string, names: string[], icon: string, tone: string) => {
@@ -292,16 +293,16 @@ export class HomeView extends ItemView {
         chip.addEventListener('click', () => this.openByName(name))
       }
     }
-    addChips('出场角色', meta?.characters ?? [], '👤', 'teal')
-    addChips('涉及场景', meta?.scenes ?? [], '📍', 'accent')
-    addChips('涉及物品', meta?.items ?? [], '💠', 'purple')
+    addChips(t('common.characters'), meta?.characters ?? [], '👤', 'teal')
+    addChips(t('common.scenes'), meta?.scenes ?? [], '📍', 'accent')
+    addChips(t('common.items'), meta?.items ?? [], '💠', 'purple')
 
     for (const f of chapterForeshadowing) {
       const chip = chips.createEl('button', {
         cls: 'mazi-home-chip tone-warn',
         text: `◇ ${f.content.slice(0, 12)}${f.content.length > 12 ? '…' : ''}`
       })
-      chip.title = `伏笔（待回收）：${f.content}`
+      chip.title = t('h.foreshadow.tip', { content: f.content })
       chip.addEventListener('click', () => {
         void this.plugin.activateView(VIEW_TYPE_FORESHADOWING, 'right')
       })
@@ -310,7 +311,7 @@ export class HomeView extends ItemView {
     if (!chips.children.length) {
       related.createEl('div', {
         cls: 'mazi-home-hint',
-        text: '这一章还没登记角色 / 场景 / 物品。写到相关人物时，用「编辑当前章节元数据」随手记一下即可（选填）。'
+        text: t('h.noRelated')
       })
     }
 
@@ -318,22 +319,22 @@ export class HomeView extends ItemView {
     const capture = this.bodyEl.createDiv({ cls: 'mazi-home-capture' })
     const captureTitle = capture.createDiv({ cls: 'mazi-home-capture-title' })
     captureTitle.createEl('span', { cls: 'mazi-home-section-icon', text: '💡' })
-    captureTitle.createEl('span', { text: '想到什么就记' })
+    captureTitle.createEl('span', { text: t('h.capture.title') })
     capture.createEl('div', {
       cls: 'mazi-home-capture-sub',
-      text: '一句话灵感，回车即存 · 不用找入口'
+      text: t('h.capture.sub')
     })
     const input = capture.createEl('input', {
       cls: 'mazi-home-capture-input',
       type: 'text',
-      placeholder: '例如：她其实早就认出了那枚玉蝉…'
+      placeholder: t('h.capture.placeholder')
     })
     const save = () => {
       const value = input.value.trim()
       if (!value) return
       void this.plugin.inspirationStore.add(value).then(() => {
         input.value = ''
-        new Notice('灵感已记下')
+        new Notice(t('h.capture.saved'))
       })
     }
     input.addEventListener('keydown', (ev) => {
@@ -400,7 +401,7 @@ export class HomeView extends ItemView {
     const head = card.createDiv({ cls: 'mazi-home-cal-head' })
     const title = head.createDiv({ cls: 'mazi-home-section-title' })
     title.createEl('span', { cls: 'mazi-home-section-icon', text: '📊' })
-    title.createEl('span', { text: '码字热力图' })
+    title.createEl('span', { text: t('h.heatmap') })
 
     const WEEKS = 53
     const DAYS = 7
@@ -423,7 +424,7 @@ export class HomeView extends ItemView {
 
     // 左侧星期坐标列 + 格子区（日期靠悬停查看，不标月份）
     const wdCol = graph.createDiv({ cls: 'mazi-year-wd' })
-    for (const w of ['一', '二', '三', '四', '五', '六', '日']) {
+    for (const w of [t('h.wd.mon'), t('h.wd.tue'), t('h.wd.wed'), t('h.wd.thu'), t('h.wd.fri'), t('h.wd.sat'), t('h.wd.sun')]) {
       const lab = wdCol.createDiv({ cls: 'mazi-year-wd-cell' })
       lab.textContent = w
     }
@@ -450,27 +451,27 @@ export class HomeView extends ItemView {
           yearTotal += delta
           activeDays++
         }
-        cell.title = `${key}\n${delta > 0 ? `新增 ${delta.toLocaleString()} 字` : '当天未码字'}${
-          level >= 3 ? ' · 已达标' : ''
+        cell.title = `${key}\n${delta > 0 ? t('h.cal.added', { n: delta.toLocaleString() }) : t('h.cal.noWords')}${
+          level >= 3 ? t('h.cal.goalMet') : ''
         }`
       }
     }
 
     head.createEl('span', {
       cls: 'mazi-home-cal-summary',
-      text: `今年已码字 ${activeDays} 天共 ${yearTotal.toLocaleString()} 字`
+      text: t('h.cal.yearSummary', { days: activeDays, words: yearTotal.toLocaleString() })
     })
 
     // 图例：色块固定尺寸（不随热力格缩放），图例行窄栏可换行
     const legend = card.createDiv({ cls: 'mazi-home-cal-legend' })
-    legend.createEl('span', { cls: 'mazi-home-cal-legend-label', text: '少' })
+    legend.createEl('span', { cls: 'mazi-home-cal-legend-label', text: t('h.cal.less') })
     for (let i = 0; i <= 4; i++) {
       legend.createEl('span', { cls: `mazi-year-cell lvl-${i} is-legend` })
     }
-    legend.createEl('span', { cls: 'mazi-home-cal-legend-label', text: '多' })
+    legend.createEl('span', { cls: 'mazi-home-cal-legend-label', text: t('h.cal.more') })
     legend.createEl('span', {
       cls: 'mazi-home-cal-legend-note',
-      text: '悬停查看当日字数'
+      text: t('h.cal.hover')
     })
   }
 
@@ -486,25 +487,25 @@ export class HomeView extends ItemView {
     const head = card.createDiv({ cls: 'mazi-home-overview-head' })
     const title = head.createDiv({ cls: 'mazi-home-section-title' })
     title.createEl('span', { cls: 'mazi-home-section-icon', text: '📅' })
-    title.createEl('span', { text: '今日概览' })
+    title.createEl('span', { text: t('h.today') })
     const actions = head.createDiv({ cls: 'mazi-home-overview-actions' })
     const goalBtn = actions.createEl('button', {
       cls: 'mazi-home-tool-btn',
-      text: '⚙ 目标'
+      text: t('h.today.goalBtn')
     })
-    goalBtn.title = '设置每日目标字数'
+    goalBtn.title = t('h.goal.set')
     goalBtn.addEventListener('click', () => this.editGoal())
     const recalcBtn = actions.createEl('button', {
       cls: 'mazi-home-tool-btn',
-      text: '↻ 重算'
+      text: t('h.today.recalc')
     })
-    recalcBtn.title = '重新统计全书字数并刷新今日快照（删稿后点此修正今日新增；只影响今日，不改写历史快照）'
+    recalcBtn.title = t('h.today.recalcDesc')
     recalcBtn.addEventListener('click', () => {
       void (async () => {
-        new Notice('正在重算...')
+        new Notice(t('h.today.recalculating'))
         await this.plugin.recordSnapshot(undefined, true)
         await this.renderBody()
-        new Notice('已刷新')
+        new Notice(t('h.today.refreshed'))
       })()
     })
 
@@ -520,7 +521,7 @@ export class HomeView extends ItemView {
     const streak = store ? await store.currentStreak() : 0
     const recent90 = store ? await store.recentDaily(90) : []
     const now = new Date()
-    const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()]
+    const week = [t('h.week.sun'), t('h.week.mon'), t('h.week.tue'), t('h.week.wed'), t('h.week.thu'), t('h.week.fri'), t('h.week.sat')][now.getDay()]
 
     // 身份行：大字日期 + 项目第 X 天
     const identity = card.createDiv({ cls: 'mazi-home-overview-identity' })
@@ -529,12 +530,12 @@ export class HomeView extends ItemView {
     const meta = hero.createDiv({ cls: 'mazi-home-today-meta' })
     meta.createEl('div', {
       cls: 'mazi-home-today-ym',
-      text: `${now.getFullYear()} 年 ${now.getMonth() + 1} 月`
+      text: t('h.today.ym', { year: now.getFullYear(), month: now.getMonth() + 1 })
     })
-    meta.createEl('div', { cls: 'mazi-home-today-week', text: `星期${week}` })
+    meta.createEl('div', { cls: 'mazi-home-today-week', text: t('h.today.weekday', { week }) })
 
     const projectName =
-      this.plugin.data.settings.projectName?.trim() || '示例项目'
+      this.plugin.data.settings.projectName?.trim() || t('h.sampleProject')
     let start = this.plugin.data.settings.projectStartDate?.trim() || ''
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
       if (!this.plugin.data.projectStartAuto) {
@@ -547,14 +548,14 @@ export class HomeView extends ItemView {
     const banner = identity.createDiv({ cls: 'mazi-home-today-project' })
     banner.createEl('span', { cls: 'mazi-home-today-project-icon', text: '🌱' })
     const ptext = banner.createEl('span', { cls: 'mazi-home-today-project-text' })
-    ptext.appendText('开始《')
+    ptext.appendText(t('h.day.prefix'))
     ptext.createEl('strong', { text: projectName })
-    ptext.appendText('》第 ')
+    ptext.appendText(t('h.day.mid'))
     ptext.createEl('strong', {
       cls: 'mazi-home-today-project-days',
       text: String(Math.max(1, dayIndex))
     })
-    ptext.appendText(' 天')
+    ptext.appendText(t('h.day.suffix'))
 
     // 四张统计卡（原「码字进度」主体）
     const row = card.createDiv({ cls: 'mazi-home-stats-cards' })
@@ -567,19 +568,19 @@ export class HomeView extends ItemView {
     ) => {
       this.makeCard(row, label, value, sub, tone, icon)
     }
-    statCard('全书总字数', snap.words.toLocaleString(), `${snap.chapters} 章`, 'accent', '📚')
+    statCard(t('h.stat.total'), snap.words.toLocaleString(), t('common.chapterCount', { n: snap.chapters }), 'accent', '📚')
     statCard(
-      '今日新增',
+      t('h.stat.today'),
       `+${todayDelta.toLocaleString()}`,
-      structuralToday ? `${tk} · 含导入/建章` : tk,
+      structuralToday ? t('h.stat.imported', { date: tk }) : tk,
       'success',
       '✍️'
     )
-    statCard('本周新增', `+${weekTotal.toLocaleString()}`, '周一到今天', 'teal', '📅')
+    statCard(t('h.stat.week'), `+${weekTotal.toLocaleString()}`, t('h.stat.weekSub'), 'teal', '📅')
     statCard(
-      '连续打卡',
-      `${streak} 天`,
-      streak > 0 ? '继续保持！' : '今天开始吧',
+      t('h.stat.streak'),
+      t('common.dayCount', { n: streak }),
+      streak > 0 ? t('h.stat.keepUp') : t('h.stat.startToday'),
       'warn',
       '🔥'
     )
@@ -587,20 +588,18 @@ export class HomeView extends ItemView {
     // 口径说明：今日/本周新增来自每日快照的净增长，删稿不自动回冲，可点「重算」修正
     const deltaHint = card.createDiv({ cls: 'mazi-home-delta-hint' })
     deltaHint.setText(
-      `新增字数按每日快照的净增长估算，首次启用以当前累计为首日基准；删稿不会回冲历史数字，点「↻ 重算」可刷新今日。${
-        structuralToday ? '今天有新建 / 批量导入章节，这部分字数也计入了今日新增（已标注「含导入」）。' : ''
-      }`
+      t('h.today.deltaHint', { note: structuralToday ? t('h.today.structuralNote') : '' })
     )
 
     // 今日目标进度条（全页只保留这一条）
     const pct = goal > 0 ? Math.min(100, (todayDelta / goal) * 100) : 0
     const goalSection = card.createDiv({ cls: 'mazi-home-goal' })
     const goalHead = goalSection.createDiv({ cls: 'mazi-home-goal-head' })
-    goalHead.createEl('span', { text: `今日目标 · ${goal.toLocaleString()} 字` })
+    goalHead.createEl('span', { text: t('h.goal.today', { goal: goal.toLocaleString() }) })
     goalHead.createEl('span', {
       cls: 'mazi-home-goal-num',
       text: `${todayDelta.toLocaleString()} / ${goal.toLocaleString()} (${pct.toFixed(0)}%) · ${
-        pct >= 100 ? '已达成 🎉' : `还差 ${Math.max(0, goal - todayDelta).toLocaleString()} 字`
+        pct >= 100 ? t('h.goal.reached') : t('h.goal.remaining', { n: Math.max(0, goal - todayDelta).toLocaleString() })
       }`
     })
     const bar = goalSection.createDiv({ cls: 'mazi-home-goal-bar' })
@@ -627,27 +626,27 @@ export class HomeView extends ItemView {
     })
     details.createEl('summary', {
       cls: 'mazi-home-chart-title',
-      text: '🗓️ 按周汇总 · 近 8 周（点击展开）'
+      text: t('h.weeks.title')
     })
     if (weekArr.length === 0) {
       details.createEl('div', {
         cls: 'mazi-home-hint',
-        text: '暂无历史数据。从今天开始写，插件会自动记录。'
+        text: t('h.weeks.empty')
       })
     } else {
       for (const [wk, sum] of weekArr) {
         const r = details.createDiv({ cls: 'mazi-home-week-row' })
-        r.createEl('span', { text: `${wk} 起` })
+        r.createEl('span', { text: t('h.weeks.from', { date: wk }) })
         r.createEl('span', {
           cls: 'mazi-home-week-sum',
-          text: `+${sum.toLocaleString()} 字`
+          text: t('h.weeks.sum', { n: sum.toLocaleString() })
         })
       }
     }
 
     card.createEl('div', {
       cls: 'mazi-home-hint mazi-home-overview-tip',
-      text: '每次章节保存时自动记录当日累计字数，每日新增 = 今日累计 − 昨日累计。'
+      text: t('h.weeks.tip')
     })
   }
 
@@ -671,11 +670,11 @@ export class HomeView extends ItemView {
     const head = card.createDiv({ cls: 'mazi-home-completion-head' })
     const title = head.createDiv({ cls: 'mazi-home-section-title' })
     title.createEl('span', { cls: 'mazi-home-section-icon', text: '🔧' })
-    title.createEl('span', { text: '待补全清单' })
+    title.createEl('span', { text: t('h.completion') })
     if (tasks.length) {
       head.createEl('span', {
         cls: 'mazi-home-completion-count',
-        text: `${tasks.length} 项待补全`
+        text: t('h.completion.count', { n: tasks.length })
       })
     }
 
@@ -683,7 +682,7 @@ export class HomeView extends ItemView {
     if (!tasks.length) {
       listEl.createEl('div', {
         cls: 'mazi-home-hint',
-        text: '章节信息、角色 / 场景 / 物品 / 事件都已填齐。这块保持空着，就是最好的状态。'
+        text: t('h.completion.allDone')
       })
       return
     }
@@ -695,20 +694,20 @@ export class HomeView extends ItemView {
       const text = btn.createEl('span', { cls: 'mazi-home-completion-text' })
       text.createEl('span', { cls: 'mazi-home-completion-title', text: task.title })
       text.createEl('span', { cls: 'mazi-home-completion-detail', text: task.detail })
-      btn.title = `${task.title}（${task.detail}）— 点击去补全`
+      btn.title = t('h.completion.taskTitle', { title: task.title, detail: task.detail })
       btn.addEventListener('click', () => void this.openCompletionTask(task))
 
       const cancel = row.createEl('button', {
         cls: 'mazi-home-completion-dismiss',
         text: '×'
       })
-      cancel.title = '不再提醒这一项（补齐后即使忽略也不影响使用）'
+      cancel.title = t('h.completion.dismiss')
       cancel.addEventListener('click', () => void this.dismissCompletionTask(task.id))
     }
 
     card.createEl('div', {
       cls: 'mazi-home-hint mazi-home-completion-tip',
-      text: '补全后本清单自动更新；「×」只隐藏提醒，不改变任何章节或设定内容。'
+      text: t('h.completion.tip')
     })
   }
 
@@ -721,7 +720,7 @@ export class HomeView extends ItemView {
         case 'chapter-meta': {
           const file = this.app.vault.getAbstractFileByPath(action.chapterPath)
           if (!(file instanceof TFile)) {
-            new Notice('找不到这一章，可能已删除或改名')
+            new Notice(t('h.err.chapterNotFound'))
             return
           }
           new ChapterMetaModal(this.app, this.plugin, file, refresh).open()
@@ -741,31 +740,31 @@ export class HomeView extends ItemView {
           return
         case 'edit-character': {
           const c = this.plugin.store.list().find((x) => x.name === action.characterName)
-          if (!c) { new Notice(`找不到角色「${action.characterName}」`); return }
+          if (!c) { new Notice(t('h.err.noCharacter', { name: action.characterName })); return }
           new CharacterModal(this.app, this.plugin, c, refresh).open()
           return
         }
         case 'edit-scene': {
           const s = (await this.plugin.sceneStore.scan()).find((x) => x.name === action.sceneName)
-          if (!s) { new Notice(`找不到场景「${action.sceneName}」`); return }
+          if (!s) { new Notice(t('h.err.noScene', { name: action.sceneName })); return }
           new SceneModal(this.app, this.plugin, s, refresh).open()
           return
         }
         case 'edit-item': {
           const i = (await this.plugin.itemStore.scan()).find((x) => x.name === action.itemName)
-          if (!i) { new Notice(`找不到物品「${action.itemName}」`); return }
+          if (!i) { new Notice(t('h.err.noItem', { name: action.itemName })); return }
           new ItemModal(this.app, this.plugin, i, refresh).open()
           return
         }
         case 'edit-event': {
           const e = (await this.plugin.eventStore.scan()).find((x) => x.name === action.eventName)
-          if (!e) { new Notice(`找不到事件「${action.eventName}」`); return }
+          if (!e) { new Notice(t('h.err.noEvent', { name: action.eventName })); return }
           new EventModal(this.app, this.plugin, e, refresh).open()
           return
         }
       }
     } catch (err) {
-      new Notice(`打开面板失败：${(err as Error).message}`)
+      new Notice(t('h.err.openFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -783,12 +782,12 @@ export class HomeView extends ItemView {
   private async renderTodoCard(parent: HTMLElement): Promise<void> {
     const card = parent.createDiv({ cls: 'mazi-home-todo-card' })
     const title = card.createDiv({ cls: 'mazi-home-todo-head' })
-    const t = title.createDiv({ cls: 'mazi-home-section-title' })
-    t.createEl('span', { cls: 'mazi-home-section-icon', text: '✅' })
-    t.createEl('span', { text: '今日待办' })
+    const titleDiv = title.createDiv({ cls: 'mazi-home-section-title' })
+    titleDiv.createEl('span', { cls: 'mazi-home-section-icon', text: '✅' })
+    titleDiv.createEl('span', { text: t('h.todo') })
     const clear = title.createEl('button', {
       cls: 'mazi-home-todo-clear',
-      text: '清除已完成'
+      text: t('h.todo.clear')
     })
     clear.addEventListener('click', () => {
       void this.plugin.todoStore!.clearDone().then(() => void this.renderBody())
@@ -798,11 +797,11 @@ export class HomeView extends ItemView {
     const input = inputRow.createEl('input', {
       cls: 'mazi-home-todo-input',
       type: 'text',
-      placeholder: '添加一件今天要做的事，回车即可'
+      placeholder: t('h.todo.placeholder')
     })
     const addBtn = inputRow.createEl('button', {
       cls: 'mazi-home-todo-add',
-      text: '添加'
+      text: t('h.todo.add')
     })
     const add = () => {
       const value = input.value.trim()
@@ -830,7 +829,7 @@ export class HomeView extends ItemView {
     if (!today.length && !overdue.length) {
       listEl.createEl('div', {
         cls: 'mazi-home-hint',
-        text: '还没有待办。写下一件今天想完成的事——比如「写完第 3 章」或「回收玉蝉伏笔」。'
+        text: t('h.todo.empty')
       })
       return
     }
@@ -854,7 +853,7 @@ export class HomeView extends ItemView {
         })
       }
       const del = row.createEl('button', { cls: 'mazi-home-todo-del', text: '×' })
-      del.title = '删除'
+      del.title = t('common.delete')
       del.addEventListener('click', () => {
         void this.plugin.todoStore!.remove(it.id).then(() => void this.renderBody())
       })
@@ -865,7 +864,7 @@ export class HomeView extends ItemView {
     if (total) {
       listEl.createEl('div', {
         cls: 'mazi-home-todo-progress',
-        text: `今日完成 ${done}/${total}`
+        text: t('h.todo.progress', { done, total })
       })
     }
   }
@@ -883,7 +882,7 @@ export class HomeView extends ItemView {
     const section = this.bodyEl.createDiv({ cls: 'mazi-home-plan' })
     const head = section.createDiv({ cls: 'mazi-home-section-title' })
     head.createEl('span', { cls: 'mazi-home-section-icon', text: '🎯' })
-    head.createEl('span', { text: '全书规划' })
+    head.createEl('span', { text: t('h.plan') })
 
     const grid = section.createDiv({ cls: 'mazi-home-plan-grid' })
     const metric = (label: string, value: string, sub = ''): void => {
@@ -892,9 +891,9 @@ export class HomeView extends ItemView {
       cell.createEl('div', { cls: 'mazi-home-plan-value', text: value })
       if (sub) cell.createEl('div', { cls: 'mazi-home-plan-sub', text: sub })
     }
-    metric('已完成', `${snap.words.toLocaleString()} 字`, goal > 0 ? `目标 ${goal.toLocaleString()} 字` : '未设总目标')
-    metric('章节进度', planned > 0 ? `${snap.chapters} / ${planned}` : `${snap.chapters} 章`, planned > 0 ? '已写 / 计划' : '未设计划')
-    metric('平均每章', `${snap.avg.toLocaleString()} 字`, `最长 ${snap.max.toLocaleString()} · 最短 ${snap.min.toLocaleString()}`)
+    metric(t('h.plan.completed'), t('h.plan.words', { n: snap.words.toLocaleString() }), goal > 0 ? t('h.plan.goal', { n: goal.toLocaleString() }) : t('h.plan.noGoal'))
+    metric(t('h.plan.chapterProgress'), planned > 0 ? `${snap.chapters} / ${planned}` : t('common.chapterCount', { n: snap.chapters }), planned > 0 ? t('h.plan.writtenPlanned') : t('h.plan.noPlan'))
+    metric(t('h.plan.avg'), t('h.plan.words', { n: snap.avg.toLocaleString() }), t('h.plan.minmax', { max: snap.max.toLocaleString(), min: snap.min.toLocaleString() }))
     // 只把「已动笔但没写够」的章节算作未达标；字数仍为 0 的章节视为「未开始」，
     // 避免新书开局 8/8 全红，给新用户过大负反馈。
     const allChapterWords = Array.from(snap.perFile.values())
@@ -902,17 +901,17 @@ export class HomeView extends ItemView {
     const belowCount = chapterGoal > 0 ? startedWords.filter((w) => w < chapterGoal).length : 0
     const notStartedCount = allChapterWords.length - startedWords.length
     metric(
-      '未达标章节',
-      chapterGoal > 0 ? `${belowCount} 章` : '—',
+      t('h.plan.below'),
+      chapterGoal > 0 ? t('common.chapterCount', { n: belowCount }) : '—',
       chapterGoal > 0
-        ? `单章目标 ${chapterGoal.toLocaleString()} 字${notStartedCount > 0 ? ` · ${notStartedCount} 章未开始` : ''}`
-        : '设置总目标后显示'
+        ? t('h.plan.chapterGoal', { n: chapterGoal.toLocaleString(), more: notStartedCount > 0 ? t('h.plan.notStarted', { n: notStartedCount }) : '' })
+        : t('h.plan.needGoal')
     )
 
     if (goal > 0) {
       const goalRow = section.createDiv({ cls: 'mazi-home-goal' })
       const gh = goalRow.createDiv({ cls: 'mazi-home-goal-head' })
-      gh.createEl('span', { text: `全书目标 · ${goal.toLocaleString()} 字` })
+      gh.createEl('span', { text: t('h.plan.bookGoal', { n: goal.toLocaleString() }) })
       gh.createEl('span', {
         cls: 'mazi-home-goal-num',
         text: `${pct.toFixed(1)}%`
@@ -933,22 +932,20 @@ export class HomeView extends ItemView {
         const hint = (text: string) =>
           section.createEl('div', { cls: 'mazi-home-hint', text })
         if (remain <= 0) {
-          hint('全书字数已达目标，可以准备收尾啦。')
+          hint(t('h.plan.reached'))
         } else if (activeDays < 3 || dailyAvg < 50) {
-          hint('近期写作样本不足（有效写作日少于 3 天或日均不足 50 字），暂无法可靠预测完稿日；连续写几天后再来看看。')
+          hint(t('h.plan.insufficient'))
         } else {
           const daysLeft = remain / dailyAvg
           if (daysLeft > 365 * 5) {
             hint(
-              `按近 30 天日均 ${Math.round(dailyAvg).toLocaleString()} 字估算，剩余 ${remain.toLocaleString()} 字约需 ${Math.round(
-                daysLeft / 365
-              )} 年；先把日均提上来，进度才看得见。`
+              t('h.plan.etaYears', { avg: Math.round(dailyAvg).toLocaleString(), remain: remain.toLocaleString(), years: Math.round(daysLeft / 365) })
             )
           } else {
             const eta = new Date(Date.now() + daysLeft * 86400000)
             const d = `${eta.getFullYear()}-${String(eta.getMonth() + 1).padStart(2, '0')}-${String(eta.getDate()).padStart(2, '0')}`
             hint(
-              `按近 30 天日均 ${Math.round(dailyAvg).toLocaleString()} 字估算，预计 ${d} 完稿。`
+              t('h.plan.etaDate', { avg: Math.round(dailyAvg).toLocaleString(), date: d })
             )
           }
         }
@@ -960,12 +957,12 @@ export class HomeView extends ItemView {
     // 章节字数分布：默认折叠，展开后逐章列出并可点击跳转
     const details = section.createEl('details', { cls: 'mazi-home-plan-details' })
     details.createEl('summary', {
-      text: `章节字数分布 · ${snap.chapters} 章（点击展开逐章）`
+      text: t('h.plan.distribution', { n: snap.chapters })
     })
     if (snap.chapters === 0) {
       details.createEl('div', {
         cls: 'mazi-home-hint',
-        text: '还没有章节。在章节树里新建一卷、一章后，这里会自动列出每章字数。'
+        text: t('h.plan.noChapters')
       })
       return
     }
@@ -989,7 +986,7 @@ export class HomeView extends ItemView {
       if (chapterGoal > 0 && words > 0 && words < chapterGoal) fill.addClass('is-below')
       row.createEl('span', {
         cls: 'mazi-home-plan-words',
-        text: `${words.toLocaleString()} 字`
+        text: t('h.plan.words', { n: words.toLocaleString() })
       })
     }
   }
@@ -998,21 +995,21 @@ export class HomeView extends ItemView {
   private editGoal(): void {
     const current = this.plugin.data.settings.dailyGoal || 1000
     new TextPromptModal(this.app, {
-      title: '设置每日目标字数',
-      label: '每日目标',
+      title: t('h.goal.set'),
+      label: t('h.goal.daily'),
       inputType: 'number',
       defaultValue: String(current),
       placeholder: '1000',
-      submitText: '保存',
+      submitText: t('common.save'),
       validate: (v) => {
         const n = Number(v)
-        if (!v || !Number.isFinite(n) || n <= 0) return '请输入正整数'
+        if (!v || !Number.isFinite(n) || n <= 0) return t('h.goal.validate')
         return null
       },
       onSubmit: (v) => {
         this.plugin.data.settings.dailyGoal = Number(v)
         void this.plugin.savePluginData().then(() => {
-          new Notice(`每日目标已设为 ${Number(v).toLocaleString()} 字`)
+          new Notice(t('h.goal.saved', { n: Number(v).toLocaleString() }))
           void this.renderBody()
         })
       }
@@ -1024,18 +1021,18 @@ export class HomeView extends ItemView {
     e.createEl('div', { cls: 'mazi-home-empty-icon', text: '✍' })
     e.createEl('div', {
       cls: 'mazi-home-empty-title',
-      text: '打开一篇正文，就能开始了'
+      text: t('h.empty.title')
     })
     e.createEl('div', {
       cls: 'mazi-home-empty-sub',
-      text: '写作首页会自动显示当前章节的进度、人物和伏笔。'
+      text: t('h.empty.sub')
     })
     e.createEl('div', {
       cls: 'mazi-home-hint',
-      text: '需要初始化项目或清空试用数据，请到「设置 → 第三方插件 → 码字助手 → 项目与初始化」操作。'
+      text: t('h.empty.hint')
     })
     const btnRow = e.createDiv({ cls: 'mazi-home-empty-actions' })
-    const treeBtn = btnRow.createEl('button', { text: '打开章节树' })
+    const treeBtn = btnRow.createEl('button', { text: t('h.empty.openTree') })
     treeBtn.addEventListener('click', () => {
       void this.plugin.activateView(VIEW_TYPE_CHAPTER_TREE)
     })
@@ -1071,7 +1068,7 @@ export class HomeView extends ItemView {
       void this.app.workspace.getLeaf(false).openFile(character.file)
       return
     }
-    new Notice(`找不到「${name}」的笔记`)
+    new Notice(t('h.err.noNote', { name }))
   }
 
   async onClose(): Promise<void> {
