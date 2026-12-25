@@ -19,6 +19,7 @@ import {
   aiDataRoot, aiChatFolder, aiReportFolder, aiMemoryFilePath, isAiDataPath
 } from '../src/utils/aiPaths'
 import { isAiChatPath } from '../src/utils/aiChatPath'
+import { scanCompletionTasks } from '../src/utils/completionTaskScan'
 import { hasCitedSource, buildSourcesList } from '../src/searchClient'
 import { hasVerifiableSources, WEB_SOURCES_HEADING } from '../src/aiClient'
 import {
@@ -158,6 +159,19 @@ ok('跟随 Obsidian：zh / zh-TW 归中文', resolveLanguagePreference('auto', '
 ok('跟随 Obsidian：en / ja 归英文', resolveLanguagePreference('auto', 'en') === 'en' && resolveLanguagePreference('auto', 'ja') === 'en')
 ok('固定语言不受 Obsidian 影响', resolveLanguagePreference('zh', 'en') === 'zh' && resolveLanguagePreference('en', 'zh') === 'en')
 ok('默认（未选过）跟随 Obsidian', resolveLanguagePreference(undefined, 'en') === 'en' && resolveLanguagePreference(undefined, 'zh') === 'zh')
+
+// ---------- 8. 待补全清单双语 ----------
+console.log('待补全清单双语')
+const emptyScanInput = { chapters: [], characters: [], scenes: [], items: [], events: [] }
+setLanguage('zh')
+const zhTasks = scanCompletionTasks(emptyScanInput)
+ok('中文清单 4 条且文案为中文', zhTasks.length === 4 && zhTasks.every((x) => x.title.includes('还没有')))
+setLanguage('en')
+const enTasks = scanCompletionTasks(emptyScanInput)
+ok('英文清单 4 条且无中文残留', enTasks.length === 4 && enTasks.every((x) => !/[\u4e00-\u9fff]/.test(x.title + x.detail)))
+ok('任务 id 跨语言稳定（忽略清单不失效）', zhTasks.map((x) => x.id).join('|') === enTasks.map((x) => x.id).join('|'))
+ok('英文库空白文案自然', enTasks[0].title === 'No characters yet' && enTasks[0].detail === 'Create your first character')
+setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)
 if (fail > 0) process.exit(1)
