@@ -30,7 +30,7 @@ import { parseExtractedOutline, buildOutlineFromChoices } from '../src/utils/cha
 import {
   currentOwner, currentState, transferChain, buildTimelineBlock, upsertTimelineBlock
 } from '../src/utils/itemTimeline'
-import { setLanguage, getLanguage, t, tableKeys } from '../src/i18n'
+import { setLanguage, getLanguage, resolveLanguagePreference, t, tableKeys } from '../src/i18n'
 
 let pass = 0
 let fail = 0
@@ -154,6 +154,9 @@ ok('英文表取到 en 侧值', t('lang.zh') === 'Chinese')
 ok('完全缺失的 key 回退为 key 本身', t('__not_exist__') === '__not_exist__')
 setLanguage('xx')
 ok('非法语言值回退中文', getLanguage() === 'zh' && t('fs.title') === '还没有伏笔')
+ok('跟随 Obsidian：zh / zh-TW 归中文', resolveLanguagePreference('auto', 'zh') === 'zh' && resolveLanguagePreference('auto', 'zh-TW') === 'zh')
+ok('跟随 Obsidian：en / ja 归英文', resolveLanguagePreference('auto', 'en') === 'en' && resolveLanguagePreference('auto', 'ja') === 'en')
+ok('固定语言不受 Obsidian 影响', resolveLanguagePreference('zh', 'en') === 'zh' && resolveLanguagePreference('en', 'zh') === 'en')
 
 console.log(`\n${pass}/${pass + fail} passed`)
 if (fail > 0) process.exit(1)

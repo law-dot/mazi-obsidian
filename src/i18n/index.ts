@@ -13,8 +13,21 @@ import { zh } from './zh'
 import { en } from './en'
 
 export type Language = 'zh' | 'en'
+export type LanguagePreference = Language | 'auto'
 
 export const TABLES: Record<Language, Record<string, string>> = { zh, en }
+
+/** 把 Obsidian 应用语言代码（zh / zh-TW / en / ja…）归一到插件支持的语言 */
+export function resolveAutoLanguage(obsidianLang: string): Language {
+  return (obsidianLang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
+/** 设置项 language → 实际生效语言；'auto' 跟随 Obsidian，其余回退中文 */
+export function resolveLanguagePreference(pref: unknown, obsidianLang: string): Language {
+  return pref === 'auto'
+    ? resolveAutoLanguage(obsidianLang)
+    : pref === 'en' ? 'en' : 'zh'
+}
 
 let currentLanguage: Language = 'zh'
 

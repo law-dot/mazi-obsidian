@@ -1,6 +1,6 @@
-import { Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
+import { getLanguage as getObsidianLanguage, Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
-import { setLanguage } from './i18n'
+import { getLanguage as getUiLanguage, resolveLanguagePreference, setLanguage } from './i18n'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath } from './utils/aiChatPath'
@@ -305,11 +305,12 @@ export default class MaziPlugin extends Plugin {
   private wordBaselineBuilding: Promise<void> | null = null
   private completionTimer: number | null = null
   private editorTimer: number | null = null
+  private settingTab: MaziSettingTab | null = null
 
   async onload(): Promise<void> {
     await this.loadPluginData()
-    // 界面语言：设置驱动，loadPluginData 已保证老用户拿到默认 zh
-    setLanguage(this.data.settings.language)
+    // 界面语言：设置驱动，loadPluginData 已保证老用户拿到默认 zh；auto 跟随 Obsidian
+    setLanguage(resolveLanguagePreference(this.data.settings.language, getObsidianLanguage()))
     // 卷大纲集中在「大纲目录」下：<outlineRoot>/<卷>/大纲.md。
     // 所有卷大纲读写都靠这个注入值定位，改动设置后需重启插件才生效。
     configureVolumeOutlineRoot(this.data.settings.outlineRoot || '小说/01-大纲')
@@ -1156,7 +1157,26 @@ export default class MaziPlugin extends Plugin {
       callback: () => new ResetProjectModal(this.app, this).open()
     })
 
-    this.addSettingTab(new MaziSettingTab(this.app, this))
+    this.settingTab = new MaziSettingTab(this.app, this)
+    this.addSettingTab(this.settingTab)
+    // Obsidian 切换应用语言没有公开事件；低频检测 auto 模式下的语言变化并即时同步界面
+    this.applyLanguagePreference()
+    this.registerInterval(window.setInterval(() => this.applyLanguagePreference(), 2000))
+  }
+
+  /** 按当前 language 设置同步界面语言；返回是否发生了实际切换 */
+  applyLanguagePreference(redrawOnChange = true): boolean {
+    const target = resolveLanguagePreference(
+      this.data.settings.language,
+      getObsidianLanguage()
+    )
+    const changed = getUiLanguage() !== target
+    if (changed) setLanguage(target)
+    if (changed && redrawOnChange) {
+      this.refreshViews()
+      this.settingTab?.display()
+    }
+    return changed
   }
 
   /** 基线代数：重建期间若结构变化，丢弃这次结果重新来过 */

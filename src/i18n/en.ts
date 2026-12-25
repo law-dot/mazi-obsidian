@@ -8,9 +8,10 @@
  */
 export const en: Record<string, string> = {
   'lang.name': 'Interface language',
-  'lang.desc': 'Language shown in the interface. Chinese by default; switch to English to update panels, buttons and notices instantly. Existing folders and notes are not changed.',
+  'lang.desc': 'Language shown in the interface. Chinese by default; "Follow Obsidian" automatically matches Obsidian\'s app language, or pick Chinese / English explicitly. Existing folders and notes are not changed.',
   'lang.zh': 'Chinese',
   'lang.en': 'English',
+  'lang.auto': 'Follow Obsidian',
   'lang.switched': 'Language switched. Refreshing panels…',
 
   'fs.title': 'No foreshadowing yet',

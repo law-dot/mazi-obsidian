@@ -1,7 +1,7 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
-import { setLanguage, t } from './i18n'
+import { t, type LanguagePreference } from './i18n'
 import { chatComplete, isLocalEndpoint } from './aiClient'
 import { ensureMemoryFile } from './aiMemoryStore'
 import { ProjectWizardModal } from './ui/projectWizardModal'
@@ -92,7 +92,7 @@ export interface MaziSettings {
   /** 在左侧文件管理器里隐藏系统数据目录节点（默认关闭，避免找不到数据） */
   hideSystemFolder: boolean
   /** 界面语言：默认中文；英文用户可切换。只影响界面文字，不改任何数据契约 */
-  language: 'zh' | 'en'
+  language: LanguagePreference
 
   // ===== AI 接入（1.1.0 第一步：最小可验证闭环）=====
   /** AI 面板是否启用。关闭时侧栏不发起任何网络请求 */
@@ -233,12 +233,13 @@ export class MaziSettingTab extends PluginSettingTab {
         d
           .addOption('zh', t('lang.zh'))
           .addOption('en', t('lang.en'))
+          .addOption('auto', t('lang.auto'))
           .setValue(s.language || 'zh')
           .onChange((v) => {
-            s.language = v === 'en' ? 'en' : 'zh'
-            setLanguage(s.language)
+            s.language = v === 'en' || v === 'auto' ? v : 'zh'
             void this.plugin.savePluginData()
-            // 立即重绘设置页 + 已打开的面板，让文案即时切换
+            // 立即应用语言并重绘设置页 + 已打开的面板
+            this.plugin.applyLanguagePreference(false)
             this.display()
             this.plugin.refreshViews()
             new Notice(t('lang.switched'))
