@@ -1,5 +1,6 @@
 import { Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
+import { setLanguage } from './i18n'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath } from './utils/aiChatPath'
@@ -307,6 +308,8 @@ export default class MaziPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadPluginData()
+    // 界面语言：设置驱动，loadPluginData 已保证老用户拿到默认 zh
+    setLanguage(this.data.settings.language)
     // 卷大纲集中在「大纲目录」下：<outlineRoot>/<卷>/大纲.md。
     // 所有卷大纲读写都靠这个注入值定位，改动设置后需重启插件才生效。
     configureVolumeOutlineRoot(this.data.settings.outlineRoot || '小说/01-大纲')

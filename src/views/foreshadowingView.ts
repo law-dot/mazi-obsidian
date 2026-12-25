@@ -9,6 +9,7 @@ import {
 } from '../foreshadowingStore'
 import { ChapterPickerModal } from '../ui/chapterPicker'
 import { renderEmptyGuide } from '../utils/emptyGuide'
+import { t } from '../i18n'
 
 export const VIEW_TYPE_FORESHADOWING = 'mazi-foreshadowing'
 
@@ -257,14 +258,14 @@ export class ForeshadowingView extends ItemView {
       if (this.items.length === 0) {
         renderEmptyGuide(root, {
           icon: '🔖',
-          title: '还没有伏笔',
-          desc: '这一页集中管理你埋下的伏笔——那句没说透的话、那件不起眼的物件，以及它们在哪些章节被回收。',
-          firstStep: '在章节正文里选中那段文字，右键 →「加入伏笔」即可收进来。'
+          title: t('fs.title'),
+          desc: t('fs.desc'),
+          firstStep: t('fs.firstStep')
         })
       } else {
         root.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有符合条件的伏笔，试试换个筛选条件'
+          text: t('fs.noMatch')
         })
       }
       return
@@ -280,7 +281,7 @@ export class ForeshadowingView extends ItemView {
 
     const search = bar.createEl('input', {
       cls: 'mazi-search',
-      attr: { type: 'search', placeholder: '搜索文字、备注、章节…' }
+      attr: { type: 'search', placeholder: t('fs.search') }
     })
     search.value = this.filters.query
     search.addEventListener('input', () => {
@@ -290,14 +291,18 @@ export class ForeshadowingView extends ItemView {
 
     const statusGroup = bar.createDiv({ cls: 'mazi-foreshadowing-status-group' })
     const options: Array<{ key: CardFilters['status']; label: string }> = [
-      { key: 'all', label: `全部 ${this.items.length}` },
+      { key: 'all', label: t('fs.all', { n: this.items.length }) },
       {
         key: 'pending',
-        label: `待回收 ${this.items.filter((i) => i.status === 'pending').length}`
+        label: t('fs.pending', {
+          n: this.items.filter((i) => i.status === 'pending').length
+        })
       },
       {
         key: 'resolved',
-        label: `已回收 ${this.items.filter((i) => i.status === 'resolved').length}`
+        label: t('fs.resolved', {
+          n: this.items.filter((i) => i.status === 'resolved').length
+        })
       }
     ]
     for (const option of options) {
@@ -315,12 +320,12 @@ export class ForeshadowingView extends ItemView {
     // 右栏直接新建伏笔，不必先去章节大纲登记或选中正文右键
     const newBtn = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(newBtn, 'plus')
-    newBtn.setAttribute('aria-label', '新建伏笔')
-    newBtn.title = '新建伏笔（不用先选中正文）'
+    newBtn.setAttribute('aria-label', t('fs.new'))
+    newBtn.title = t('fs.newHint')
     newBtn.addEventListener('click', () => this.openNewForeshadowing())
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '从文件重新读取')
+    refresh.setAttribute('aria-label', t('fs.reload'))
     refresh.addEventListener('click', () => this.reload())
   }
 

@@ -30,6 +30,7 @@ import { parseExtractedOutline, buildOutlineFromChoices } from '../src/utils/cha
 import {
   currentOwner, currentState, transferChain, buildTimelineBlock, upsertTimelineBlock
 } from '../src/utils/itemTimeline'
+import { setLanguage, getLanguage, t, tableKeys } from '../src/i18n'
 
 let pass = 0
 let fail = 0
@@ -140,6 +141,19 @@ ok('未引用时清单标注「未显式引用」', list.includes('未显式引�
 ok('hasVerifiableSources 认清单标题', hasVerifiableSources(list))
 ok('hasVerifiableSources 不认正文任意链接', !hasVerifiableSources('见 https://evil.example'))
 ok('清单标题常量稳定', WEB_SOURCES_HEADING.includes('联网参考来源'))
+
+// ---------- 7. i18n 文案表 ----------
+console.log('i18n 文案表')
+ok('zh/en key 集合完全一致', JSON.stringify(tableKeys('zh')) === JSON.stringify(tableKeys('en')))
+setLanguage('zh')
+ok('默认取中文文案', t('fs.title') === '还没有伏笔')
+setLanguage('en')
+ok('切换后取英文文案', t('fs.title') === 'No foreshadowing yet')
+ok('英文插值 {n} 正确', t('fs.all', { n: 12 }) === 'All 12')
+ok('英文表取到 en 侧值', t('lang.zh') === 'Chinese')
+ok('完全缺失的 key 回退为 key 本身', t('__not_exist__') === '__not_exist__')
+setLanguage('xx')
+ok('非法语言值回退中文', getLanguage() === 'zh' && t('fs.title') === '还没有伏笔')
 
 console.log(`\n${pass}/${pass + fail} passed`)
 if (fail > 0) process.exit(1)
