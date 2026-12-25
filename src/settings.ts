@@ -91,8 +91,10 @@ export interface MaziSettings {
   warnOnSystemFileOpen: boolean
   /** 在左侧文件管理器里隐藏系统数据目录节点（默认关闭，避免找不到数据） */
   hideSystemFolder: boolean
-  /** 界面语言：默认中文；英文用户可切换。只影响界面文字，不改任何数据契约 */
+  /** 界面语言：默认跟随 Obsidian 应用语言；可固定为中文或英文。只影响界面文字，不改任何数据契约 */
   language: LanguagePreference
+  /** 用户是否显式在下拉里选过语言；未选过时默认跟随系统，避免旧配置把 zh 钉死 */
+  languageExplicit?: boolean
 
   // ===== AI 接入（1.1.0 第一步：最小可验证闭环）=====
   /** AI 面板是否启用。关闭时侧栏不发起任何网络请求 */
@@ -176,7 +178,8 @@ export const DEFAULT_SETTINGS: MaziSettings = {
   projectInitialized: false,
   warnOnSystemFileOpen: true,
   hideSystemFolder: false,
-  language: 'zh',
+  language: 'auto',
+  languageExplicit: false,
   aiEnabled: false,
   aiBaseUrl: '',
   aiModel: '',
@@ -222,6 +225,10 @@ export class MaziSettingTab extends PluginSettingTab {
   }
 
   display(): void {
+    // 进入设置页时先按 Obsidian 应用语言校准一次（仅 auto / 默认模式会变化）
+    if (this.plugin.applyLanguagePreference(false)) {
+      this.plugin.refreshViews()
+    }
     const { containerEl } = this
     containerEl.empty()
     const s = this.plugin.data.settings
@@ -231,12 +238,13 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc(t('lang.desc'))
       .addDropdown((d) =>
         d
+          .addOption('auto', t('lang.auto'))
           .addOption('zh', t('lang.zh'))
           .addOption('en', t('lang.en'))
-          .addOption('auto', t('lang.auto'))
-          .setValue(s.language || 'zh')
+          .setValue(s.language || 'auto')
           .onChange((v) => {
-            s.language = v === 'en' || v === 'auto' ? v : 'zh'
+            s.language = v === 'en' || v === 'zh' ? v : 'auto'
+            s.languageExplicit = true
             void this.plugin.savePluginData()
             // 立即应用语言并重绘设置页 + 已打开的面板
             this.plugin.applyLanguagePreference(false)

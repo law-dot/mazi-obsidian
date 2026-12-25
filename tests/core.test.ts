@@ -157,6 +157,7 @@ ok('非法语言值回退中文', getLanguage() === 'zh' && t('fs.title') === '�
 ok('跟随 Obsidian：zh / zh-TW 归中文', resolveLanguagePreference('auto', 'zh') === 'zh' && resolveLanguagePreference('auto', 'zh-TW') === 'zh')
 ok('跟随 Obsidian：en / ja 归英文', resolveLanguagePreference('auto', 'en') === 'en' && resolveLanguagePreference('auto', 'ja') === 'en')
 ok('固定语言不受 Obsidian 影响', resolveLanguagePreference('zh', 'en') === 'zh' && resolveLanguagePreference('en', 'zh') === 'en')
+ok('默认（未选过）跟随 Obsidian', resolveLanguagePreference(undefined, 'en') === 'en' && resolveLanguagePreference(undefined, 'zh') === 'zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)
 if (fail > 0) process.exit(1)

@@ -22,11 +22,12 @@ export function resolveAutoLanguage(obsidianLang: string): Language {
   return (obsidianLang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
 }
 
-/** 设置项 language → 实际生效语言；'auto' 跟随 Obsidian，其余回退中文 */
+/** 设置项 language → 实际生效语言；默认 / 'auto' 跟随 Obsidian，其余回退中文 */
 export function resolveLanguagePreference(pref: unknown, obsidianLang: string): Language {
-  return pref === 'auto'
-    ? resolveAutoLanguage(obsidianLang)
-    : pref === 'en' ? 'en' : 'zh'
+  if (pref === undefined || pref === null || pref === '' || pref === 'auto') {
+    return resolveAutoLanguage(obsidianLang)
+  }
+  return pref === 'en' ? 'en' : 'zh'
 }
 
 let currentLanguage: Language = 'zh'

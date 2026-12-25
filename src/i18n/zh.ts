@@ -10,7 +10,7 @@
  */
 export const zh: Record<string, string> = {
   'lang.name': '界面语言',
-  'lang.desc': '界面显示语言。默认中文；「跟随 Obsidian」会随 Obsidian 应用语言自动切换，也可固定选中文或英文。已建好的文件夹和笔记不会改动。',
+  'lang.desc': '界面显示语言。默认「跟随 Obsidian」：进入设置页或切换 Obsidian 应用语言时自动同步中文 / 英文；也可固定选中文或英文。已建好的文件夹和笔记不会改动。',
   'lang.zh': '中文',
   'lang.en': 'English',
   'lang.auto': '跟随 Obsidian',

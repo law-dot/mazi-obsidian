@@ -309,7 +309,7 @@ export default class MaziPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadPluginData()
-    // 界面语言：设置驱动，loadPluginData 已保证老用户拿到默认 zh；auto 跟随 Obsidian
+    // 界面语言：默认跟随 Obsidian 应用语言；仅显式选过中文/英文的用户固定取值
     setLanguage(resolveLanguagePreference(this.data.settings.language, getObsidianLanguage()))
     // 卷大纲集中在「大纲目录」下：<outlineRoot>/<卷>/大纲.md。
     // 所有卷大纲读写都靠这个注入值定位，改动设置后需重启插件才生效。
@@ -1481,8 +1481,12 @@ export default class MaziPlugin extends Plugin {
     const saved = (await this.loadData()) as Partial<PluginData> | null
     // 首次安装时 data.json 尚不存在；此时只引导到设置页，不自动建目录 / 不清内容
     this.isFreshInstall = saved === null
+    const settings: MaziSettings = { ...DEFAULT_SETTINGS, ...(saved?.settings ?? {}) }
+    // 语言默认「跟随 Obsidian」：旧 data.json 里自动写入的 zh/en 并非用户显式选择，
+    // 只有 languageExplicit=true（在下拉里手动选过）才保留固定值。
+    if (settings.languageExplicit !== true) settings.language = 'auto'
     this.data = {
-      settings: { ...DEFAULT_SETTINGS, ...(saved?.settings ?? {}) },
+      settings,
       positions: saved?.positions ?? {},
       guidance: {
         dismissedNamePairs: saved?.guidance?.dismissedNamePairs ?? [],
