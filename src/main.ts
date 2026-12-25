@@ -1,6 +1,6 @@
 import { getLanguage as getObsidianLanguage, Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
-import { getLanguage as getUiLanguage, resolveLanguagePreference, setLanguage } from './i18n'
+import { getLanguage as getUiLanguage, resolveLanguagePreference, setLanguage, t } from './i18n'
 import { AiChatStore } from './aiChatStore'
 import { ensureMemoryFile, type AiChatSummary } from './aiMemoryStore'
 import { isAiChatPath } from './utils/aiChatPath'
@@ -113,33 +113,34 @@ import { setEmptyGuideCompactProvider } from './utils/emptyGuide'
 import { chapterTitle, formatChapterName, parseName } from './utils/chapterNaming'
 import { AiChatView, VIEW_TYPE_AI_CHAT } from './views/aiChatView'
 
-/** 视图 type → 中文名，用于导航面包屑与返回按钮 */
+/** 视图 type → 文案 key，用于导航面包屑与返回按钮（随界面语言切换） */
 const VIEW_LABELS: Record<string, string> = {
-  [VIEW_TYPE_HOME]: '写作首页',
-  [VIEW_TYPE_CHAPTER_TREE]: '章节树',
-  [VIEW_TYPE_OUTLINE]: '章节大纲',
-  [VIEW_TYPE_OUTLINE_NOTE]: '大纲笔记',
-  [VIEW_TYPE_CARDS]: '角色卡片',
-  [VIEW_TYPE_GRAPH]: '关系图谱',
-  [VIEW_TYPE_TIMELINE]: '时间线',
-  [VIEW_TYPE_FORESHADOWING]: '伏笔面板',
-  [VIEW_TYPE_SNOWFLAKE]: '雪花画布',
-  [VIEW_TYPE_SNOWFLAKE_BOARD]: '雪花软木板',
-  [VIEW_TYPE_SNOWFLAKE_TREE]: '雪花四向树',
-  [VIEW_TYPE_DICTIONARY]: '设定词条',
-  [VIEW_TYPE_ORG_CHART]: '组织架构',
-  [VIEW_TYPE_EVENT]: '事件',
-  [VIEW_TYPE_SCENE]: '场景',
-  [VIEW_TYPE_ITEM]: '物品',
-  [VIEW_TYPE_CHARACTER_STATE]: '角色状态',
-  [VIEW_TYPE_CHAPTER_META]: '章节元数据',
-  [VIEW_TYPE_INSPIRATION]: '灵感',
-  [VIEW_TYPE_CONSISTENCY]: '一致性检查',
-  [VIEW_TYPE_BEAT_SHEET]: '故事节拍',
-  [VIEW_TYPE_RECYCLE_BIN]: '回收站',
-  [VIEW_TYPE_MAP]: '地图',
-  [VIEW_TYPE_AI_CHAT]: 'AI 助手'
+  [VIEW_TYPE_HOME]: 'v.label.home',
+  [VIEW_TYPE_CHAPTER_TREE]: 'v.label.chapterTree',
+  [VIEW_TYPE_OUTLINE]: 'v.label.outline',
+  [VIEW_TYPE_OUTLINE_NOTE]: 'v.label.outlineNote',
+  [VIEW_TYPE_CARDS]: 'v.label.cards',
+  [VIEW_TYPE_GRAPH]: 'v.label.graph',
+  [VIEW_TYPE_TIMELINE]: 'v.label.timeline',
+  [VIEW_TYPE_FORESHADOWING]: 'v.label.foreshadowing',
+  [VIEW_TYPE_SNOWFLAKE]: 'v.label.snowflake',
+  [VIEW_TYPE_SNOWFLAKE_BOARD]: 'v.label.snowflakeBoard',
+  [VIEW_TYPE_SNOWFLAKE_TREE]: 'v.label.snowflakeTree',
+  [VIEW_TYPE_DICTIONARY]: 'v.label.dictionary',
+  [VIEW_TYPE_ORG_CHART]: 'v.label.orgChart',
+  [VIEW_TYPE_EVENT]: 'v.label.event',
+  [VIEW_TYPE_SCENE]: 'v.label.scene',
+  [VIEW_TYPE_ITEM]: 'v.label.item',
+  [VIEW_TYPE_CHARACTER_STATE]: 'v.label.characterState',
+  [VIEW_TYPE_CHAPTER_META]: 'v.label.chapterMeta',
+  [VIEW_TYPE_INSPIRATION]: 'v.label.inspiration',
+  [VIEW_TYPE_CONSISTENCY]: 'v.label.consistency',
+  [VIEW_TYPE_BEAT_SHEET]: 'v.label.beatSheet',
+  [VIEW_TYPE_RECYCLE_BIN]: 'v.label.recycleBin',
+  [VIEW_TYPE_MAP]: 'v.label.map',
+  [VIEW_TYPE_AI_CHAT]: 'v.label.aiChat'
 }
+const viewLabel = (type: string): string => t(VIEW_LABELS[type] ?? type)
 
 /** 这些设置项都是 vault 内路径，读写时统一规范化，避免尾部斜杠导致匹配失效 */
 const PATH_SETTING_KEYS = [
@@ -1174,6 +1175,7 @@ export default class MaziPlugin extends Plugin {
     if (changed) setLanguage(target)
     if (changed && redrawOnChange) {
       this.refreshViews()
+      this.refreshHeaderNav()
       this.settingTab?.display()
     }
     return changed
@@ -1587,7 +1589,7 @@ export default class MaziPlugin extends Plugin {
     }
     // 记录来路。goBack/goForward 触发的激活由 suppressNavPush 抑制，避免栈错乱。
     if (!this.suppressNavPush) {
-      this.navHistory.push({ type, label: VIEW_LABELS[type] ?? type })
+      this.navHistory.push({ type, label: viewLabel(type) })
     }
 
     const existing = this.app.workspace.getLeavesOfType(type)
@@ -1663,12 +1665,11 @@ export default class MaziPlugin extends Plugin {
         // 否则来回切换面板会累积成「写作首页 › 章节树 › 写作首页 › 写作首页」。
         const seq: string[] = []
         for (const e of path) {
-          const label = VIEW_LABELS[e.type] ?? e.label
+          const label = viewLabel(e.type)
           if (seq.length === 0 || seq[seq.length - 1] !== label) seq.push(label)
         }
         const shown = seq.length > 5 ? ['…', ...seq.slice(-4)] : seq
-        const crumb =
-          shown.join(' › ') || VIEW_LABELS[type] || type
+        const crumb = shown.join(' › ') || viewLabel(type)
 
         let nav = header.querySelector(':scope > .mazi-nav') as HTMLElement | null
         if (!nav) {

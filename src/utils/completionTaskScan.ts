@@ -2,6 +2,7 @@ import type { ChapterMeta } from '../chapterMetaStore'
 import type { Character } from '../types'
 import type { SceneEntry, ItemEntry } from '../sceneItemStore'
 import type { EventEntry } from '../eventStore'
+import { t } from '../i18n'
 
 /**
  * 写作首页「待补全清单」的纯逻辑扫描。
@@ -50,21 +51,21 @@ export interface CompletionScanInput {
   events: EventEntry[]
 }
 
-/** 章节元数据四项必填；返回缺失项的中文标签 */
+/** 章节元数据四项必填；返回缺失项的显示标签（随界面语言） */
 export function missingChapterFields(ch: ChapterMeta): string[] {
   const missing: string[] = []
-  if (!ch.pov.trim()) missing.push('POV 视角')
-  if (ch.characters.length === 0) missing.push('出场角色')
-  if (ch.scenes.length === 0) missing.push('涉及场景')
-  if (ch.items.length === 0) missing.push('涉及物品')
+  if (!ch.pov.trim()) missing.push(t('ctask.f.pov'))
+  if (ch.characters.length === 0) missing.push(t('ctask.f.characters'))
+  if (ch.scenes.length === 0) missing.push(t('ctask.f.scenes'))
+  if (ch.items.length === 0) missing.push(t('ctask.f.items'))
   return missing
 }
 
 /** 角色在 POV 口径下的必填字段：定位、简介 */
 export function missingCharacterFields(c: Character): string[] {
   const missing: string[] = []
-  if (!(c.role || '').trim()) missing.push('定位')
-  if (!(c.summary || '').trim()) missing.push('简介')
+  if (!(c.role || '').trim()) missing.push(t('ctask.f.role'))
+  if (!(c.summary || '').trim()) missing.push(t('ctask.f.summary'))
   return missing
 }
 
@@ -74,7 +75,7 @@ export function missingRelatedPeople(fields: {
   involved?: string[]
 }): string[] {
   const people = fields.relatedCharacters ?? fields.involved ?? []
-  return people.length === 0 ? ['关联角色'] : []
+  return people.length === 0 ? [t('ctask.f.related')] : []
 }
 
 /** 章节里被点名的角色名集合（POV + 出场），用于收窄体检范围 */
@@ -96,21 +97,23 @@ export function scanCompletionTasks(
   ignored: ReadonlySet<string> = new Set()
 ): CompletionTask[] {
   const tasks: CompletionTask[] = []
-  const add = (t: CompletionTask) => {
-    if (!ignored.has(t.id)) tasks.push(t)
+  const push = (task: CompletionTask) => {
+    if (!ignored.has(task.id)) tasks.push(task)
   }
+  const sep = t('ctask.sep')
+  const missingText = (fields: string[]) => t('ctask.missing', { fields: fields.join(sep) })
 
   // A. 章节元数据：四项均必填，缺多项合并为一条
   for (const ch of input.chapters) {
     const missing = missingChapterFields(ch)
     if (!missing.length) continue
     const name = ch.chapter || ch.file.basename
-    add({
+    push({
       id: `chapter-meta:${ch.file.path}`,
       kind: 'chapter-meta',
       icon: '📋',
-      title: `《${name}》章节信息未填全`,
-      detail: `缺 ${missing.join('、')}`,
+      title: t('ctask.chapter.title', { name }),
+      detail: missingText(missing),
       action: { type: 'chapter-meta', chapterPath: ch.file.path }
     })
   }
@@ -120,46 +123,51 @@ export function scanCompletionTasks(
     key: string
     icon: string
     label: string
+    one: string
     empty: boolean
     action: CompletionAction
   }> = [
     {
       key: 'character',
       icon: '👤',
-      label: '角色',
+      label: t('ctask.lib.character'),
+      one: t('ctask.lib.character.one'),
       empty: input.characters.length === 0,
       action: { type: 'new-character' }
     },
     {
       key: 'scene',
       icon: '📍',
-      label: '场景',
+      label: t('ctask.lib.scene'),
+      one: t('ctask.lib.scene.one'),
       empty: input.scenes.length === 0,
       action: { type: 'new-scene' }
     },
     {
       key: 'item',
       icon: '💠',
-      label: '物品',
+      label: t('ctask.lib.item'),
+      one: t('ctask.lib.item.one'),
       empty: input.items.length === 0,
       action: { type: 'new-item' }
     },
     {
       key: 'event',
       icon: '🗓️',
-      label: '事件',
+      label: t('ctask.lib.event'),
+      one: t('ctask.lib.event.one'),
       empty: input.events.length === 0,
       action: { type: 'new-event' }
     }
   ]
   for (const lib of libraryTasks) {
     if (!lib.empty) continue
-    add({
+    push({
       id: `library-empty:${lib.key}`,
       kind: 'library-empty',
       icon: lib.icon,
-      title: `还没有${lib.label}`,
-      detail: `去建第一个${lib.label}`,
+      title: t('ctask.empty.title', { kind: lib.label }),
+      detail: t('ctask.empty.detail', { kind: lib.one }),
       action: lib.action
     })
   }
@@ -170,48 +178,48 @@ export function scanCompletionTasks(
     if (!povNames.has((c.name || '').trim())) continue
     const missing = missingCharacterFields(c)
     if (!missing.length) continue
-    add({
+    push({
       id: `entry-field:character:${c.file.path}`,
       kind: 'entry-field',
       icon: '👤',
-      title: `补全角色「${c.name}」`,
-      detail: `视角/出场角色缺 ${missing.join('、')}`,
+      title: t('ctask.entry.character', { name: c.name }),
+      detail: t('ctask.entry.characterDetail', { fields: missing.join(sep) }),
       action: { type: 'edit-character', characterName: c.name }
     })
   }
   for (const s of input.scenes) {
     const missing = missingRelatedPeople(s)
     if (!missing.length) continue
-    add({
+    push({
       id: `entry-field:scene:${s.file.path}`,
       kind: 'entry-field',
       icon: '📍',
-      title: `补全场景「${s.name}」`,
-      detail: `缺 ${missing.join('、')}`,
+      title: t('ctask.entry.scene', { name: s.name }),
+      detail: missingText(missing),
       action: { type: 'edit-scene', sceneName: s.name }
     })
   }
   for (const i of input.items) {
     const missing = missingRelatedPeople(i)
     if (!missing.length) continue
-    add({
+    push({
       id: `entry-field:item:${i.file.path}`,
       kind: 'entry-field',
       icon: '💠',
-      title: `补全物品「${i.name}」`,
-      detail: `缺 ${missing.join('、')}`,
+      title: t('ctask.entry.item', { name: i.name }),
+      detail: missingText(missing),
       action: { type: 'edit-item', itemName: i.name }
     })
   }
   for (const e of input.events) {
     const missing = missingRelatedPeople(e)
     if (!missing.length) continue
-    add({
+    push({
       id: `entry-field:event:${e.file.path}`,
       kind: 'entry-field',
       icon: '🗓️',
-      title: `补全事件「${e.name}」`,
-      detail: `缺 ${missing.join('、')}`,
+      title: t('ctask.entry.event', { name: e.name }),
+      detail: missingText(missing),
       action: { type: 'edit-event', eventName: e.name }
     })
   }
