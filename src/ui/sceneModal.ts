@@ -5,12 +5,13 @@ import type { MapMeta } from '../mapStore'
 import type { SceneDraft, SceneEntry } from '../sceneItemStore'
 import { ImagePickerModal } from './characterModal'
 import { ChapterSelectModal } from './chapterPicker'
+import { t } from '../i18n'
 
 /** 从已建立的地图里挑一张（场景关联地图用），回传地图文件路径 */
 class MapSelectModal extends FuzzySuggestModal<MapMeta> {
   constructor(app: MapSelectModal['app'], private maps: MapMeta[], private onPick: (map: MapMeta) => void) {
     super(app)
-    this.setPlaceholder('搜索地图名…')
+    this.setPlaceholder(t('ui.scene.searchMap'))
   }
   getItems(): MapMeta[] { return this.maps }
   getItemText(map: MapMeta): string { return map.displayName }
@@ -32,7 +33,7 @@ export class SceneModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑场景' : '新建场景')
+    this.titleEl.setText(existing ? t('ui.scene.edit') : t('ui.scene.new'))
     this.draft = existing
       ? {
           name: existing.name,
@@ -85,20 +86,20 @@ export class SceneModal extends Modal {
     this.renderHeader(contentEl)
 
     new Setting(contentEl)
-      .setName('场景名')
+      .setName(t('ui.scene.name'))
       .addText((text) =>
         text
           .setValue(this.draft.name)
-          .setPlaceholder('如：青冥宗 · 演武场')
+          .setPlaceholder(t('ui.scene.namePh'))
           .onChange((v) => (this.draft.name = v))
       )
 
     new Setting(contentEl)
-      .setName('别称')
-      .setDesc('正文里指代这个场景的其他叫法，逗号分隔。只有登记过的别称才会被自动识别并转成链接。')
+      .setName(t('common.aliases'))
+      .setDesc(t('ui.scene.aliasesDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('如：演武场, 青冥演武台')
+          .setPlaceholder(t('ui.scene.aliasesPh'))
           .setValue(this.draft.aliases.join(', '))
           .onChange((v) => {
             this.draft.aliases = v
@@ -110,7 +111,7 @@ export class SceneModal extends Modal {
 
     const cats = this.plugin.sceneStore?.categories || []
     new Setting(contentEl)
-      .setName('分类')
+      .setName(t('common.category'))
       .addDropdown((dd) => {
         for (const c of cats) dd.addOption(c, c)
         dd.setValue(this.draft.category || '其他')
@@ -119,8 +120,8 @@ export class SceneModal extends Modal {
 
     // v1.25.0：标记色（强调色）——与角色卡/物品卡同口径，驱动头像与卡片
     new Setting(contentEl)
-      .setName('标记色')
-      .setDesc('场景卡头像与卡片的强调色。留空则按分类使用默认颜色。')
+      .setName(t('common.color'))
+      .setDesc(t('ui.scene.colorDesc'))
       .addColorPicker((picker) =>
         picker.setValue(this.accentColor()).onChange((value) => {
           this.draft.color = value
@@ -129,42 +130,42 @@ export class SceneModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('时段')
-      .setDesc('如：清晨 / 正午 / 黄昏 / 深夜')
+      .setName(t('ui.scene.timeOfDay'))
+      .setDesc(t('ui.scene.timeDesc'))
       .addText((text) =>
         text
           .setValue(this.draft.timeOfDay)
-          .setPlaceholder('清晨')
+          .setPlaceholder(t('ui.scene.timePh'))
           .onChange((v) => (this.draft.timeOfDay = v))
       )
 
     new Setting(contentEl)
-      .setName('环境')
-      .setDesc('地理/气候/布置等客观要素')
+      .setName(t('ui.scene.environment'))
+      .setDesc(t('ui.scene.environmentDesc'))
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
         ta.setValue(this.draft.environment)
-        ta.setPlaceholder('如：海拔三千丈，常年云雾缭绕，场中竖有十八根青铜柱')
+        ta.setPlaceholder(t('ui.scene.environmentPh'))
         ta.onChange((v) => (this.draft.environment = v))
       })
 
     new Setting(contentEl)
-      .setName('氛围')
-      .setDesc('给人的主观感受：肃杀、祥和、压抑……')
+      .setName(t('ui.scene.atmosphere'))
+      .setDesc(t('ui.scene.atmosphereDesc'))
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
         ta.setValue(this.draft.atmosphere)
-        ta.setPlaceholder('如：肃杀，剑意为风')
+        ta.setPlaceholder(t('ui.scene.atmospherePh'))
         ta.onChange((v) => (this.draft.atmosphere = v))
       })
 
     new Setting(contentEl)
-      .setName('关联角色')
-      .setDesc('逗号或空格分隔')
+      .setName(t('common.relatedCharacters'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.relatedCharacters.join(', '))
@@ -178,11 +179,11 @@ export class SceneModal extends Modal {
 
     // 关联章节：从已建立章节里选择，避免手输章节名
     const relatedSetting = new Setting(contentEl)
-      .setName('关联章节')
-      .setDesc('从已建立的章节中选择，可多选；不用记章节名')
+      .setName(t('ui.scene.relatedChapters'))
+      .setDesc(t('ui.scene.relatedChaptersDesc'))
     relatedSetting.addButton((btn) =>
       btn
-        .setButtonText('＋ 选择章节')
+        .setButtonText(t('ui.scene.pickChapters'))
         .setDisabled(this.chapters.length === 0)
         .onClick(() => {
           new ChapterSelectModal(
@@ -203,11 +204,11 @@ export class SceneModal extends Modal {
 
     // 关联地图：从已建立的地图里单选
     const mapSetting = new Setting(contentEl)
-      .setName('关联地图')
-      .setDesc('从已建立的地图中选择；一个场景只关联一张地图')
+      .setName(t('ui.scene.map'))
+      .setDesc(t('ui.scene.mapDesc'))
     mapSetting.addButton((btn) =>
       btn
-        .setButtonText(this.draft.map ? '更换地图' : '＋ 选择地图')
+        .setButtonText(this.draft.map ? t('ui.scene.changeMap') : t('ui.scene.pickMap'))
         .setDisabled(this.maps.length === 0)
         .onClick(() => {
           new MapSelectModal(this.app, this.maps, (map) => {
@@ -220,13 +221,13 @@ export class SceneModal extends Modal {
     this.renderMapRow()
 
     new Setting(contentEl)
-      .setName('简介')
+      .setName(t('common.intro'))
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
         ta.setValue(this.draft.summary)
-        ta.setPlaceholder('一句话描述这个场景')
+        ta.setPlaceholder(t('ui.scene.summaryPh'))
         ta.onChange((v) => (this.draft.summary = v))
       })
 
@@ -241,7 +242,7 @@ export class SceneModal extends Modal {
     if (!this.draft.map) {
       this.mapRowEl.createEl('div', {
         cls: 'mazi-chapter-chips-empty',
-        text: this.maps.length === 0 ? '还没有地图，先去地图页建一张吧' : '尚未关联地图'
+        text: this.maps.length === 0 ? t('ui.scene.noMaps') : t('ui.scene.noMapLinked')
       })
       return
     }
@@ -249,13 +250,13 @@ export class SceneModal extends Modal {
     const name = map?.displayName || this.draft.map.split('/').pop()?.replace(/\.excalidraw\.md$/, '') || this.draft.map
     const chip = this.mapRowEl.createEl('span', { cls: 'mazi-map-chip' })
     chip.createEl('span', { text: `🗺 ${name}` })
-    const open = chip.createEl('span', { cls: 'mazi-map-chip-open', text: '打开' })
-    open.setAttribute('title', '打开这张地图')
+    const open = chip.createEl('span', { cls: 'mazi-map-chip-open', text: t('common.open') })
+    open.setAttribute('title', t('ui.scene.openMap'))
     open.addEventListener('click', () => {
       void this.plugin.mapStore!.openMap(this.draft.map)
     })
     const clear = chip.createEl('span', { cls: 'mazi-chapter-chip-x', text: ' ×' })
-    clear.setAttribute('title', '取消关联')
+    clear.setAttribute('title', t('ui.scene.unlinkMap'))
     clear.addEventListener('click', () => {
       this.draft.map = ''
       this.renderMapRow()
@@ -269,7 +270,7 @@ export class SceneModal extends Modal {
     if (this.draft.relatedChapters.length === 0) {
       this.chapterChipsEl.createEl('div', {
         cls: 'mazi-chapter-chips-empty',
-        text: this.chapters.length === 0 ? '还没有章节，先去写正文吧' : '尚未选择章节'
+        text: this.chapters.length === 0 ? t('ui.scene.noChapters') : t('ui.scene.noChaptersPicked')
       })
       return
     }
@@ -277,7 +278,7 @@ export class SceneModal extends Modal {
       const chip = this.chapterChipsEl.createEl('span', { cls: 'mazi-chapter-chip' })
       chip.createEl('span', { text: chapter })
       const remove = chip.createEl('span', { cls: 'mazi-chapter-chip-x', text: ' ×' })
-      remove.setAttribute('title', '移除')
+      remove.setAttribute('title', t('common.remove'))
       remove.addEventListener('click', () => {
         this.draft.relatedChapters = this.draft.relatedChapters.filter((c) => c !== chapter)
         this.renderChapterChips()
@@ -292,7 +293,7 @@ export class SceneModal extends Modal {
     this.updateAvatarPreview()
 
     const right = header.createDiv({ cls: 'mazi-char-avatar-actions' })
-    const pick = right.createEl('button', { text: '选择头像' })
+    const pick = right.createEl('button', { text: t('common.chooseAvatar') })
     pick.addEventListener('click', () => {
       new ImagePickerModal(
         this.app,
@@ -305,7 +306,7 @@ export class SceneModal extends Modal {
       ).open()
     })
     if (this.draft.avatar) {
-      const clear = right.createEl('button', { text: '清除' })
+      const clear = right.createEl('button', { text: t('common.clear') })
       clear.addEventListener('click', () => {
         this.draft.avatar = ''
         this.updateAvatarPreview()
@@ -357,15 +358,15 @@ export class SceneModal extends Modal {
     const footer = parent.createDiv({ cls: 'mazi-modal-footer' })
     const spacer = footer.createDiv({ cls: 'mazi-footer-spacer' })
     spacer.setAttribute('aria-hidden', 'true')
-    footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
+    footer.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close())
     footer
-      .createEl('button', { cls: 'mod-cta', text: this.existing ? '保存' : '创建' })
+      .createEl('button', { cls: 'mod-cta', text: this.existing ? t('common.save') : t('common.create') })
       .addEventListener('click', () => this.doSave())
   }
 
   async doSave(): Promise<void> {
     if (!this.draft.name.trim()) {
-      new Notice('场景名不能为空')
+      new Notice(t('ui.scene.nameRequired'))
       return
     }
     try {
@@ -378,7 +379,7 @@ export class SceneModal extends Modal {
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

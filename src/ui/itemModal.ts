@@ -8,6 +8,7 @@ import {
   normalizeEvents
 } from '../utils/itemTimeline'
 import { ImagePickerModal } from './characterModal'
+import { t } from '../i18n'
 
 /** 分类回退色：仅当用户未设置标记色（color 为空）时用于头像/卡片 */
 const CAT_COLORS: Record<string, string> = {
@@ -35,7 +36,7 @@ export class ItemModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? this.draftName(existing) : '新建物品')
+    this.titleEl.setText(existing ? this.draftName(existing) : t('ui.item.new'))
     this.draft = existing
       ? {
           name: existing.name,
@@ -71,7 +72,7 @@ export class ItemModal extends Modal {
         }
   }
 
-  private draftName(entry: ItemEntry): string { return entry.name || '物品' }
+  private draftName(entry: ItemEntry): string { return entry.name || t('ui.item.defaultName') }
 
   /**
    * v1.20.0：填写提醒——列出 AI 一致性分析所需但尚未填写的基础数据。
@@ -81,7 +82,7 @@ export class ItemModal extends Modal {
     const box = parent.createDiv({ cls: 'mazi-ai-checklist' })
     box.createEl('div', {
       cls: 'mazi-ai-checklist-title',
-      text: '✦ AI 分析资料检查'
+      text: t('ui.item.aiCheck')
     })
     const list = box.createEl('div', { cls: 'mazi-ai-checklist-items' })
 
@@ -89,31 +90,31 @@ export class ItemModal extends Modal {
       list.empty()
       const checks: { label: string; ok: boolean; hint: string }[] = [
         {
-          label: '别称',
+          label: t('common.aliases'),
           ok: this.draft.aliases.length > 0,
-          hint: '正文用不同叫法指代它时，AI 才能认出是同一件'
+          hint: t('ui.item.aiAliasesHint')
         },
         {
-          label: '能力/效果',
+          label: t('ui.item.ability'),
           ok: !!(this.draft.ability || '').trim(),
-          hint: 'AI 据此判断道具功能是否被正确描写'
+          hint: t('ui.item.aiAbilityHint')
         },
         {
-          label: '能力边界/代价',
+          label: t('ui.item.boundary'),
           ok: !!(this.draft.boundary || '').trim(),
-          hint: '防战力崩坏：写明做不到什么、用了要付什么代价'
+          hint: t('ui.item.aiBoundaryHint')
         },
         {
-          label: '轨迹记录',
+          label: t('ui.item.timeline'),
           ok: this.draft.events.length > 0,
-          hint: 'AI 扫描正文里的易手/性状改变，与轨迹比对找遗漏'
+          hint: t('ui.item.aiTimelineHint')
         }
       ]
       const missing = checks.filter((c) => !c.ok)
       if (missing.length === 0) {
         list.createEl('span', {
           cls: 'mazi-ai-checklist-ok',
-          text: '✓ 基础资料齐全，AI 可以完整分析这件物品'
+          text: t('ui.item.aiReady')
         })
         return
       }
@@ -148,23 +149,23 @@ export class ItemModal extends Modal {
     this.renderAiChecklist(contentEl)
 
     new Setting(contentEl)
-      .setName('物品名')
+      .setName(t('ui.item.name'))
       .addText((text) =>
         text
           .setValue(this.draft.name)
-          .setPlaceholder('如：青云剑')
+          .setPlaceholder(t('ui.item.namePh'))
           .onChange((v) => {
             this.draft.name = v
-            titleEl.setText(this.existing ? v || '物品' : '新建物品')
+            titleEl.setText(this.existing ? v || t('ui.item.defaultName') : t('ui.item.new'))
           })
       )
 
     new Setting(contentEl)
-      .setName('别称')
-      .setDesc('正文里指代这个物品的其他叫法，逗号分隔。只有登记过的别称才会被自动识别并转成链接。')
+      .setName(t('common.aliases'))
+      .setDesc(t('ui.item.aliasesDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('如：青锋, 青云古剑')
+          .setPlaceholder(t('ui.item.aliasesPh'))
           .setValue(this.draft.aliases.join(', '))
           .onChange((v) => {
             this.draft.aliases = v
@@ -177,8 +178,8 @@ export class ItemModal extends Modal {
 
     const cats = this.plugin.itemStore?.categories || []
     new Setting(contentEl)
-      .setName('分类')
-      .setDesc('用于筛选与默认强调色；设置标记色后以标记色为准')
+      .setName(t('common.category'))
+      .setDesc(t('ui.item.categoryDesc'))
       .addDropdown((dd) => {
         for (const c of cats) dd.addOption(c, c)
         dd.setValue(this.draft.category || '其他')
@@ -189,18 +190,18 @@ export class ItemModal extends Modal {
       })
 
     new Setting(contentEl)
-      .setName('持有者')
+      .setName(t('ui.item.owner'))
       .addText((text) =>
         text
           .setValue(this.draft.owner)
-          .setPlaceholder('如：沈砚')
+          .setPlaceholder(t('ui.item.ownerPh'))
           .onChange((v) => (this.draft.owner = v))
       )
 
     // v1.17.0：标记色（强调色）——与角色卡的「标记色」同口径，驱动头像与卡片
     new Setting(contentEl)
-      .setName('标记色')
-      .setDesc('物品卡头像与卡片的强调色。留空则按分类使用默认颜色。')
+      .setName(t('common.color'))
+      .setDesc(t('ui.item.colorDesc'))
       .addColorPicker((picker) =>
         picker.setValue(this.accentColor()).onChange((value) => {
           this.draft.color = value
@@ -211,10 +212,10 @@ export class ItemModal extends Modal {
     this.renderHeatSetting(contentEl)
 
     new Setting(contentEl)
-      .setName('标签')
+      .setName(t('common.tags'))
       .addText((text) =>
         text
-          .setPlaceholder('逗号分隔，如：随身, 信物, 前朝遗物')
+          .setPlaceholder(t('ui.item.tagsPh'))
           .setValue(this.draft.tags.join(', '))
           .onChange((v) => {
             this.draft.tags = v
@@ -225,13 +226,13 @@ export class ItemModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('一句话简介')
+      .setName(t('common.oneLineIntro'))
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
         ta.setValue(this.draft.summary)
-        ta.setPlaceholder('卡片上显示的短描述')
+        ta.setPlaceholder(t('common.shortDescPh'))
         ta.onChange((v) => (this.draft.summary = v))
       })
 
@@ -242,11 +243,11 @@ export class ItemModal extends Modal {
     const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
     dossier.createEl('summary', {
       cls: 'mazi-guidance-summary',
-      text: '更多资料 · 外观 / 能力效果 / 能力边界 / 关联角色（选填）'
+      text: t('ui.item.dossierTitle')
     })
     dossier.createDiv({
       cls: 'mazi-guidance-subhint',
-      text: '这些内容在物品卡的展开区与数据库里查看，可留空。'
+      text: t('ui.item.dossierDesc')
     })
     const longField = (name: string, desc: string, placeholder: string, key: 'appearance' | 'ability' | 'boundary'): void => {
       new Setting(dossier)
@@ -264,17 +265,17 @@ export class ItemModal extends Modal {
           })
         })
     }
-    longField('外观', '颜色、材质、纹饰等', '颜色、材质、纹饰等', 'appearance')
-    longField('能力/效果', '有什么用？能做什么？', '有什么用？能做什么？', 'ability')
+    longField(t('ui.item.appearance'), t('ui.item.appearanceDesc'), t('ui.item.appearanceDesc'), 'appearance')
+    longField(t('ui.item.ability'), t('ui.item.abilityDesc'), t('ui.item.abilityDesc'), 'ability')
     longField(
-      '能力边界 / 使用代价',
-      'v1.19.0：这件东西「做不到什么」或「用了要付出什么代价」。AI 一致性分析会据此核对正文有没有越界，防战力崩坏。',
-      '如：不能主动伤人；每用一次折损三年寿元；只能在月夜生效',
+      t('ui.item.boundaryLabel'),
+      t('ui.item.boundaryDesc'),
+      t('ui.item.boundaryPh'),
       'boundary'
     )
     new Setting(dossier)
-      .setName('关联角色')
-      .setDesc('逗号或空格分隔')
+      .setName(t('common.relatedCharacters'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.relatedCharacters.join(', '))
@@ -297,7 +298,7 @@ export class ItemModal extends Modal {
     this.updateAvatarPreview()
 
     const right = header.createDiv({ cls: 'mazi-char-avatar-actions' })
-    const pick = right.createEl('button', { text: '选择头像' })
+    const pick = right.createEl('button', { text: t('common.chooseAvatar') })
     pick.addEventListener('click', () => {
       new ImagePickerModal(
         this.app,
@@ -310,7 +311,7 @@ export class ItemModal extends Modal {
       ).open()
     })
     if (this.draft.avatar) {
-      const clear = right.createEl('button', { text: '清除' })
+      const clear = right.createEl('button', { text: t('common.clear') })
       clear.addEventListener('click', () => {
         this.draft.avatar = ''
         this.updateAvatarPreview()
@@ -334,8 +335,8 @@ export class ItemModal extends Modal {
   /** v1.17.0：热度星级 1–5，再点当前星清零（与角色卡一致） */
   private renderHeatSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
-      .setName('热度')
-      .setDesc('物品重要性，1–5 颗星。卡片右上角以黄星显示。')
+      .setName(t('common.heat'))
+      .setDesc(t('ui.item.heatDesc'))
     const wrap = setting.controlEl.createDiv({ cls: 'mazi-heat-picker' })
     const rerender = (): void => {
       wrap.empty()
@@ -345,14 +346,14 @@ export class ItemModal extends Modal {
           cls: `mazi-heat-star${filled ? ' is-on' : ''}`,
           text: '★'
         })
-        star.setAttribute('aria-label', `${n} 星`)
+        star.setAttribute('aria-label', t('common.stars', { n }))
         star.addEventListener('click', () => {
           this.draft.heat = this.draft.heat === n ? 0 : n
           rerender()
         })
       }
       if (this.draft.heat > 0) {
-        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: '清除' })
+        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: t('common.clear') })
         clear.addEventListener('click', () => {
           this.draft.heat = 0
           rerender()
@@ -366,10 +367,10 @@ export class ItemModal extends Modal {
   private renderTimelineSection(parent: HTMLElement): void {
     const wrap = parent.createDiv({ cls: 'mazi-timeline-editor' })
     const head = wrap.createDiv({ cls: 'mazi-timeline-editor-head' })
-    head.createEl('span', { cls: 'mazi-timeline-editor-title', text: '流转与状态轨迹' })
+    head.createEl('span', { cls: 'mazi-timeline-editor-title', text: t('ui.item.timelineTitle') })
     head.createEl('span', {
       cls: 'mazi-timeline-editor-hint',
-      text: '记录这件物品在故事里的易手与状态变化，卡片会显示最新快照'
+      text: t('ui.item.timelineDesc')
     })
 
     const list = wrap.createDiv({ cls: 'mazi-timeline-list' })
@@ -379,7 +380,7 @@ export class ItemModal extends Modal {
       if (this.draft.events.length === 0) {
         list.createEl('div', {
           cls: 'mazi-timeline-empty',
-          text: '还没有轨迹事件。点「＋ 添加事件」记第一笔。'
+          text: t('ui.item.timelineEmpty')
         })
       }
       this.draft.events.forEach((ev, idx) => {
@@ -388,8 +389,8 @@ export class ItemModal extends Modal {
 
         const mid = row.createDiv({ cls: 'mazi-timeline-fields' })
         const typeSel = mid.createEl('select', { cls: 'dropdown mazi-timeline-type' })
-        typeSel.createEl('option', { value: 'transfer', text: '流转（谁→谁）' })
-        typeSel.createEl('option', { value: 'state', text: '状态（完好→损坏…）' })
+        typeSel.createEl('option', { value: 'transfer', text: t('ui.item.transfer') })
+        typeSel.createEl('option', { value: 'state', text: t('ui.item.state') })
         typeSel.value = ev.type
         typeSel.addEventListener('change', () => {
           this.draft.events[idx].type = typeSel.value === 'state' ? 'state' : 'transfer'
@@ -399,35 +400,35 @@ export class ItemModal extends Modal {
         const pair = mid.createDiv({ cls: 'mazi-timeline-pair' })
         const from = pair.createEl('input', {
           cls: 'mazi-timeline-input',
-          attr: { type: 'text', placeholder: ev.type === 'transfer' ? '原持有者' : '原状态' }
+          attr: { type: 'text', placeholder: ev.type === 'transfer' ? t('ui.item.fromOwner') : t('ui.item.fromState') }
         })
         from.value = ev.from
         from.addEventListener('input', () => (this.draft.events[idx].from = from.value))
         pair.createEl('span', { cls: 'mazi-timeline-arrow', text: '→' })
         const to = pair.createEl('input', {
           cls: 'mazi-timeline-input',
-          attr: { type: 'text', placeholder: ev.type === 'transfer' ? '新持有者' : '新状态' }
+          attr: { type: 'text', placeholder: ev.type === 'transfer' ? t('ui.item.toOwner') : t('ui.item.toState') }
         })
         to.value = ev.to
         to.addEventListener('input', () => (this.draft.events[idx].to = to.value))
 
         const reason = mid.createEl('input', {
           cls: 'mazi-timeline-input mazi-timeline-reason',
-          attr: { type: 'text', placeholder: '原因/说明（选填），如：雨夜赠予、被夺走、断为两截' }
+          attr: { type: 'text', placeholder: t('ui.item.reasonPh') }
         })
         reason.value = ev.reason
         reason.addEventListener('input', () => (this.draft.events[idx].reason = reason.value))
 
         const chapter = mid.createEl('input', {
           cls: 'mazi-timeline-input mazi-timeline-chapter',
-          attr: { type: 'text', placeholder: '章节锚点（选填），如：003-第三章-雨夜' }
+          attr: { type: 'text', placeholder: t('ui.item.anchorPh') }
         })
         chapter.value = ev.chapter
         chapter.addEventListener('input', () => (this.draft.events[idx].chapter = chapter.value))
 
         const ops = row.createDiv({ cls: 'mazi-timeline-ops' })
         const up = ops.createEl('button', { text: '↑' })
-        up.setAttribute('aria-label', '上移')
+        up.setAttribute('aria-label', t('ui.item.moveUp'))
         up.disabled = idx === 0
         up.addEventListener('click', () => {
           const arr = this.draft.events
@@ -435,7 +436,7 @@ export class ItemModal extends Modal {
           rerender()
         })
         const down = ops.createEl('button', { text: '↓' })
-        down.setAttribute('aria-label', '下移')
+        down.setAttribute('aria-label', t('ui.item.moveDown'))
         down.disabled = idx === this.draft.events.length - 1
         down.addEventListener('click', () => {
           const arr = this.draft.events
@@ -443,7 +444,7 @@ export class ItemModal extends Modal {
           rerender()
         })
         const del = ops.createEl('button', { cls: 'mod-warning', text: '✕' })
-        del.setAttribute('aria-label', '删除事件')
+        del.setAttribute('aria-label', t('ui.item.deleteEvent'))
         del.addEventListener('click', () => {
           this.draft.events.splice(idx, 1)
           rerender()
@@ -452,7 +453,7 @@ export class ItemModal extends Modal {
     }
     rerender()
 
-    const add = wrap.createEl('button', { cls: 'mazi-timeline-add', text: '＋ 添加事件' })
+    const add = wrap.createEl('button', { cls: 'mazi-timeline-add', text: t('ui.item.addEvent') })
     add.addEventListener('click', () => {
       const ev: ItemEvent = {
         id: makeItemEventId(),
@@ -493,7 +494,7 @@ export class ItemModal extends Modal {
     const footer = parent.createDiv({ cls: 'mazi-modal-footer' })
 
     if (this.existing) {
-      const open = footer.createEl('button', { text: '打开笔记' })
+      const open = footer.createEl('button', { text: t('common.openNote') })
       open.addEventListener('click', () => {
         void this.app.workspace.getLeaf(false).openFile(this.existing!.file)
         this.close()
@@ -502,15 +503,15 @@ export class ItemModal extends Modal {
 
     const spacer = footer.createDiv({ cls: 'mazi-footer-spacer' })
     spacer.setAttribute('aria-hidden', 'true')
-    footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
+    footer.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close())
     footer
-      .createEl('button', { cls: 'mod-cta', text: this.existing ? '保存' : '创建' })
+      .createEl('button', { cls: 'mod-cta', text: this.existing ? t('common.save') : t('common.create') })
       .addEventListener('click', () => void this.doSave())
   }
 
   async doSave(): Promise<void> {
     if (!this.draft.name.trim()) {
-      new Notice('物品名不能为空')
+      new Notice(t('ui.item.nameRequired'))
       return
     }
     try {
@@ -524,7 +525,7 @@ export class ItemModal extends Modal {
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

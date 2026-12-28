@@ -1,6 +1,7 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
 import type MaziPlugin from '../main'
 import type { EventDraft, EventEntry } from '../eventStore'
+import { t } from '../i18n'
 
 export class EventModal extends Modal {
   constructor(
@@ -10,7 +11,7 @@ export class EventModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑事件' : '新建事件')
+    this.titleEl.setText(existing ? t('ui.event.edit') : t('ui.event.new'))
   }
 
   private draft: EventDraft = this.existing
@@ -42,56 +43,56 @@ export class EventModal extends Modal {
     contentEl.addClass('mazi-v-min-width')
 
     new Setting(contentEl)
-      .setName('事件名')
+      .setName(t('ui.event.name'))
       .addText((text) =>
         text
           .setValue(this.draft.name)
-          .setPlaceholder('如：主角拜师入门')
+          .setPlaceholder(t('ui.event.namePh'))
           .onChange((v) => (this.draft.name = v))
       )
 
     new Setting(contentEl)
-      .setName('时间标签')
-      .setDesc('如「第一卷 · 第3章」「天启元年 · 春」「第7天」')
+      .setName(t('ui.event.date'))
+      .setDesc(t('ui.event.dateDesc'))
       .addText((text) =>
         text
           .setValue(this.draft.date)
-          .setPlaceholder('第一卷 · 第3章')
+          .setPlaceholder(t('ui.event.datePh'))
           .onChange((v) => (this.draft.date = v))
       )
 
     const row1 = contentEl.createDiv()
     row1.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '12px' })
     row1.addClass('mazi-v-display', 'mazi-v-gap')
-    const setA = new Setting(row1).setName('排序').setDesc('同时间标签内的顺序')
-    setA.addText((t) => {
-      t.inputEl.type = 'number'
-      t.inputEl.setCssProps({ '--mazi-width': '80px' })
-      t.inputEl.addClass('mazi-v-width')
-      t.setValue(String(this.draft.order))
-      t.onChange((v) => (this.draft.order = Number(v) || 999))
+    const setA = new Setting(row1).setName(t('ui.event.order')).setDesc(t('ui.event.orderDesc'))
+    setA.addText((orderInput) => {
+      orderInput.inputEl.type = 'number'
+      orderInput.inputEl.setCssProps({ '--mazi-width': '80px' })
+      orderInput.inputEl.addClass('mazi-v-width')
+      orderInput.setValue(String(this.draft.order))
+      orderInput.onChange((v) => (this.draft.order = Number(v) || 999))
     })
-    const setB = new Setting(row1).setName('状态')
+    const setB = new Setting(row1).setName(t('ui.event.status'))
     setB.addDropdown((dd) => {
-      dd.addOption('已发生', '已发生')
-      dd.addOption('进行中', '进行中')
-      dd.addOption('未开始', '未开始')
+      dd.addOption('已发生', t('ui.event.status.happened'))
+      dd.addOption('进行中', t('ui.event.status.ongoing'))
+      dd.addOption('未开始', t('ui.event.status.notStarted'))
       dd.setValue(this.draft.status)
       dd.onChange((v) => (this.draft.status = v as EventDraft['status']))
     })
 
     new Setting(contentEl)
-      .setName('发生地点')
+      .setName(t('ui.event.location'))
       .addText((text) =>
         text
           .setValue(this.draft.location)
-          .setPlaceholder('如：青冥宗 · 演武场')
+          .setPlaceholder(t('ui.scene.namePh'))
           .onChange((v) => (this.draft.location = v))
       )
 
     new Setting(contentEl)
-      .setName('涉及人物')
-      .setDesc('逗号或空格分隔')
+      .setName(t('ui.event.involved'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.involved.join(', '))
@@ -104,8 +105,8 @@ export class EventModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('标签')
-      .setDesc('逗号或空格分隔')
+      .setName(t('common.tags'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.tags.join(', '))
@@ -118,10 +119,10 @@ export class EventModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('简介')
+      .setName(t('common.intro'))
       .addTextArea((ta) => {
         ta.setValue(this.draft.summary)
-        ta.setPlaceholder('简要描述这个事件')
+        ta.setPlaceholder(t('ui.event.summaryPh'))
         ta.onChange((v) => (this.draft.summary = v))
         ta.inputEl.rows = 3
       })
@@ -130,16 +131,16 @@ export class EventModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
-    const saveBtn = btnRow.createEl('button', { text: this.existing ? '保存' : '创建' })
+    const saveBtn = btnRow.createEl('button', { text: this.existing ? t('common.save') : t('common.create') })
     saveBtn.className = 'mod-cta'
     saveBtn.addEventListener('click', () => this.doSave())
   }
 
   async doSave(): Promise<void> {
     if (!this.draft.name.trim()) {
-      new Notice('事件名不能为空')
+      new Notice(t('ui.event.nameRequired'))
       return
     }
     try {
@@ -152,7 +153,7 @@ export class EventModal extends Modal {
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

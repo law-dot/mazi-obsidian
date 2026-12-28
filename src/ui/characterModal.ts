@@ -8,6 +8,7 @@ import {
   Setting,
   TFile
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { WEIGHT_OPTIONS, type Character, type CharacterDraft, type Relation } from '../types'
 import { EMPTY_DRAFT } from '../types'
@@ -37,7 +38,7 @@ export class ImagePickerModal extends FuzzySuggestModal<TFile> {
     private rootPath = ''
   ) {
     super(app)
-    this.setPlaceholder('搜索图片文件名…')
+    this.setPlaceholder(t('ui.char.searchImage'))
   }
 
   getItems(): TFile[] {
@@ -85,23 +86,23 @@ export class CharacterModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this
     contentEl.addClass('mazi-character-modal')
-    titleEl.setText(this.existing ? this.draft.name || '角色' : '新建角色')
+    titleEl.setText(this.existing ? this.draft.name || t('ui.char.defaultName') : t('ui.char.new'))
 
     this.renderHeader(contentEl)
 
-    new Setting(contentEl).setName('姓名').addText((text) =>
+    new Setting(contentEl).setName(t('ui.char.name')).addText((text) =>
       text.setValue(this.draft.name).onChange((value) => {
         this.draft.name = value
-        titleEl.setText(this.existing ? value || '角色' : '新建角色')
+        titleEl.setText(this.existing ? value || t('ui.char.defaultName') : t('ui.char.new'))
       })
     )
 
     new Setting(contentEl)
-      .setName('别称')
-      .setDesc('正文里指代这个角色的其他叫法，逗号分隔。只有登记过的别称才会被自动识别并转成链接。')
+      .setName(t('common.aliases'))
+      .setDesc(t('ui.char.aliasesDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('如：白老夫人, 老夫人')
+          .setPlaceholder(t('ui.char.aliasesPh'))
           .setValue(this.draft.aliases.join(', '))
           .onChange((value) => {
             this.draft.aliases = value
@@ -112,19 +113,19 @@ export class CharacterModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('性别')
+      .setName(t('ui.char.gender'))
       .addText((text) =>
         text
-          .setPlaceholder('如：女')
+          .setPlaceholder(t('ui.char.genderPh'))
           .setValue(this.draft.gender)
           .onChange((value) => (this.draft.gender = value))
       )
 
     new Setting(contentEl)
-      .setName('年龄')
+      .setName(t('ui.char.age'))
       .addText((text) =>
         text
-          .setPlaceholder('如：21')
+          .setPlaceholder(t('ui.char.agePh'))
           .setValue(this.draft.age)
           .onChange((value) => (this.draft.age = value))
       )
@@ -136,47 +137,47 @@ export class CharacterModal extends Modal {
 
     // v1.15.0：卡片常驻的扩展字段
     new Setting(contentEl)
-      .setName('性格')
+      .setName(t('ui.char.personality'))
       .addText((text) =>
         text
-          .setPlaceholder('如：沉稳多疑')
+          .setPlaceholder(t('ui.char.personalityPh'))
           .setValue(this.draft.personality)
           .onChange((value) => (this.draft.personality = value))
       )
     new Setting(contentEl)
-      .setName('能力')
-      .setDesc('擅长的本事，多个用顿号分隔')
+      .setName(t('ui.char.ability'))
+      .setDesc(t('ui.char.abilityDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('如：铁剑术、易容')
+          .setPlaceholder(t('ui.char.abilityPh'))
           .setValue(this.draft.ability)
           .onChange((value) => (this.draft.ability = value))
       )
     new Setting(contentEl)
-      .setName('所属派别')
+      .setName(t('ui.char.faction'))
       .addText((text) =>
         text
-          .setPlaceholder('如：铁剑门')
+          .setPlaceholder(t('ui.char.factionPh'))
           .setValue(this.draft.faction)
           .onChange((value) => (this.draft.faction = value))
       )
     new Setting(contentEl)
-      .setName('外貌特征')
-      .setDesc('显著外貌或标志物，写正文时用来防止前后写崩')
+      .setName(t('ui.char.appearance'))
+      .setDesc(t('ui.char.appearanceDesc'))
       .setClass('mazi-wide-setting')
       .addTextArea((area) => {
         area.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(area.inputEl)
         area
-          .setPlaceholder('如：左眉一道旧疤，常穿青布长衫')
+          .setPlaceholder(t('ui.char.appearancePh'))
           .setValue(this.draft.appearance)
           .onChange((value) => (this.draft.appearance = value))
       })
 
-    new Setting(contentEl).setName('标签').addText((text) => {
+    new Setting(contentEl).setName(t('common.tags')).addText((text) => {
       this.tagInput = text.inputEl
       text
-        .setPlaceholder('用逗号分隔，如：青冥宗, 剑修')
+        .setPlaceholder(t('ui.char.tagsPh'))
         .setValue(this.draft.tags.join(', '))
         .onChange((value) => {
           this.draft.tags = value
@@ -187,13 +188,13 @@ export class CharacterModal extends Modal {
     })
 
     new Setting(contentEl)
-      .setName('一句话简介')
+      .setName(t('common.oneLineIntro'))
       .setClass('mazi-wide-setting')
       .addTextArea((area) => {
         area.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(area.inputEl)
         area
-          .setPlaceholder('卡片上显示的短描述')
+          .setPlaceholder(t('common.shortDescPh'))
           .setValue(this.draft.summary)
           .onChange((value) => (this.draft.summary = value))
       })
@@ -202,15 +203,15 @@ export class CharacterModal extends Modal {
     const guidance = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
     guidance.createEl('summary', {
       cls: 'mazi-guidance-summary',
-      text: '写作引导 · 人物弧线（选填）'
+      text: t('ui.char.arcTitle')
     })
     guidance.createDiv({
       cls: 'mazi-guidance-subhint',
-      text: '填不填随你。给主角写上"想要什么 / 真正需要什么"，他就有了驱动力——这是让读者记住角色的关键。'
+      text: t('ui.char.arcDesc')
     })
     new Setting(guidance)
-      .setName('想要什么（Want）')
-      .setDesc('他外在追求的目标，比如"当上太子""报杀父之仇"。')
+      .setName(t('ui.char.want'))
+      .setDesc(t('ui.char.wantDesc'))
       .setClass('mazi-wide-setting')
       .addTextArea((area) => {
         area.inputEl.addClass('mazi-auto-grow')
@@ -218,8 +219,8 @@ export class CharacterModal extends Modal {
         area.setValue(this.draft.want).onChange((value) => (this.draft.want = value))
       })
     new Setting(guidance)
-      .setName('真正需要什么（Need）')
-      .setDesc('他内心其实缺的东西，比如"被接纳""学会放下"。')
+      .setName(t('ui.char.need'))
+      .setDesc(t('ui.char.needDesc'))
       .setClass('mazi-wide-setting')
       .addTextArea((area) => {
         area.inputEl.addClass('mazi-auto-grow')
@@ -231,11 +232,11 @@ export class CharacterModal extends Modal {
     const dossier = contentEl.createEl('details', { cls: 'mazi-guidance-details' })
     dossier.createEl('summary', {
       cls: 'mazi-guidance-summary',
-      text: '更多资料 · 说话风格 / 秘密 / 弱点 / 立场 / 信物（选填）'
+      text: t('ui.char.dossierTitle')
     })
     dossier.createDiv({
       cls: 'mazi-guidance-subhint',
-      text: '这些内容不在卡片上显示，可在角色列表视图里查看。'
+      text: t('ui.char.dossierDesc')
     })
     const dossierField = (
       name: string,
@@ -256,13 +257,13 @@ export class CharacterModal extends Modal {
             .onChange((value) => (this.draft[key] = value))
         })
     }
-    dossierField('说话风格', '口头禅、语气、用词习惯，写对白时防千人一面', '如：说话简短，常以“嗯”开头', 'voice')
-    dossierField('秘密 / 底牌', '隐藏的真相，伏笔与反转的燃料', '如：实为前朝遗孤', 'secret')
-    dossierField('弱点 / 软肋', '可被击穿的点，用于制造冲突和成长', '如：惧水，因幼年溺水', 'weakness')
-    dossierField('立场 / 阵营', '冲突中站在哪一边，与“所属派别”不同', '如：拥太子，暗通北境', 'allegiance')
-    dossierField('兵器 / 信物', '可填 [[物品卡名]] 引用现有物品卡', '如：[[青锋剑]]', 'gear')
+    dossierField(t('ui.char.dossier.speech'), t('ui.char.dossier.speechDesc'), t('ui.char.dossier.speechPh'), 'voice')
+    dossierField(t('ui.char.dossier.secret'), t('ui.char.dossier.secretDesc'), t('ui.char.dossier.secretPh'), 'secret')
+    dossierField(t('ui.char.dossier.weakness'), t('ui.char.dossier.weaknessDesc'), t('ui.char.dossier.weaknessPh'), 'weakness')
+    dossierField(t('ui.char.dossier.stance'), t('ui.char.dossier.stanceDesc'), t('ui.char.dossier.stancePh'), 'allegiance')
+    dossierField(t('ui.char.dossier.token'), t('ui.char.dossier.tokenDesc'), t('ui.char.dossier.tokenPh'), 'gear')
 
-    new Setting(contentEl).setName('标记色').addColorPicker((picker) =>
+    new Setting(contentEl).setName(t('common.color')).addColorPicker((picker) =>
       picker.setValue(this.draft.color || '#5B8FF9').onChange((value) => (this.draft.color = value))
     )
 
@@ -274,8 +275,8 @@ export class CharacterModal extends Modal {
    *  未标记过的职业不预置，需用户自定义输入；与「角色」是两个独立字段。 */
   private renderOccupationSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
-      .setName('职业')
-      .setDesc('谋生行当，如铁匠、丫鬟、女仆。下拉只列出已用过的职业，新职业请选「＋ 自定义…」输入；与「角色」是两个独立字段。')
+      .setName(t('ui.char.occupation'))
+      .setDesc(t('ui.char.occupationDesc'))
 
     // 只收集库内已经用过的职业；未标记过的不预置，走自定义
     const used = new Set<string>()
@@ -293,9 +294,9 @@ export class CharacterModal extends Modal {
     }
 
     setting.addDropdown((dd) => {
-      dd.addOption('', '（未填）')
+      dd.addOption('', t('common.unset'))
       for (const option of options) dd.addOption(option, option)
-      dd.addOption(CUSTOM_OCCUPATION, '＋ 自定义…')
+      dd.addOption(CUSTOM_OCCUPATION, t('common.custom'))
       dd.setValue(this.draft.role || '')
 
       const addAndSelect = (value: string): void => {
@@ -322,10 +323,10 @@ export class CharacterModal extends Modal {
           // 先回滚选中项，取消时不会留下「＋ 自定义…」这个非法值
           dd.setValue(this.draft.role || '')
           new TextPromptModal(this.app, {
-            title: '自定义职业',
-            label: '职业名称',
-            placeholder: '如：机关师、仵作、盐商',
-            validate: (v) => (v ? null : '职业名称不能为空'),
+            title: t('ui.char.customOccupationTitle'),
+            label: t('ui.char.customOccupationLabel'),
+            placeholder: t('ui.char.customOccupationPh'),
+            validate: (v) => (v ? null : t('ui.char.customOccupationRequired')),
             onSubmit: (v) => addAndSelect(v)
           }).open()
         } else {
@@ -340,8 +341,8 @@ export class CharacterModal extends Modal {
    *  末尾「＋ 自定义…」允许用户自己输入角色标记。与「职业」是两个独立字段。 */
   private renderRoleWeightSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
-      .setName('角色')
-      .setDesc('在故事里的定位，可多选。点击展开选择，也可自定义输入；与「职业」是两个独立字段。')
+      .setName(t('ui.char.defaultName'))
+      .setDesc(t('ui.char.weightDesc'))
 
     // 选项 = 预设 + 库内已有的自定义角色标记（去重）
     const options: string[] = [...WEIGHT_OPTIONS]
@@ -372,7 +373,7 @@ export class CharacterModal extends Modal {
     panel.addClass('mazi-v-display')
 
     const syncSummary = (): void => {
-      summary.textContent = this.draft.weight.length ? this.draft.weight.join('、') : '未填'
+      summary.textContent = this.draft.weight.length ? this.draft.weight.join('、') : t('common.unsetValue')
       trigger.toggleClass('is-placeholder', this.draft.weight.length === 0)
     }
 
@@ -399,15 +400,15 @@ export class CharacterModal extends Modal {
       const customRow = panel.createDiv({
         cls: 'mazi-role-option mazi-role-option-custom'
       })
-      customRow.createSpan({ text: '＋ 自定义…' })
+      customRow.createSpan({ text: t('common.custom') })
       customRow.addEventListener('click', () => {
         panel.setCssProps({ '--mazi-display': 'none' })
         panel.addClass('mazi-v-display')
         new TextPromptModal(this.app, {
-          title: '自定义角色标记',
-          label: '角色标记',
-          placeholder: '如：反派、丑角、幕后黑手',
-          validate: (v) => (v.trim() ? null : '角色标记不能为空'),
+          title: t('ui.char.customWeightTitle'),
+          label: t('ui.char.customWeightLabel'),
+          placeholder: t('ui.char.customWeightPh'),
+          validate: (v) => (v.trim() ? null : t('ui.char.customWeightRequired')),
           onSubmit: (v) => {
             const val = v.trim()
             if (!val) return
@@ -436,8 +437,8 @@ export class CharacterModal extends Modal {
   /** v1.15.0：热度星级 1–5，点击切换，再点当前星清零 */
   private renderHeatSetting(parent: HTMLElement): void {
     const setting = new Setting(parent)
-      .setName('热度')
-      .setDesc('角色重要性，1–5 颗星。卡片右上角以黄星显示。')
+      .setName(t('common.heat'))
+      .setDesc(t('ui.char.heatDesc'))
     const wrap = setting.controlEl.createDiv({ cls: 'mazi-heat-picker' })
     const rerender = (): void => {
       wrap.empty()
@@ -447,14 +448,14 @@ export class CharacterModal extends Modal {
           cls: `mazi-heat-star${filled ? ' is-on' : ''}`,
           text: '★'
         })
-        star.setAttribute('aria-label', `${n} 星`)
+        star.setAttribute('aria-label', t('common.stars', { n }))
         star.addEventListener('click', () => {
           this.draft.heat = this.draft.heat === n ? 0 : n
           rerender()
         })
       }
       if (this.draft.heat > 0) {
-        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: '清除' })
+        const clear = wrap.createEl('button', { cls: 'mazi-chip', text: t('common.clear') })
         clear.addEventListener('click', () => {
           this.draft.heat = 0
           rerender()
@@ -487,7 +488,7 @@ export class CharacterModal extends Modal {
     this.updateAvatarPreview()
 
     const right = header.createDiv({ cls: 'mazi-char-avatar-actions' })
-    const pick = right.createEl('button', { text: '选择头像' })
+    const pick = right.createEl('button', { text: t('common.chooseAvatar') })
     pick.addEventListener('click', () => {
       new ImagePickerModal(
         this.app,
@@ -500,7 +501,7 @@ export class CharacterModal extends Modal {
       ).open()
     })
     if (this.draft.avatar) {
-      const clear = right.createEl('button', { text: '清除' })
+      const clear = right.createEl('button', { text: t('common.clear') })
       clear.addEventListener('click', () => {
         this.draft.avatar = ''
         this.updateAvatarPreview()
@@ -532,15 +533,15 @@ export class CharacterModal extends Modal {
 
   private renderRelations(parent: HTMLElement): void {
     const section = parent.createDiv({ cls: 'mazi-relations-section' })
-    section.createEl('div', { cls: 'mazi-section-title', text: '关系' })
+    section.createEl('div', { cls: 'mazi-section-title', text: t('ui.char.relations') })
     section.createEl('div', {
       cls: 'mazi-section-hint',
-      text: '这里维护的关系会直接画到关系图谱上'
+      text: t('ui.char.relationsDesc')
     })
 
     this.relationsEl = section.createDiv({ cls: 'mazi-relations-list' })
 
-    const addButton = section.createEl('button', { cls: 'mazi-add-relation', text: '+ 添加关系' })
+    const addButton = section.createEl('button', { cls: 'mazi-add-relation', text: t('ui.char.addRelation') })
     addButton.addEventListener('click', () => {
       this.draft.relations.push({ target: '', type: '' })
       this.renderRelationRows()
@@ -558,7 +559,7 @@ export class CharacterModal extends Modal {
       .filter((name) => name !== this.draft.name)
 
     if (this.draft.relations.length === 0) {
-      this.relationsEl.createEl('div', { cls: 'mazi-empty-hint', text: '还没有关系' })
+      this.relationsEl.createEl('div', { cls: 'mazi-empty-hint', text: t('ui.char.noRelations') })
       return
     }
 
@@ -566,7 +567,7 @@ export class CharacterModal extends Modal {
       const row = this.relationsEl.createDiv({ cls: 'mazi-relation-row' })
 
       const select = row.createEl('select', { cls: 'dropdown' })
-      select.createEl('option', { text: '选择角色…', attr: { value: '' } })
+      select.createEl('option', { text: t('ui.char.selectCharacter'), attr: { value: '' } })
       const names = new Set(others)
       if (relation.target) names.add(relation.target)
       names.forEach((name) => {
@@ -579,7 +580,7 @@ export class CharacterModal extends Modal {
 
       const type = row.createEl('input', {
         cls: 'mazi-relation-type',
-        attr: { type: 'text', placeholder: '关系，如 师徒 / 宿敌', value: relation.type }
+        attr: { type: 'text', placeholder: t('ui.char.relationPh'), value: relation.type }
       })
       type.addEventListener('input', () => {
         relation.type = type.value
@@ -587,7 +588,7 @@ export class CharacterModal extends Modal {
 
       const remove = row.createEl('button', { cls: 'mazi-icon-button' })
       setIcon(remove, 'x')
-      remove.setAttribute('aria-label', '删除该关系')
+      remove.setAttribute('aria-label', t('ui.char.deleteRelation'))
       remove.addEventListener('click', () => {
         this.draft.relations.splice(index, 1)
         this.renderRelationRows()
@@ -599,7 +600,7 @@ export class CharacterModal extends Modal {
     const footer = parent.createDiv({ cls: 'mazi-modal-footer' })
 
     if (this.existing) {
-      const open = footer.createEl('button', { text: '打开笔记' })
+      const open = footer.createEl('button', { text: t('common.openNote') })
       open.addEventListener('click', () => {
         void this.app.workspace.getLeaf(false).openFile(this.existing!.file)
         this.close()
@@ -609,16 +610,16 @@ export class CharacterModal extends Modal {
     const spacer = footer.createDiv({ cls: 'mazi-footer-spacer' })
     spacer.setAttribute('aria-hidden', 'true')
 
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
 
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '保存' })
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('common.save') })
     save.addEventListener('click', () => void this.save())
   }
 
   private async save(): Promise<void> {
     if (!this.draft.name.trim()) {
-      new Notice('请先填写姓名')
+      new Notice(t('ui.char.nameRequired'))
       return
     }
 
@@ -629,13 +630,13 @@ export class CharacterModal extends Modal {
       } else {
         savedFile = await this.plugin.store.create(this.draft)
       }
-      new Notice('已保存')
+      new Notice(t('common.saved'))
       this.plugin.refreshViews()
       this.onDone?.()
       void this.runGuidance(savedFile)
       this.close()
     } catch (error) {
-      new Notice(`保存失败：${(error as Error).message}`)
+      new Notice(t('common.err.save', { msg: (error as Error).message }))
     }
   }
 
@@ -652,9 +653,9 @@ export class CharacterModal extends Modal {
       for (const hit of hits) {
         if (isNamePairDismissed(this.plugin, name, hit.name)) continue
         showGuidanceNotice(
-          `「${name}」和已有角色「${hit.name}」只差一字，读者容易混淆。`,
+          t('ui.char.similarName', { name, other: hit.name }),
           {
-            actionText: '不再提示这对',
+            actionText: t('common.dismissPair'),
             onAction: () => {
               void dismissNamePair(this.plugin, name, hit.name)
             }
@@ -670,9 +671,9 @@ export class CharacterModal extends Modal {
       !isTermDismissed(this.plugin, 'want-need')
     ) {
       showGuidanceNotice(
-        '你刚填了「想要 / 需要」——这在写作里叫人物弧线：主角从"想要"走向"需要"的转变，就是读者记住他的原因。',
+        t('ui.char.arcNotice'),
         {
-          actionText: '知道了',
+          actionText: t('common.gotIt'),
           onAction: () => {
             void dismissTerm(this.plugin, 'want-need')
           }

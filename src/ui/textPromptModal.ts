@@ -1,4 +1,5 @@
 import { App, Modal, Setting } from 'obsidian'
+import { t } from '../i18n'
 
 export interface TextPromptOptions {
   title: string
@@ -70,10 +71,10 @@ export class TextPromptModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
     const okBtn = btnRow.createEl('button', {
-      text: this.opts.submitText || '确定'
+      text: this.opts.submitText || t('common.confirm')
     })
     okBtn.className = 'mod-cta'
     okBtn.addEventListener('click', () => this.submit())
@@ -89,7 +90,7 @@ export class TextPromptModal extends Modal {
         return
       }
     } else if (!v) {
-      this.errorEl.textContent = '请输入内容'
+      this.errorEl.textContent = t('common.inputRequired')
       this.inputEl.focus()
       return
     }

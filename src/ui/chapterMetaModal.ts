@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting, TFile } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 
 /**
@@ -20,7 +21,7 @@ export class ChapterMetaModal extends Modal {
     private hint = ''
   ) {
     super(app)
-    this.titleEl.setText(`章节信息 · ${file.basename}`)
+    this.titleEl.setText(t('ui.chapterMeta.title', { name: file.basename }))
   }
 
   async onOpen(): Promise<void> {
@@ -41,10 +42,10 @@ export class ChapterMetaModal extends Modal {
 
     // 读现有 frontmatter（同时兼容中文 / 英文字段）
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
-    this.characters = asArr(fm['出场角色'] ?? fm.characters)
-    this.scenes = asArr(fm['涉及场景'] ?? fm.scenes)
-    this.items = asArr(fm['涉及物品'] ?? fm.items)
-    this.pov = String(fm['视角'] ?? fm.pov ?? '')
+    this.characters = asArr(fm[t('ui.chapterMeta.characters')] ?? fm.characters)
+    this.scenes = asArr(fm[t('ui.chapterMeta.scenes')] ?? fm.scenes)
+    this.items = asArr(fm[t('ui.chapterMeta.items')] ?? fm.items)
+    this.pov = String(fm[t('ui.chapterMeta.pov')] ?? fm.pov ?? '')
 
     // 候选列表
     const allCharacters = this.plugin.store?.list().map((c) => c.name) || []
@@ -54,12 +55,12 @@ export class ChapterMetaModal extends Modal {
     // 出场角色
     const charListId = 'mazi-chars-' + Math.random().toString(36).slice(2, 6)
     new Setting(contentEl)
-      .setName('出场角色')
-      .setDesc('逗号分隔。会从角色库自动补全。')
+      .setName(t('ui.chapterMeta.characters'))
+      .setDesc(t('ui.chapterMeta.charactersDesc'))
       .addText((text) => {
         text
           .setValue(this.characters.join(', '))
-          .setPlaceholder('李云飞, 林夕')
+          .setPlaceholder(t('ui.chapterMeta.charactersPh'))
           .onChange((v) => {
             this.characters = v
               .split(/[,，、]/)
@@ -75,12 +76,12 @@ export class ChapterMetaModal extends Modal {
     // POV
     const povListId = 'mazi-pov-' + Math.random().toString(36).slice(2, 6)
     new Setting(contentEl)
-      .setName('POV 视角')
-      .setDesc('本章从哪个角色的视角叙述')
+      .setName(t('ui.chapterMeta.povName'))
+      .setDesc(t('ui.chapterMeta.povDesc'))
       .addText((text) => {
         text
           .setValue(this.pov)
-          .setPlaceholder('李云飞')
+          .setPlaceholder(t('ui.chapterMeta.povPh'))
           .onChange((v) => (this.pov = v))
         text.inputEl.setAttribute('list', povListId)
       })
@@ -91,12 +92,12 @@ export class ChapterMetaModal extends Modal {
     // 涉及场景
     const sceneListId = 'mazi-scenes-' + Math.random().toString(36).slice(2, 6)
     new Setting(contentEl)
-      .setName('涉及场景')
-      .setDesc('逗号分隔')
+      .setName(t('ui.chapterMeta.scenes'))
+      .setDesc(t('common.commaSeparated'))
       .addText((text) => {
         text
           .setValue(this.scenes.join(', '))
-          .setPlaceholder('青冥宗 · 演武场')
+          .setPlaceholder(t('ui.chapterMeta.scenesPh'))
           .onChange((v) => {
             this.scenes = v
               .split(/[,，、]/)
@@ -112,12 +113,12 @@ export class ChapterMetaModal extends Modal {
     // 涉及物品
     const itemListId = 'mazi-items-' + Math.random().toString(36).slice(2, 6)
     new Setting(contentEl)
-      .setName('涉及物品')
-      .setDesc('逗号分隔')
+      .setName(t('ui.chapterMeta.items'))
+      .setDesc(t('common.commaSeparated'))
       .addText((text) => {
         text
           .setValue(this.items.join(', '))
-          .setPlaceholder('青云剑')
+          .setPlaceholder(t('ui.chapterMeta.itemsPh'))
           .onChange((v) => {
             this.items = v
               .split(/[,，、]/)
@@ -134,9 +135,9 @@ export class ChapterMetaModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
-    const saveBtn = btnRow.createEl('button', { text: '保存' })
+    const saveBtn = btnRow.createEl('button', { text: t('common.save') })
     saveBtn.className = 'mod-cta'
     saveBtn.addEventListener('click', () => this.doSave())
   }
@@ -149,11 +150,11 @@ export class ChapterMetaModal extends Modal {
         items: this.items,
         pov: this.pov.trim()
       })
-      new Notice('已保存章节信息')
+      new Notice(t('ui.chapterMeta.saved'))
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 
