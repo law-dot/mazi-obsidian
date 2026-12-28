@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
+import { t } from '../i18n'
 import {
   MapStore,
   MapType,
@@ -39,7 +40,7 @@ export class MapCreateModal extends Modal {
 
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
-    titleEl.setText('🗺 新建地图')
+    titleEl.setText(t('ui.map.new'))
     contentEl.empty()
 
     // 顶部提示（Excalidraw 未安装时）
@@ -47,7 +48,7 @@ export class MapCreateModal extends Modal {
     if (!store.isExcalidrawAvailable()) {
       const warn = contentEl.createDiv({
         cls: 'mazi-warn-banner',
-        text: '⚠ 未检测到 Excalidraw 插件。地图文件仍会创建，但无法自动打开。请到社区插件安装 "Excalidraw"。'
+        text: t('ui.map.noExcalidraw')
       })
       warn.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-margin-bottom': '12px', '--mazi-background': 'var(--background-modifier-warning)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px' })
       warn.addClass('mazi-v-padding', 'mazi-v-margin-bottom', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-size')
@@ -62,24 +63,24 @@ export class MapCreateModal extends Modal {
 
     // 1. 地图名称
     new Setting(contentEl)
-      .setName('地图名称')
-      .setDesc('比如：修仙大陆、大唐国、青冥宗')
-      .addText((t) => {
-        this.nameInput = t.inputEl
-        t.inputEl.focus()
-        t.inputEl.placeholder = '请输入地图名称'
+      .setName(t('ui.map.name'))
+      .setDesc(t('ui.map.namePh'))
+      .addText((inputCtl) => {
+        this.nameInput = inputCtl.inputEl
+        inputCtl.inputEl.focus()
+        inputCtl.inputEl.placeholder = t('ui.map.nameRequired')
       })
 
     // 2. 地图类型
     const typeDesc = contentEl.createDiv({
       cls: 'setting-item',
-      text: '地图类型'
+      text: t('ui.map.type')
     })
     typeDesc.setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '500' })
     typeDesc.addClass('mazi-v-margin-bottom', 'mazi-v-font-weight')
     const typeHint = contentEl.createDiv({
       cls: 'setting-item-description',
-      text: '决定地图的层级定位，帮助组织地图树。'
+      text: t('ui.map.typeDesc')
     })
     typeHint.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px' })
     typeHint.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size')
@@ -124,12 +125,12 @@ export class MapCreateModal extends Modal {
     // 3. 上级地图（可选）
     if (this.maps.length > 0 || this.initialParent) {
       new Setting(contentEl)
-        .setName('上级地图（可选）')
-        .setDesc('关联一张已存在的地图作为"父地图"，形成层级结构。')
-        .addText((t) => {
-          this.parentInput = t.inputEl
-          t.inputEl.placeholder = '留空=顶层地图'
-          if (this.initialParent) t.setValue(this.initialParent)
+        .setName(t('ui.map.parentOptional'))
+        .setDesc(t('ui.map.parentDesc'))
+        .addText((inputCtl) => {
+          this.parentInput = inputCtl.inputEl
+          inputCtl.inputEl.placeholder = t('ui.map.topLevel')
+          if (this.initialParent) inputCtl.setValue(this.initialParent)
           // datalist 自动补全
           const datalistId = 'mazi-map-parents'
           const datalist = document.createElement('datalist')
@@ -140,8 +141,8 @@ export class MapCreateModal extends Modal {
             opt.textContent = `${m.displayName}（${MAP_TYPE_LABELS[m.mapType]}）`
             datalist.appendChild(opt)
           }
-          t.inputEl.setAttribute('list', datalistId)
-          t.inputEl.parentElement?.parentElement?.appendChild(datalist)
+          inputCtl.inputEl.setAttribute('list', datalistId)
+          inputCtl.inputEl.parentElement?.parentElement?.appendChild(datalist)
         })
     }
 
@@ -150,11 +151,11 @@ export class MapCreateModal extends Modal {
       const scenes = await this.plugin.sceneStore.scan()
       if (scenes.length > 0) {
         new Setting(contentEl)
-          .setName('关联起始场景（可选）')
-          .setDesc('选中后可在新建地图时手动先摆上这个场景的钉点。')
-          .addText((t) => {
-            this.sceneInput = t.inputEl
-            t.inputEl.placeholder = '场景名称，如：青冥宗'
+          .setName(t('ui.map.startScene'))
+          .setDesc(t('ui.map.startSceneDesc'))
+          .addText((inputCtl) => {
+            this.sceneInput = inputCtl.inputEl
+            inputCtl.inputEl.placeholder = t('ui.map.startScenePh')
             const datalistId = 'mazi-map-scenes'
             const datalist = document.createElement('datalist')
             datalist.id = datalistId
@@ -163,8 +164,8 @@ export class MapCreateModal extends Modal {
               opt.value = s.name
               datalist.appendChild(opt)
             }
-            t.inputEl.setAttribute('list', datalistId)
-            t.inputEl.parentElement?.parentElement?.appendChild(datalist)
+            inputCtl.inputEl.setAttribute('list', datalistId)
+            inputCtl.inputEl.parentElement?.parentElement?.appendChild(datalist)
           })
       }
     } catch {
@@ -183,21 +184,21 @@ export class MapCreateModal extends Modal {
     openCb.addEventListener('change', () => {
       this.openAfterCreate = openCb.checked
     })
-    openRow.createEl('label', { text: '创建后用 Excalidraw 自动打开' })
+    openRow.createEl('label', { text: t('ui.map.openAfterCreate') })
 
     // 6. 按钮
     const btnRow = contentEl.createDiv()
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '16px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
 
-    const cancelBtn = btnRow.createEl('button', { text: '取消' })
+    const cancelBtn = btnRow.createEl('button', { text: t('common.cancel') })
     cancelBtn.addEventListener('click', () => {
       this.onDone(null)
       this.close()
     })
 
     const confirmBtn = btnRow.createEl('button', {
-      text: '创建地图',
+      text: t('ui.map.create'),
       cls: 'mod-cta'
     })
     confirmBtn.addEventListener('click', () => {
@@ -213,7 +214,7 @@ export class MapCreateModal extends Modal {
   private async submit(): Promise<void> {
     const name = this.nameInput?.value.trim()
     if (!name) {
-      new Notice('请输入地图名称')
+      new Notice(t('ui.map.nameRequired'))
       this.nameInput?.focus()
       return
     }
@@ -249,7 +250,7 @@ export class MapEditModal extends Modal {
 
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
-    titleEl.setText('✏ 编辑地图')
+    titleEl.setText(t('ui.map.edit'))
     contentEl.empty()
 
     const store = this.plugin.mapStore
@@ -262,7 +263,7 @@ export class MapEditModal extends Modal {
     let newParent = this.meta.parent
 
     new Setting(contentEl)
-      .setName('地图名称')
+      .setName(t('ui.map.name'))
       .addText((t) => {
         t.setValue(newName)
         t.inputEl.addEventListener('input', () => {
@@ -305,11 +306,11 @@ export class MapEditModal extends Modal {
     }
 
     new Setting(contentEl)
-      .setName('上级地图')
-      .setDesc('留空=顶层地图')
-      .addText((t) => {
-        t.setValue(newParent)
-        t.inputEl.placeholder = '留空=顶层'
+      .setName(t('ui.map.parent'))
+      .setDesc(t('ui.map.topLevel'))
+      .addText((inputCtl) => {
+        inputCtl.setValue(newParent)
+        inputCtl.inputEl.placeholder = t('ui.map.topLevelShort')
         const datalistId = 'mazi-map-parents-edit'
         const datalist = document.createElement('datalist')
         datalist.id = datalistId
@@ -318,10 +319,10 @@ export class MapEditModal extends Modal {
           opt.value = m.path
           datalist.appendChild(opt)
         }
-        t.inputEl.setAttribute('list', datalistId)
-        t.inputEl.parentElement?.parentElement?.appendChild(datalist)
-        t.inputEl.addEventListener('input', () => {
-          newParent = t.inputEl.value.trim()
+        inputCtl.inputEl.setAttribute('list', datalistId)
+        inputCtl.inputEl.parentElement?.parentElement?.appendChild(datalist)
+        inputCtl.inputEl.addEventListener('input', () => {
+          newParent = inputCtl.inputEl.value.trim()
         })
       })
 
@@ -329,11 +330,11 @@ export class MapEditModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '16px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
 
-    const cancelBtn = btnRow.createEl('button', { text: '取消' })
+    const cancelBtn = btnRow.createEl('button', { text: t('common.cancel') })
     cancelBtn.addEventListener('click', () => this.close())
 
     const confirmBtn = btnRow.createEl('button', {
-      text: '保存',
+      text: t('common.save'),
       cls: 'mod-cta'
     })
     confirmBtn.addEventListener('click', async () => {
@@ -343,11 +344,11 @@ export class MapEditModal extends Modal {
           mapType: newType,
           parent: newParent
         })
-        new Notice('已保存')
+        new Notice(t('common.saved'))
         this.onDone()
         this.close()
       } catch (err) {
-        new Notice(`保存失败：${(err as Error).message}`)
+        new Notice(t('common.err.save', { msg: (err as Error).message }))
       }
     })
   }
@@ -375,11 +376,11 @@ export class MapPinModal extends Modal {
 
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
-    titleEl.setText('📌 关联场景')
+    titleEl.setText(t('ui.map.pinScene'))
     contentEl.empty()
 
     const intro = contentEl.createDiv({
-      text: `在「${this.meta.displayName}」上添加一个场景钉点`
+      text: t('ui.map.pinHint', { name: this.meta.displayName })
     })
     intro.setCssProps({ '--mazi-margin-bottom': '16px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
     intro.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size')
@@ -389,17 +390,17 @@ export class MapPinModal extends Modal {
         a.name.localeCompare(b.name)
       )
     } catch (err) {
-      contentEl.createDiv({ text: `场景库读取失败：${(err as Error).message}` })
+      contentEl.createDiv({ text: t('ui.map.sceneLoadFailed', { msg: (err as Error).message }) })
       return
     }
 
     if (this.scenes.length === 0) {
       const empty = contentEl.createDiv({
-        text: '场景库还没有场景。请先在「场景」面板新建场景，再来添加钉点。'
+        text: t('ui.map.noScenes')
       })
       empty.setCssProps({ '--mazi-padding': '16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-line-height': '1.6' })
       empty.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-line-height')
-      const closeBtn = contentEl.createEl('button', { text: '知道了' })
+      const closeBtn = contentEl.createEl('button', { text: t('common.gotIt') })
       closeBtn.setCssProps({ '--mazi-margin-top': '16px' })
       closeBtn.addClass('mazi-v-margin-top')
       closeBtn.addEventListener('click', () => this.close())
@@ -408,8 +409,8 @@ export class MapPinModal extends Modal {
 
     this.selectedScenePath = this.scenes[0].file.path
     new Setting(contentEl)
-      .setName('选择场景')
-      .setDesc('钉点会关联到这个场景文件，不需要手填场景名或路径。')
+      .setName(t('ui.map.selectScene'))
+      .setDesc(t('ui.map.selectSceneDesc'))
       .addDropdown((dropdown) => {
         for (const scene of this.scenes) {
           dropdown.addOption(
@@ -425,7 +426,7 @@ export class MapPinModal extends Modal {
         dropdown.selectEl.addClass('mazi-v-min-width')
       })
 
-    const styleLabel = contentEl.createDiv({ text: '钉点样式' })
+    const styleLabel = contentEl.createDiv({ text: t('ui.map.pinStyle') })
     styleLabel.setCssProps({ '--mazi-font-weight': '500', '--mazi-margin': '16px 0 8px' })
     styleLabel.addClass('mazi-v-font-weight', 'mazi-v-margin')
     const styleRow = contentEl.createDiv()
@@ -436,8 +437,8 @@ export class MapPinModal extends Modal {
       value: MapPinStyle
       label: string
     }> = [
-      { value: 'pin', label: '📍 圆点＋场景名' },
-      { value: 'label', label: '🏷 圆角文字标签' }
+      { value: 'pin', label: t('ui.map.pinDot') },
+      { value: 'label', label: t('ui.map.pinLabel') }
     ]
     const styleButtons: HTMLButtonElement[] = []
     const refreshStyles = () => {
@@ -467,7 +468,7 @@ export class MapPinModal extends Modal {
     refreshStyles()
 
     const hint = contentEl.createDiv({
-      text: '确认后会自动打开地图并保存钉点。钉点会放在现有内容上方，之后可在 Excalidraw 中拖动调整位置；钉点和场景名都带有场景链接。'
+      text: t('ui.map.pinConfirm')
     })
     hint.setCssProps({ '--mazi-margin-top': '14px', '--mazi-padding': '10px 12px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
     hint.addClass('mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
@@ -475,10 +476,10 @@ export class MapPinModal extends Modal {
     const btnRow = contentEl.createDiv()
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '18px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
-    const cancelBtn = btnRow.createEl('button', { text: '取消' })
+    const cancelBtn = btnRow.createEl('button', { text: t('common.cancel') })
     cancelBtn.addEventListener('click', () => this.close())
     const confirmBtn = btnRow.createEl('button', {
-      text: '添加钉点',
+      text: t('ui.map.addPin'),
       cls: 'mod-cta'
     })
     confirmBtn.addEventListener('click', () => {
@@ -494,14 +495,14 @@ export class MapPinModal extends Modal {
       (entry) => entry.file.path === this.selectedScenePath
     )
     if (!scene) {
-      new Notice('请选择要关联的场景')
+      new Notice(t('ui.map.selectSceneRequired'))
       return
     }
 
     this.busy = true
     confirmBtn.disabled = true
     cancelBtn.disabled = true
-    confirmBtn.setText('正在添加…')
+    confirmBtn.setText(t('ui.map.adding'))
     try {
       await this.plugin.mapStore.addScenePin({
         mapPath: this.meta.path,
@@ -509,15 +510,15 @@ export class MapPinModal extends Modal {
         sceneName: scene.name,
         style: this.pinStyle
       })
-      new Notice(`已添加场景钉点：${scene.name}`)
+      new Notice(t('ui.map.pinAdded', { name: scene.name }))
       this.onDone()
       this.close()
     } catch (err) {
-      new Notice(`添加失败：${(err as Error).message}`)
+      new Notice(t('ui.map.addFailed', { msg: (err as Error).message }))
       this.busy = false
       confirmBtn.disabled = false
       cancelBtn.disabled = false
-      confirmBtn.setText('添加钉点')
+      confirmBtn.setText(t('ui.map.addPin'))
     }
   }
 

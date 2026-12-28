@@ -1,4 +1,5 @@
 import { App, Modal, Notice, TFile } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { ChapterMeta } from '../chapterMetaStore'
 import {
@@ -12,10 +13,10 @@ import {
 } from '../utils/linkScanner'
 
 const KIND_LABELS: Record<LinkTarget['kind'], string> = {
-  character: '角色',
-  scene: '场景',
-  item: '物品',
-  dictionary: '词条'
+  character: t('ui.linkScan.character'),
+  scene: t('ui.linkScan.scene'),
+  item: t('ui.linkScan.item'),
+  dictionary: t('ui.linkScan.dictionary')
 }
 
 /** 扫描正文，把已登记的主名/别称批量转成链接 */
@@ -33,7 +34,7 @@ export class LinkScanModal extends Modal {
 
   async onOpen(): Promise<void> {
     const { contentEl, titleEl } = this
-    titleEl.setText('🔍 扫描并转链接')
+    titleEl.setText(t('ui.linkScan.title'))
     contentEl.empty()
     contentEl.setCssProps({ '--mazi-width': 'min(680px, 92vw)' })
     contentEl.addClass('mazi-v-width')
@@ -41,7 +42,7 @@ export class LinkScanModal extends Modal {
     contentEl.addClass('mazi-v-max-width')
 
     const hint = contentEl.createDiv({
-      text: '只匹配已建立的角色、场景、物品、词条的主名和别称。转换后正文会写成链接，之后修改文档名会自动同步。'
+      text: t('ui.linkScan.intro')
     })
     hint.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
     hint.addClass('mazi-v-margin-bottom', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
@@ -51,13 +52,13 @@ export class LinkScanModal extends Modal {
     )
     if (alwaysUpdateLinks === false) {
       const warn = contentEl.createDiv({
-        text: '⚠ Obsidian 的「自动更新内部链接」未开启。转成链接后，修改文件名不会自动同步正文，请先到 设置 → 文件与链接 里打开。'
+        text: t('ui.linkScan.autoLinksOff')
       })
       warn.setCssProps({ '--mazi-margin-bottom': '12px', '--mazi-padding': '10px 12px', '--mazi-background': 'rgba(230,170,80,0.12)', '--mazi-border': '1px solid rgba(230,170,80,0.35)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px', '--mazi-line-height': '1.6' })
       warn.addClass('mazi-v-margin-bottom', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-line-height')
     }
 
-    const loading = contentEl.createDiv({ text: '正在扫描全部章节…' })
+    const loading = contentEl.createDiv({ text: t('ui.linkScan.scanning') })
     loading.setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
     loading.addClass('mazi-v-padding', 'mazi-v-text-align', 'mazi-v-color', 'mazi-v-font-size')
 
@@ -72,11 +73,11 @@ export class LinkScanModal extends Modal {
     this.summaryEl.setCssProps({ '--mazi-flex': '1', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
     this.summaryEl.addClass('mazi-v-flex', 'mazi-v-font-size', 'mazi-v-color')
 
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
 
     this.convertBtn = footer.createEl('button', {
-      text: '转换并写入',
+      text: t('ui.linkScan.convert'),
       cls: 'mod-cta'
     })
     this.convertBtn.disabled = true
@@ -89,7 +90,7 @@ export class LinkScanModal extends Modal {
       loading.remove()
       this.render()
     } catch (err) {
-      loading.setText(`扫描失败：${(err as Error).message}`)
+      loading.setText(t('ui.linkScan.scanFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -179,7 +180,7 @@ export class LinkScanModal extends Modal {
 
     if (this.scans.length === 0) {
       const empty = this.bodyEl.createDiv({
-        text: '没有发现可转换的名称。请先建立角色/场景/物品卡片，或在卡片里登记别称。'
+        text: t('ui.linkScan.noNames')
       })
       empty.setCssProps({ '--mazi-padding': '24px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-line-height': '1.6' })
       empty.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-line-height')
@@ -215,7 +216,7 @@ export class LinkScanModal extends Modal {
       chapterName.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-overflow-wrap')
 
       const count = header.createDiv({
-        text: `${scan.occurrences.length} 个名称`
+        text: t('ui.linkScan.names', { n: scan.occurrences.length })
       })
       count.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
       count.addClass('mazi-v-font-size', 'mazi-v-color')
@@ -267,7 +268,7 @@ export class LinkScanModal extends Modal {
     tag.setCssProps({ '--mazi-margin-left': '6px', '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '3px', '--mazi-padding': '0 3px' })
     tag.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-padding')
 
-    const times = line.createSpan({ text: `  ${occurrence.count} 次` })
+    const times = line.createSpan({ text: t('ui.linkScan.times', { n: occurrence.count }) })
     times.setCssProps({ '--mazi-margin-left': '4px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
     times.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color')
 
@@ -283,7 +284,7 @@ export class LinkScanModal extends Modal {
       [...this.selected].map((key) => key.split('|')[0])
     ).size
     this.summaryEl.setText(
-      `已选 ${this.selected.size} 处，涉及 ${chapterCount} 章`
+      t('ui.linkScan.selected', { n: this.selected.size, chapters: chapterCount })
     )
     this.convertBtn.disabled = this.selected.size === 0
   }
@@ -302,12 +303,12 @@ export class LinkScanModal extends Modal {
     }
 
     if (byChapter.size === 0) {
-      new Notice('请先勾选要转换的名称')
+      new Notice(t('ui.linkScan.selectFirst'))
       return
     }
 
     this.convertBtn.disabled = true
-    this.convertBtn.setText('正在转换…')
+    this.convertBtn.setText(t('ui.linkScan.converting'))
     let replacedTotal = 0
     let chapterCount = 0
 
@@ -352,13 +353,13 @@ export class LinkScanModal extends Modal {
         }
       } catch (err) {
         new Notice(
-          `「${scan.chapter}」转换失败：${(err as Error).message}`
+          t('ui.linkScan.chapterFailed', { chapter: scan.chapter, msg: (err as Error).message })
         )
       }
     }
 
     new Notice(
-      `已转换 ${replacedTotal} 处，涉及 ${chapterCount} 章。写入前已保存快照。`
+      t('ui.linkScan.done', { n: replacedTotal, chapters: chapterCount })
     )
     this.plugin.refreshViews()
     this.close()

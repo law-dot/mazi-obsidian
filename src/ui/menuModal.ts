@@ -1,4 +1,5 @@
 import { App, Modal, setIcon } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { VIEW_TYPE_CARDS } from '../views/cardsView'
 import { VIEW_TYPE_GRAPH } from '../views/graphView'
@@ -32,45 +33,45 @@ export class MaziMenuModal extends Modal {
 
   onOpen(): void {
     this.contentEl.addClass('mazi-menu-modal')
-    this.titleEl.setText('码字助手')
+    this.titleEl.setText(t('h.brand'))
 
     const list = this.contentEl.createDiv({ cls: 'mazi-menu' })
 
     // ===== 常驻区：高频工作台，永远置顶，不参与流程排序 =====
-    this.addSection(list, '常用工作台', '打开就在这里，随时可用')
-    this.addItem(list, 'home', '写作首页', '当前章节进度 + 码字统计（今日新增/目标/趋势）+ 人物伏笔，打开就能接着写', VIEW_TYPE_HOME)
-    this.addItem(list, 'book-open', '章节树', '卷/章管理，新建/重命名/删除，拖拽排序', VIEW_TYPE_CHAPTER_TREE)
-    this.addItem(list, 'lightbulb', '灵感速记', '卡片式记录，按时间分组，标签筛选，置顶/复制', VIEW_TYPE_INSPIRATION, 'right')
+    this.addSection(list, t('ui.menu.common'), t('ui.menu.commonDesc'))
+    this.addItem(list, 'home', t('v.label.home'), t('ui.menu.homeDesc'), VIEW_TYPE_HOME)
+    this.addItem(list, 'book-open', t('v.label.chapterTree'), t('ui.menu.treeDesc'), VIEW_TYPE_CHAPTER_TREE)
+    this.addItem(list, 'lightbulb', t('s.sl.inspirationFile'), t('ui.menu.inspDesc'), VIEW_TYPE_INSPIRATION, 'right')
 
     // ===== ① 构思立意：动笔前，先把故事想清楚 =====
-    this.addSection(list, '① 构思立意', '动笔前 · 先把故事想清楚')
-    this.addItem(list, 'git-fork', '雪花写作', '十步法：一句话 → 大纲 → 章节 → 场景；上父下子左右同级，逐层展开', VIEW_TYPE_SNOWFLAKE_TREE)
-    this.addItem(list, 'git-branch', '故事节拍表', 'Blake Snyder 14 节拍 · 三幕结构可视化', VIEW_TYPE_BEAT_SHEET, 'right')
+    this.addSection(list, t('ui.menu.s1'), t('ui.menu.s1Desc'))
+    this.addItem(list, 'git-fork', t('ui.menu.snowflake'), t('ui.menu.snowflakeDesc'), VIEW_TYPE_SNOWFLAKE_TREE)
+    this.addItem(list, 'git-branch', t('s.sl.beatSheetFile'), t('ui.menu.beatDesc'), VIEW_TYPE_BEAT_SHEET, 'right')
 
     // ===== ② 规划大纲：把构思落成结构 =====
-    this.addSection(list, '② 规划大纲', '定结构 · 每一章写什么')
-    this.addItem(list, 'list', '章节大纲', '章节正文看板，写概要/情节/伏笔，状态筛选', VIEW_TYPE_OUTLINE)
-    this.addItem(list, 'list-tree', '大纲笔记', '幕布式缩进写文字大纲，一键切导图，块可转成章节卡片', VIEW_TYPE_OUTLINE_NOTE)
-    this.addItem(list, 'calendar', '时间线', '多条故事线并行，节点可拖动排序', VIEW_TYPE_TIMELINE)
+    this.addSection(list, t('ui.menu.s2'), t('ui.menu.s2Desc'))
+    this.addItem(list, 'list', t('v.label.outline'), t('ui.menu.outlineDesc'), VIEW_TYPE_OUTLINE)
+    this.addItem(list, 'list-tree', t('v.label.outlineNote'), t('ui.menu.outlineNoteDesc'), VIEW_TYPE_OUTLINE_NOTE)
+    this.addItem(list, 'calendar', t('v.label.timeline'), t('ui.menu.timelineDesc'), VIEW_TYPE_TIMELINE)
 
     // ===== ③ 搭建设定：把世界和人填满 =====
-    this.addSection(list, '③ 搭建设定', '填世界 · 人、物、地点、关系')
-    this.addItem(list, 'library', '设定/词条', '世界观词条库，按分类浏览、搜索、右键新建', VIEW_TYPE_DICTIONARY)
-    this.addItem(list, 'users', '角色卡片', '卡片浏览，按性别、定位、标签筛选', VIEW_TYPE_CARDS)
-    this.addItem(list, 'network', '组织架构', '树形组织图，折叠展开，节点关联角色', VIEW_TYPE_ORG_CHART)
-    this.addItem(list, 'git-fork', '关系图谱', '白板式人物关系网，点头像看详情', VIEW_TYPE_GRAPH)
-    this.addItem(list, 'map', '场景面板', '分类/时段/氛围/关联角色/地图坐标', VIEW_TYPE_SCENE)
-    this.addItem(list, 'map-pin', '地图面板', '基于 Excalidraw · 手绘风格 · 多层级世界/国家/城市/场景地图', VIEW_TYPE_MAP, 'right')
-    this.addItem(list, 'gem', '物品面板', '武器/防具/功法/丹药/法宝，持有者与能力一览', VIEW_TYPE_ITEM)
-    this.addItem(list, 'sparkle', '事件面板', '时序/列表双模式，右键快速改状态，涉及人物/地点', VIEW_TYPE_EVENT)
+    this.addSection(list, t('ui.menu.s3'), t('ui.menu.s3Desc'))
+    this.addItem(list, 'library', t('s.head.dictionary'), t('ui.menu.dictDesc'), VIEW_TYPE_DICTIONARY)
+    this.addItem(list, 'users', t('v.label.cards'), t('ui.menu.cardsDesc'), VIEW_TYPE_CARDS)
+    this.addItem(list, 'network', t('v.label.orgChart'), t('ui.menu.orgDesc'), VIEW_TYPE_ORG_CHART)
+    this.addItem(list, 'git-fork', t('v.label.graph'), t('ui.menu.graphDesc'), VIEW_TYPE_GRAPH)
+    this.addItem(list, 'map', t('ui.menu.scene'), t('ui.menu.sceneDesc'), VIEW_TYPE_SCENE)
+    this.addItem(list, 'map-pin', t('ui.menu.map'), t('ui.menu.mapDesc'), VIEW_TYPE_MAP, 'right')
+    this.addItem(list, 'gem', t('ui.menu.item'), t('ui.menu.itemDesc'), VIEW_TYPE_ITEM)
+    this.addItem(list, 'sparkle', t('ui.menu.event'), t('ui.menu.eventDesc'), VIEW_TYPE_EVENT)
 
     // ===== ④ 写作正文：真正码字时用 =====
-    this.addSection(list, '④ 写作正文', '码字中 · 让正文写得更快更准')
+    this.addSection(list, t('ui.menu.s4'), t('ui.menu.s4Desc'))
     this.addItem(
       list,
       'message-square-text',
-      '常用语补全',
-      '选中正文右键加入 · 输入前两字自动弹出 · 角色/场景/物品名同步补全',
+      t('ui.menu.snippet'),
+      t('ui.menu.snippetDesc'),
       '',
       'tab',
       () => new SnippetManagerModal(this.app, this.plugin).open()
@@ -78,36 +79,36 @@ export class MaziMenuModal extends Modal {
     this.addItem(
       list,
       'link',
-      '正文转链接',
-      '把已建立的角色/场景/物品名批量转成链接，改名自动同步',
+      t('ui.menu.linkScan'),
+      t('ui.menu.linkScanDesc'),
       '',
       'tab',
       () => new LinkScanModal(this.app, this.plugin).open()
     )
 
     // ===== ⑤ 追踪校验：边写边查，别写崩 =====
-    this.addSection(list, '⑤ 追踪校验', '边写边查 · 别把设定写崩')
-    this.addItem(list, 'message-circle', '伏笔面板', '选中文本右键加入，集中管理回收状态', VIEW_TYPE_FORESHADOWING, 'right')
-    this.addItem(list, 'activity', '角色状态', '按章节追踪修为/伤势/物品/关系/位置变化', VIEW_TYPE_CHARACTER_STATE)
-    this.addItem(list, 'table-2', '章节元数据', '角色矩阵热力图 / POV 分布 / 场景物品使用 / 未出场提醒', VIEW_TYPE_CHAPTER_META)
-    this.addItem(list, 'shield-alert', '一致性检查', '伏笔超期/角色未登记/时间线冲突/章节信息缺失', VIEW_TYPE_CONSISTENCY, 'right')
+    this.addSection(list, t('ui.menu.s5'), t('ui.menu.s5Desc'))
+    this.addItem(list, 'message-circle', t('v.label.foreshadowing'), t('ui.menu.foreDesc'), VIEW_TYPE_FORESHADOWING, 'right')
+    this.addItem(list, 'activity', t('v.label.characterState'), t('ui.menu.charStateDesc'), VIEW_TYPE_CHARACTER_STATE)
+    this.addItem(list, 'table-2', t('v.label.chapterMeta'), t('ui.menu.metaDesc'), VIEW_TYPE_CHAPTER_META)
+    this.addItem(list, 'shield-alert', t('v.label.consistency'), t('ui.menu.consistencyDesc'), VIEW_TYPE_CONSISTENCY, 'right')
 
     // ===== ⑥ 收尾输出：成稿之后 =====
-    this.addSection(list, '⑥ 收尾输出', '成稿后 · 交付与整理')
+    this.addSection(list, t('ui.menu.s6'), t('ui.menu.s6Desc'))
     this.addItem(
       list,
       'package',
-      '导出全书为 txt',
-      '把全部章节按卷拼成一个纯文本 txt，保存到导出目录',
+      t('ui.menu.export'),
+      t('ui.menu.exportDesc'),
       '',
       'tab',
       () => void this.plugin.exportWholeBook()
     )
-    this.addItem(list, 'trash', '章节回收站', '右键菜单移入 · 永久保留 · 支持恢复/彻底删除', VIEW_TYPE_RECYCLE_BIN, 'right')
+    this.addItem(list, 'trash', t('s.pl.recycleBinRoot'), t('ui.menu.binDesc'), VIEW_TYPE_RECYCLE_BIN, 'right')
 
     const footer = this.contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const create = footer.createEl('button', { cls: 'mod-cta', text: '新建角色' })
+    const create = footer.createEl('button', { cls: 'mod-cta', text: t('ui.char.new') })
     create.addEventListener('click', () => {
       this.close()
       this.plugin.openCharacter(null)

@@ -1,4 +1,5 @@
 import { App, FuzzySuggestModal, TFolder } from 'obsidian'
+import { t } from '../i18n'
 import { TextPromptModal } from './textPromptModal'
 
 /**
@@ -17,7 +18,7 @@ export class PickVolumeForChapterModal extends FuzzySuggestModal<TFolder> {
     private onCreateVolume?: (title: string) => Promise<TFolder | null>
   ) {
     super(app)
-    this.setPlaceholder('选择要写入的卷，输入可筛选')
+    this.setPlaceholder(t('ui.snowPicker.ph'))
   }
 
   onOpen(): void {
@@ -26,17 +27,17 @@ export class PickVolumeForChapterModal extends FuzzySuggestModal<TFolder> {
     const bar = this.modalEl.createDiv({ cls: 'mazi-volume-create-bar' })
     const btn = bar.createEl('button', {
       cls: 'mazi-volume-create-btn',
-      text: '＋ 新建卷…'
+      text: t('ui.snowPicker.newVolume')
     })
-    btn.setAttribute('title', '输入卷名后就地建卷，并直接选用它')
+    btn.setAttribute('title', t('ui.snowPicker.newVolumeDesc'))
     btn.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
       new TextPromptModal(this.app, {
-        title: '新建卷',
-        label: '卷名（可留空，仅按序号建卷）',
-        placeholder: '例如：北上',
-        submitText: '创建并选用',
+        title: t('ui.snowPicker.newVolumeTitle'),
+        label: t('ui.snowPicker.volumeName'),
+        placeholder: t('ui.snowPicker.volumeNamePh'),
+        submitText: t('ui.snowPicker.createAndUse'),
         // 允许空卷名：只按序号生成 001-第一卷
         validate: () => null,
         onSubmit: (title) => {

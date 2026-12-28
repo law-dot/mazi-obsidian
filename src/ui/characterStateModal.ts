@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { ChapterMeta } from '../chapterMetaStore'
 import {
@@ -17,7 +18,7 @@ export class CharacterStateModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑状态' : '记录状态')
+    this.titleEl.setText(existing ? t('ui.charState.edit') : t('ui.charState.new'))
   }
 
   private draft: CharacterState = this.existing
@@ -50,10 +51,10 @@ export class CharacterStateModal extends Modal {
     // 角色（datalist 自动补全）
     const characters = this.plugin.store?.list().map((c) => c.name) || []
     const dataListId = 'mazi-state-characters-' + Math.random().toString(36).slice(2, 6)
-    new Setting(contentEl).setName('角色').addText((text) => {
+    new Setting(contentEl).setName(t('ui.linkScan.character')).addText((text) => {
       text
         .setValue(this.draft.character)
-        .setPlaceholder('输入角色名')
+        .setPlaceholder(t('ui.charState.namePh'))
         .onChange((v) => (this.draft.character = v))
       text.inputEl.setAttribute('list', dataListId)
     })
@@ -64,10 +65,10 @@ export class CharacterStateModal extends Modal {
     }
 
     new Setting(contentEl)
-      .setName('章节')
-      .setDesc('从已写章节中选择；选中后自动带出排序序号，无需手填')
+      .setName(t('ui.charState.chapter'))
+      .setDesc(t('ui.charState.selectChapterDesc'))
       .addDropdown((dd) => {
-        dd.addOption('', '（不指定章节）')
+        dd.addOption('', t('ui.charState.noChapter'))
         const names = new Set<string>()
         for (const c of chapters) {
           if (names.has(c.chapter)) continue
@@ -86,30 +87,30 @@ export class CharacterStateModal extends Modal {
         })
       })
 
-    new Setting(contentEl).setName('类型').addDropdown((dd) => {
+    new Setting(contentEl).setName(t('ui.charState.type')).addDropdown((dd) => {
       for (const t of STATE_TYPES) dd.addOption(t, t)
       dd.setValue(this.draft.type)
       dd.onChange((v) => (this.draft.type = v as StateType))
     })
 
     new Setting(contentEl)
-      .setName('状态值')
-      .setDesc('如「突破到筑基期」「左臂骨折」「获得青云剑」「与林夕结为道侣」')
+      .setName(t('ui.charState.value'))
+      .setDesc(t('ui.charState.valueDesc'))
       .addText((text) =>
         text
           .setValue(this.draft.value)
-          .setPlaceholder('突破到筑基期')
+          .setPlaceholder(t('ui.charState.valuePh'))
           .onChange((v) => (this.draft.value = v))
       )
 
     new Setting(contentEl)
-      .setName('备注')
+      .setName(t('ui.charState.note'))
       .setClass('mazi-wide-setting')
       .addTextArea((ta) => {
         ta.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(ta.inputEl)
         ta.setValue(this.draft.note)
-        ta.setPlaceholder('可选，补充细节')
+        ta.setPlaceholder(t('ui.charState.notePh'))
         ta.onChange((v) => (this.draft.note = v))
       })
 
@@ -117,10 +118,10 @@ export class CharacterStateModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
     const saveBtn = btnRow.createEl('button', {
-      text: this.existing ? '保存' : '记录'
+      text: this.existing ? t('common.save') : t('ui.charState.record')
     })
     saveBtn.className = 'mod-cta'
     saveBtn.addEventListener('click', () => this.doSave())
@@ -128,11 +129,11 @@ export class CharacterStateModal extends Modal {
 
   async doSave(): Promise<void> {
     if (!this.draft.character.trim()) {
-      new Notice('角色名不能为空')
+      new Notice(t('ui.charState.nameRequired'))
       return
     }
     if (!this.draft.value.trim()) {
-      new Notice('状态值不能为空')
+      new Notice(t('ui.charState.valueRequired'))
       return
     }
     try {
@@ -147,7 +148,7 @@ export class CharacterStateModal extends Modal {
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
+import { t } from '../i18n'
 import type { DictionaryDraft, DictionaryEntry } from '../dictionaryStore'
 import type MaziPlugin from '../main'
 
@@ -10,7 +11,7 @@ export class DictionaryModal extends Modal {
     private onDone?: (filePath: string) => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑词条' : '新建词条')
+    this.titleEl.setText(existing ? t('ui.dict.edit') : t('ui.dict.new'))
   }
 
   private draft: DictionaryDraft = this.existing
@@ -40,20 +41,20 @@ export class DictionaryModal extends Modal {
     contentEl.addClass('mazi-v-min-width')
 
     new Setting(contentEl)
-      .setName('名称')
+      .setName(t('ui.dict.name'))
       .addText((text) =>
         text
           .setValue(this.draft.name)
-          .setPlaceholder('如：青冥宗')
+          .setPlaceholder(t('ui.dict.namePh'))
           .onChange((v) => (this.draft.name = v))
       )
 
     new Setting(contentEl)
-      .setName('别称')
-      .setDesc('正文里指代该词条的其他叫法，逗号分隔。只有登记过的别称才会被自动识别并转成链接。')
+      .setName(t('common.aliases'))
+      .setDesc(t('ui.dict.aliasesDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('如：青冥剑派, 青冥')
+          .setPlaceholder(t('ui.dict.aliasesPh'))
           .setValue(this.draft.aliases.join(', '))
           .onChange((v) => {
             this.draft.aliases = v
@@ -65,7 +66,7 @@ export class DictionaryModal extends Modal {
 
     const cats = this.plugin.dictionaryStore?.categories || []
     new Setting(contentEl)
-      .setName('分类')
+      .setName(t('common.category'))
       .addDropdown((dd) => {
         for (const c of cats) dd.addOption(c, c)
         dd.setValue(this.draft.category || '其他')
@@ -73,18 +74,18 @@ export class DictionaryModal extends Modal {
       })
 
     new Setting(contentEl)
-      .setName('上级词条')
-      .setDesc('留空表示根节点。用于组织架构图。')
+      .setName(t('ui.dict.parent'))
+      .setDesc(t('ui.dict.parentDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('输入上级词条名')
+          .setPlaceholder(t('ui.dict.parentPh'))
           .setValue(this.draft.parent)
           .onChange((v) => (this.draft.parent = v))
       )
 
     new Setting(contentEl)
-      .setName('标签')
-      .setDesc('逗号或空格分隔')
+      .setName(t('common.tags'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.tags.join(', '))
@@ -97,8 +98,8 @@ export class DictionaryModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('关联角色')
-      .setDesc('逗号或空格分隔')
+      .setName(t('common.relatedCharacters'))
+      .setDesc(t('common.commaOrSpace'))
       .addText((text) =>
         text
           .setValue(this.draft.relatedCharacters.join(', '))
@@ -111,11 +112,11 @@ export class DictionaryModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('一句话简介')
+      .setName(t('common.oneLineIntro'))
       .addTextArea((ta) =>
         ta
           .setValue(this.draft.summary)
-          .setPlaceholder('简要描述这个词条是什么')
+          .setPlaceholder(t('ui.dict.summaryPh'))
           .onChange((v) => (this.draft.summary = v))
           .inputEl.rows = 2
       )
@@ -124,16 +125,16 @@ export class DictionaryModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
-    const saveBtn = btnRow.createEl('button', { text: this.existing ? '保存' : '创建' })
+    const saveBtn = btnRow.createEl('button', { text: this.existing ? t('common.save') : t('common.create') })
     saveBtn.className = 'mod-cta'
     saveBtn.addEventListener('click', () => this.doSave())
   }
 
   async doSave(): Promise<void> {
     if (!this.draft.name.trim()) {
-      new Notice('名称不能为空')
+      new Notice(t('ui.dict.nameRequired'))
       return
     }
     try {
@@ -149,7 +150,7 @@ export class DictionaryModal extends Modal {
       this.onDone?.(filePath)
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

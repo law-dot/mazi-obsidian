@@ -1,4 +1,5 @@
 import { App, Modal, Notice, TFile } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { diffLines, diffStats, diffTruncated } from '../utils/diff'
 import type { SnapshotMeta } from '../snapshotStore'
@@ -14,7 +15,7 @@ export class SnapshotModal extends Modal {
     private file: TFile
   ) {
     super(app)
-    this.titleEl.setText(`历史版本 · ${file.basename}`)
+    this.titleEl.setText(t('ui.snap.title', { name: file.basename }))
   }
 
   async onOpen(): Promise<void> {
@@ -33,7 +34,7 @@ export class SnapshotModal extends Modal {
     const info = contentEl.createDiv()
     info.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
     info.addClass('mazi-v-font-size', 'mazi-v-color')
-    info.textContent = `章节路径：${this.file.path}`
+    info.textContent = t('ui.snap.chapterPath', { path: this.file.path })
 
     // 主体：左列表 + 右 diff
     const body = contentEl.createDiv()
@@ -45,7 +46,7 @@ export class SnapshotModal extends Modal {
     left.setCssProps({ '--mazi-flex': '0 0 280px', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-overflow': 'hidden' })
     left.addClass('mazi-v-flex', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-overflow')
     const leftHeader = left.createDiv()
-    leftHeader.textContent = '快照列表'
+    leftHeader.textContent = t('ui.snap.list')
     leftHeader.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     leftHeader.addClass('mazi-v-padding', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-bottom')
     this.listEl = left.createDiv()
@@ -57,7 +58,7 @@ export class SnapshotModal extends Modal {
     right.setCssProps({ '--mazi-flex': '1', '--mazi-display': 'flex', '--mazi-flex-direction': 'column', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-overflow': 'hidden' })
     right.addClass('mazi-v-flex', 'mazi-v-display', 'mazi-v-flex-direction', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-overflow')
     const rightHeader = right.createDiv()
-    rightHeader.textContent = '与当前版本对比'
+    rightHeader.textContent = t('ui.snap.compare')
     rightHeader.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     rightHeader.addClass('mazi-v-padding', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border-bottom')
     this.diffEl = right.createDiv()
@@ -72,16 +73,16 @@ export class SnapshotModal extends Modal {
     const hintEl = footer.createDiv()
     hintEl.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
     hintEl.addClass('mazi-v-font-size', 'mazi-v-color')
-    hintEl.textContent = '每章最多保留 20 个快照'
+    hintEl.textContent = t('ui.snap.max')
 
     const btnGroup = footer.createDiv()
     btnGroup.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px' })
     btnGroup.addClass('mazi-v-display', 'mazi-v-gap')
 
-    const deleteBtn = btnGroup.createEl('button', { text: '删除选中' })
+    const deleteBtn = btnGroup.createEl('button', { text: t('ui.snap.deleteSelected') })
     deleteBtn.addEventListener('click', () => void this.onDelete())
 
-    const restoreBtn = btnGroup.createEl('button', { text: '恢复到此版本' })
+    const restoreBtn = btnGroup.createEl('button', { text: t('ui.snap.restore') })
     restoreBtn.className = 'mod-cta'
     restoreBtn.addEventListener('click', () => void this.onRestore())
 
@@ -95,7 +96,7 @@ export class SnapshotModal extends Modal {
 
     if (list.length === 0) {
       this.listEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color mazi-v-font-size',
-        text: '暂无快照。修改并保存章节后会自动记录。'
+        text: t('ui.snap.empty')
       }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '12px' })
       this.diffEl.empty()
       return
@@ -112,7 +113,7 @@ export class SnapshotModal extends Modal {
       time.setCssProps({ '--mazi-font-weight': '500' })
       time.addClass('mazi-v-font-weight')
       const detail = row.createDiv()
-      detail.textContent = `${meta.size} 字节`
+      detail.textContent = t('ui.snap.bytes', { n: meta.size })
       detail.setCssProps({ '--mazi-font-size': '11px', '--mazi-opacity': '0.7', '--mazi-margin-top': '2px' })
       detail.addClass('mazi-v-font-size', 'mazi-v-opacity', 'mazi-v-margin-top')
 
@@ -140,7 +141,7 @@ export class SnapshotModal extends Modal {
 
     if (oldText === newText) {
       this.diffEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color',
-        text: '✓ 与当前版本完全一致'
+        text: t('ui.snap.identical')
       }).setCssProps({ '--mazi-padding': '20px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-success)' })
       return
     }
@@ -151,18 +152,18 @@ export class SnapshotModal extends Modal {
     const summary = this.diffEl.createDiv()
     summary.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-background': 'var(--background-secondary)', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     summary.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border-bottom')
-    const addedEl = summary.createEl('span', { text: `+${added} 行` })
+    const addedEl = summary.createEl('span', { text: t('ui.snap.addedLines', { n: added }) })
     addedEl.setCssProps({ '--mazi-color': 'var(--text-success)' })
     addedEl.addClass('mazi-v-color')
     summary.createEl('span', { text: ' · ' })
-    const removedEl = summary.createEl('span', { text: `-${removed} 行` })
+    const removedEl = summary.createEl('span', { text: t('ui.snap.removedLines', { n: removed }) })
     removedEl.setCssProps({ '--mazi-color': 'var(--text-error)' })
     removedEl.addClass('mazi-v-color')
 
     // 超大差异已退化为整段替换，逐行对比没有意义，明确提示用户
     if (diffTruncated(oldText, newText)) {
       const notice = this.diffEl.createDiv({
-        text: '⚠️ 两个版本差异过大，为保证响应速度仅显示统计，未逐行比对。'
+        text: t('ui.snap.tooDifferent')
       })
       notice.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-background': 'var(--background-modifier-warning)', '--mazi-color': 'var(--text-warning)', '--mazi-font-size': '12px' })
       notice.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
@@ -199,13 +200,13 @@ export class SnapshotModal extends Modal {
 
   private async onDelete(): Promise<void> {
     if (!this.selected) {
-      new Notice('请先选中一个快照')
+      new Notice(t('ui.snap.selectFirst'))
       return
     }
-    const ok = confirm(`确定删除 ${this.formatTime(this.selected.ts)} 的快照吗？`)
+    const ok = confirm(t('ui.snap.confirmDelete', { time: this.formatTime(this.selected.ts) }))
     if (!ok) return
     await this.plugin.snapshotStore!.remove(this.selected.path)
-    new Notice('已删除')
+    new Notice(t('ui.snap.deleted'))
     this.selected = null
     this.diffEl.empty()
     await this.refresh()
@@ -213,17 +214,17 @@ export class SnapshotModal extends Modal {
 
   private async onRestore(): Promise<void> {
     if (!this.selected) {
-      new Notice('请先选中一个快照')
+      new Notice(t('ui.snap.selectFirst'))
       return
     }
     const ok = confirm(
-      `确定恢复到 ${this.formatTime(this.selected.ts)} 的版本吗？\n\n当前内容会被覆盖。建议先保存当前版本（再点一次快照）。`
+      t('ui.snap.confirmRestore', { time: this.formatTime(this.selected.ts) })
     )
     if (!ok) return
     // 恢复前给当前版本打一次快照（保险）
     await this.plugin.snapshotStore!.snapshot(this.file)
     await this.plugin.snapshotStore!.restore(this.file, this.selected.path)
-    new Notice('已恢复')
+    new Notice(t('ui.snap.restored'))
     this.close()
   }
 

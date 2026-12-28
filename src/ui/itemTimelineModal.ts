@@ -1,4 +1,5 @@
 import { App, Modal } from 'obsidian'
+import { t } from '../i18n'
 import type { ItemEntry } from '../sceneItemStore'
 import {
   currentOwner,
@@ -22,27 +23,27 @@ export class ItemTimelineModal extends Modal {
     const { contentEl, titleEl } = this
     contentEl.empty()
     contentEl.addClass('mazi-timeline-modal')
-    titleEl.setText(`轨迹 · ${this.entry.name}`)
+    titleEl.setText(t('ui.itemTl.title', { name: this.entry.name }))
 
     const events = this.entry.events || []
     const head = contentEl.createDiv({ cls: 'mazi-timeline-modal-head' })
     const owner = currentOwner(events) || this.entry.owner
     if (owner) {
       const cell = head.createDiv({ cls: 'mazi-timeline-snapshot' })
-      cell.createEl('span', { cls: 'mazi-timeline-snapshot-label', text: '当前持有者' })
+      cell.createEl('span', { cls: 'mazi-timeline-snapshot-label', text: t('ui.itemTl.owner') })
       cell.createEl('span', { cls: 'mazi-timeline-snapshot-value', text: owner })
     }
     const state = currentState(events)
     if (state) {
       const cell = head.createDiv({ cls: 'mazi-timeline-snapshot' })
-      cell.createEl('span', { cls: 'mazi-timeline-snapshot-label', text: '当前状态' })
+      cell.createEl('span', { cls: 'mazi-timeline-snapshot-label', text: t('ui.itemTl.state') })
       cell.createEl('span', { cls: 'mazi-timeline-snapshot-value', text: state })
     }
 
     if (events.length === 0) {
       contentEl.createEl('div', {
         cls: 'mazi-timeline-empty',
-        text: '还没有轨迹事件。在物品编辑弹窗的「流转与状态轨迹」里添加。'
+        text: t('ui.itemTl.empty')
       })
       return
     }
@@ -51,7 +52,7 @@ export class ItemTimelineModal extends Modal {
     const owners = transferChain(events)
     if (owners.length > 1) {
       const sec = contentEl.createDiv({ cls: 'mazi-timeline-chain' })
-      sec.createEl('div', { cls: 'mazi-timeline-chain-title', text: '持有链' })
+      sec.createEl('div', { cls: 'mazi-timeline-chain-title', text: t('ui.itemTl.chain') })
       const row = sec.createDiv({ cls: 'mazi-timeline-chain-nodes' })
       owners.forEach((o, i) => {
         if (i > 0) row.createEl('span', { cls: 'mazi-timeline-chain-arrow', text: '→' })
@@ -63,7 +64,7 @@ export class ItemTimelineModal extends Modal {
     const states = stateChain(events)
     if (states.length > 1) {
       const sec = contentEl.createDiv({ cls: 'mazi-timeline-chain' })
-      sec.createEl('div', { cls: 'mazi-timeline-chain-title', text: '状态演变' })
+      sec.createEl('div', { cls: 'mazi-timeline-chain-title', text: t('ui.itemTl.evolution') })
       const row = sec.createDiv({ cls: 'mazi-timeline-chain-nodes' })
       states.forEach((s, i) => {
         if (i > 0) row.createEl('span', { cls: 'mazi-timeline-chain-arrow', text: '→' })

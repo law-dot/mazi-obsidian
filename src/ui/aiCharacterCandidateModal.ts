@@ -12,6 +12,7 @@ import {
   type ApplyResult,
   type CharacterAction
 } from '../aiCharacterExtractor'
+import { t } from '../i18n'
 
 export class AiCharacterCandidateModal extends Modal {
   private selected = new Map<string, boolean>()
@@ -39,28 +40,28 @@ export class AiCharacterCandidateModal extends Modal {
     modalEl.addClass('mazi-v-width')
     modalEl.setCssProps({ '--mazi-max-width': '94vw' })
     modalEl.addClass('mazi-v-max-width')
-    titleEl.setText(`✦ AI 提取角色 · ${this.chapterName}`)
+    titleEl.setText(t('ui.aiCand.title', { name: this.chapterName }))
 
     const summary = contentEl.createDiv({ cls: 'mazi-ai-extract-summary' })
     summary.createDiv({
-      text: `当前文档单章提取：${this.actions.length} 条候选；${this.skipped} 条已登记且无新信息，已自动略过。`
+      text: t('ui.aiCand.singleNoteIntro', { n: this.actions.length, skipped: this.skipped })
     })
     summary.createDiv({
       cls: 'mazi-ai-extract-hint',
-      text: '允许 AI 合理推断，但推断字段会单独标出，确认写入后卡片会带「AI推断」标签；请逐条核对后再确认。本功能不写报告。'
+      text: t('ui.aiCand.inferHint')
     })
 
     const tools = contentEl.createDiv({ cls: 'mazi-ai-extract-tools' })
-    const selectAll = tools.createEl('button', { text: '全选' })
+    const selectAll = tools.createEl('button', { text: t('common.selectAll') })
     selectAll.addEventListener('click', () => this.setAll(true))
-    const clearAll = tools.createEl('button', { text: '清空' })
+    const clearAll = tools.createEl('button', { text: t('common.clearAll') })
     clearAll.addEventListener('click', () => this.setAll(false))
 
     this.listEl = contentEl.createDiv({ cls: 'mazi-ai-extract-list' })
     this.renderList()
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
     this.confirmBtn = footer.createEl('button', { cls: 'mod-cta' })
     this.confirmBtn.addEventListener('click', () => void this.confirm())
@@ -77,7 +78,7 @@ export class AiCharacterCandidateModal extends Modal {
   private updateConfirmButton(): void {
     if (this.busy || this.finished) return
     const count = this.actions.filter((a) => this.selected.get(a.id)).length
-    this.confirmBtn.textContent = `确认并写入（${count}）`
+    this.confirmBtn.textContent = t('ui.aiCand.confirm', { n: count })
     this.confirmBtn.disabled = count === 0
   }
 
@@ -86,7 +87,7 @@ export class AiCharacterCandidateModal extends Modal {
     if (this.actions.length === 0) {
       this.listEl.createDiv({
         cls: 'mazi-ai-extract-empty',
-        text: '本章没有可新建或可补充的角色候选。'
+        text: t('ui.aiCand.empty')
       })
       return
     }
@@ -105,50 +106,50 @@ export class AiCharacterCandidateModal extends Modal {
       head.createEl('strong', { text: c.name })
       head.createSpan({
         cls: `mazi-ai-extract-badge${action.kind === 'update' ? ' is-update' : ''}`,
-        text: action.kind === 'update' ? '补充已有卡' : '新建卡'
+        text: action.kind === 'update' ? t('ui.aiCand.updateCard') : t('ui.aiCand.newCard')
       })
       if (action.similarTo.length) {
         head.createSpan({
           cls: 'mazi-ai-extract-badge is-warning',
-          text: `疑似重复：${action.similarTo.join('、')}`
+          text: t('ui.aiCand.similar', { names: action.similarTo.join(t('common.listSep')) })
         })
       }
 
       const grid = row.createDiv({ cls: 'mazi-ai-extract-grid' })
-      this.field(grid, '别称', c.aliases.join('、'))
-      this.field(grid, '性别', c.gender)
-      this.field(grid, '年龄', c.age)
-      this.field(grid, '定位', c.role)
-      this.field(grid, '标签', c.tags.join('、'))
-      this.field(grid, '想要', c.want)
-      this.field(grid, '真正需要', c.need)
+      this.field(grid, t('common.aliases'), c.aliases.join('、'))
+      this.field(grid, t('ui.char.gender'), c.gender)
+      this.field(grid, t('ui.char.age'), c.age)
+      this.field(grid, t('ui.aiCand.role'), c.role)
+      this.field(grid, t('common.tags'), c.tags.join('、'))
+      this.field(grid, t('ui.aiCand.want'), c.want)
+      this.field(grid, t('ui.aiCand.need'), c.need)
       this.field(
         grid,
-        '人物关系',
+        t('ui.aiCand.relations'),
         c.relations.map((r) => `${r.target}（${r.type}${r.note ? `，${r.note}` : ''}）`).join('；')
       )
-      this.field(grid, '一句话简介', c.summary, true)
+      this.field(grid, t('common.oneLineIntro'), c.summary, true)
 
       if (c.inferred.length) {
         row.createDiv({
           cls: 'mazi-ai-extract-inferred',
-          text: `AI 推断字段：${formatInferredFields(c.inferred)}；写入时会加「AI推断」标签。`
+          text: t('ui.aiCand.inferred', { fields: formatInferredFields(c.inferred) })
         })
       }
       if (c.evidence) {
-        row.createDiv({ cls: 'mazi-ai-extract-evidence', text: `证据：${c.evidence}` })
+        row.createDiv({ cls: 'mazi-ai-extract-evidence', text: t('ui.aiCand.evidence', { text: c.evidence }) })
       }
       row.createDiv({
         cls: 'mazi-ai-extract-source',
-        text: `来源章节：${c.source || this.chapterName}`
+        text: t('ui.aiCand.source', { name: c.source || this.chapterName })
       })
 
       if (action.kind === 'update' && action.changes.length) {
         row.createDiv({
           cls: 'mazi-ai-extract-changes',
-          text: `本次补充：${action.changes
+          text: t('ui.aiCand.changes', { changes: action.changes
             .map((change) => `${change.label} ${change.before} → ${change.after}`)
-            .join('；')}`
+            .join(t('common.semiSep')) })
         })
       }
     }
@@ -176,7 +177,7 @@ export class AiCharacterCandidateModal extends Modal {
 
     this.busy = true
     this.confirmBtn.disabled = true
-    this.confirmBtn.textContent = '正在写入…'
+    this.confirmBtn.textContent = t('ui.aiCand.writing')
     this.listEl.querySelectorAll('input[type="checkbox"]').forEach((el) => {
       ;(el as HTMLInputElement).disabled = true
     })
@@ -193,27 +194,27 @@ export class AiCharacterCandidateModal extends Modal {
       this.busy = false
       this.finished = true
       this.confirmBtn.disabled = false
-      this.confirmBtn.textContent = '完成'
+      this.confirmBtn.textContent = t('common.done')
 
-      const parts = [`新建 ${result.created}`, `补充 ${result.updated}`, `跳过 ${result.skipped}`]
-      if (result.failed) parts.push(`失败 ${result.failed}`)
-      let notice = `AI 角色写入完成：${parts.join('、')}`
+      const parts = [t('ui.aiCand.created', { n: result.created }), t('ui.aiCand.updated', { n: result.updated }), t('ui.aiCand.skipped', { n: result.skipped })]
+      if (result.failed) parts.push(t('ui.aiCand.failed', { n: result.failed }))
+      let notice = t('ui.aiCand.doneNotice', { parts: parts.join(t('common.listSep')) })
       if (result.errors.length) {
         // 直接把原因放进提示，不再让用户去开发者控制台翻
-        notice += `；${result.errors.slice(0, 2).join('；')}`
-        if (result.errors.length > 2) notice += ` 等 ${result.errors.length} 项，详见面板`
+        notice += t('common.semiSep') + result.errors.slice(0, 2).join(t('common.semiSep'))
+        if (result.errors.length > 2) notice += t('ui.aiCand.moreErrors', { n: result.errors.length })
         console.error('[mazi] AI 角色写入失败项', result.errors)
       }
       new Notice(notice, result.failed ? 10000 : 5000)
     } catch (err) {
       const message = err instanceof Error
         ? err.message
-        : (typeof err === 'string' ? err : JSON.stringify(err ?? '未知错误'))
+        : (typeof err === 'string' ? err : JSON.stringify(err ?? t('ui.aiCand.unknownError')))
       this.busy = false
       this.confirmBtn.disabled = false
-      this.confirmBtn.textContent = '重试写入'
+      this.confirmBtn.textContent = t('ui.aiCand.retry')
       this.renderFailure(message)
-      new Notice(`AI 角色写入失败：${message}`, 10000)
+      new Notice(t('ui.aiCand.writeFailed', { msg: message }), 10000)
       console.error('[mazi] AI 角色写入失败', err)
     }
   }
@@ -224,25 +225,25 @@ export class AiCharacterCandidateModal extends Modal {
     this.resultEl = this.listEl.createDiv({ cls: 'mazi-ai-extract-result' })
     this.resultEl.createDiv({
       cls: 'mazi-ai-extract-result-summary',
-      text: `写入结果：新建 ${result.created} · 补充 ${result.updated} · 跳过 ${result.skipped} · 失败 ${result.failed}`
+      text: t('ui.aiCand.result', { created: result.created, updated: result.updated, skipped: result.skipped, failed: result.failed })
     })
     const icons: Record<string, string> = {
       created: '✓', updated: '✓', skipped: '—', failed: '✗'
     }
     const labels: Record<string, string> = {
-      created: '已新建', updated: '已补充', skipped: '已跳过', failed: '失败'
+      created: t('ui.aiCand.createdStatus'), updated: t('ui.aiCand.updatedStatus'), skipped: t('ui.aiCand.skippedStatus'), failed: t('ui.aiCand.failedStatus')
     }
     for (const detail of result.details) {
       const row = this.resultEl.createDiv({
         cls: `mazi-ai-extract-result-row is-${detail.status}`
       })
-      const text = `${icons[detail.status]} ${detail.name}（${detail.kind === 'new' ? '新建卡' : '补充已有卡'}）— ${labels[detail.status]}`
+      const text = `${icons[detail.status]} ${detail.name}（${detail.kind === 'new' ? t('ui.aiCand.newCard') : t('ui.aiCand.updateCard')}）— ${labels[detail.status]}`
       row.createSpan({ text })
-      if (detail.error) row.createDiv({ cls: 'mazi-ai-extract-result-error', text: `原因：${detail.error}` })
+      if (detail.error) row.createDiv({ cls: 'mazi-ai-extract-result-error', text: t('ui.aiCand.reason', { msg: detail.error }) })
     }
     this.resultEl.createDiv({
       cls: 'mazi-ai-extract-hint',
-      text: '角色卡已写进库内；视图刷新不影响写入结果。点「完成」关闭本面板。'
+      text: t('ui.aiCand.writtenNotice')
     })
   }
 
@@ -252,10 +253,10 @@ export class AiCharacterCandidateModal extends Modal {
     this.resultEl = this.contentEl.createDiv({ cls: 'mazi-ai-extract-result is-failure' })
     this.resultEl.createDiv({
       cls: 'mazi-ai-extract-result-summary',
-      text: '写入过程发生异常，已勾选的候选仍保留在下方，可调整后重试。'
+      text: t('ui.aiCand.errorNotice')
     })
-    this.resultEl.createDiv({ cls: 'mazi-ai-extract-result-error', text: `原因：${message}` })
-    const back = this.resultEl.createEl('button', { text: '返回候选清单' })
+    this.resultEl.createDiv({ cls: 'mazi-ai-extract-result-error', text: t('ui.aiCand.reason', { msg: message }) })
+    const back = this.resultEl.createEl('button', { text: t('ui.aiCand.backToList') })
     back.addEventListener('click', () => {
       this.resultEl?.remove()
       this.resultEl = null

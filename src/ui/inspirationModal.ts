@@ -1,4 +1,5 @@
 import { App, Modal, Setting } from 'obsidian'
+import { t } from '../i18n'
 import type { Inspiration } from '../inspirationStore'
 
 export class InspirationModal extends Modal {
@@ -11,7 +12,7 @@ export class InspirationModal extends Modal {
     private onDone: (data: { content: string; tags: string[] }) => void
   ) {
     super(app)
-    this.titleEl.setText(existing ? '编辑灵感' : '✨ 记录灵感')
+    this.titleEl.setText(existing ? t('ui.insp.edit') : t('ui.insp.new'))
     if (existing) {
       this.content = existing.content
       this.tagsInput = existing.tags.join(', ')
@@ -28,11 +29,11 @@ export class InspirationModal extends Modal {
     const label = contentEl.createDiv()
     label.setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '500', '--mazi-margin-bottom': '6px' })
     label.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-margin-bottom')
-    label.textContent = '灵感内容'
+    label.textContent = t('ui.insp.content')
     const ta = contentEl.createEl('textarea')
     ta.setCssProps({ '--mazi-width': '100%', '--mazi-min-height': '140px', '--mazi-padding': '8px', '--mazi-font-size': '14px', '--mazi-line-height': '1.6', '--mazi-resize': 'vertical', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)', '--mazi-font-family': 'inherit' })
     ta.addClass('mazi-v-width', 'mazi-v-min-height', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-line-height', 'mazi-v-resize', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-family')
-    ta.placeholder = '一闪而过的桥段、对话、设定碎片…\n支持多行。'
+    ta.placeholder = t('ui.insp.contentPh')
     ta.value = this.content
     ta.addEventListener('input', () => (this.content = ta.value))
     ta.addEventListener('keydown', (e) => {
@@ -47,11 +48,11 @@ export class InspirationModal extends Modal {
 
     // 标签
     new Setting(contentEl)
-      .setName('标签')
-      .setDesc('逗号分隔，可选。例：桥段, 对话, 第一卷')
+      .setName(t('common.tags'))
+      .setDesc(t('ui.insp.tagsDesc'))
       .addText((text) =>
         text
-          .setPlaceholder('桥段, 对话')
+          .setPlaceholder(t('ui.insp.tagsPh'))
           .setValue(this.tagsInput)
           .onChange((v) => (this.tagsInput = v))
       )
@@ -60,10 +61,10 @@ export class InspirationModal extends Modal {
     btnRow.setCssProps({ '--mazi-display': 'flex', '--mazi-justify-content': 'flex-end', '--mazi-gap': '8px', '--mazi-margin-top': '12px' })
     btnRow.addClass('mazi-v-display', 'mazi-v-justify-content', 'mazi-v-gap', 'mazi-v-margin-top')
     btnRow
-      .createEl('button', { text: '取消' })
+      .createEl('button', { text: t('common.cancel') })
       .addEventListener('click', () => this.close())
     const okBtn = btnRow.createEl('button', {
-      text: this.existing ? '保存' : '记录'
+      text: this.existing ? t('common.save') : t('ui.charState.record')
     })
     okBtn.className = 'mod-cta'
     okBtn.addEventListener('click', () => this.submit())
@@ -71,7 +72,7 @@ export class InspirationModal extends Modal {
     const tip = contentEl.createDiv()
     tip.setCssProps({ '--mazi-margin-top': '8px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
     tip.addClass('mazi-v-margin-top', 'mazi-v-font-size', 'mazi-v-color')
-    tip.textContent = '💡 Cmd/Ctrl + Enter 快速提交'
+    tip.textContent = t('ui.insp.shortcut')
   }
 
   private submit(): void {

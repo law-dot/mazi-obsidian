@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting, type TextComponent, type ToggleComponent } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import {
   DEFAULT_PROJECT_ROOT,
@@ -60,7 +61,7 @@ export class ProjectWizardModal extends Modal {
       // （示例生成本身幂等：修改规划时已存在的文件会跳过，不会重复铺）
       generateExample: !formal
     }
-    this.titleEl.setText(initialized ? '修改项目规划' : '初始化写作项目')
+    this.titleEl.setText(initialized ? t('ui.wizard.modify') : t('ui.wizard.init'))
     this.modalEl.addClass('mazi-wizard-modal')
   }
 
@@ -72,18 +73,18 @@ export class ProjectWizardModal extends Modal {
     contentEl.createEl('p', {
       cls: 'mazi-wizard-lead',
       text: initialized
-        ? '可以更新字数规划与项目名。已建好的目录和数据不会被移动或删除。'
+        ? t('ui.wizard.modifyDesc')
         : this.values.projectMode === 'formal'
-          ? '正式写作：填好书名与规划，插件会按写作流程建齐全部目录，并只放一篇「示例导览」说明——不含任何示例文件，从你自己的空库开始。'
-          : '体验模式：插件会建齐全部目录并铺一套虚构示例《青岚记》，方便你随意试用、熟悉每个面板。填好基本信息即可开始。'
+          ? t('ui.wizard.formalDesc')
+          : t('ui.wizard.trialDesc')
     })
 
     new Setting(contentEl)
-      .setName('项目名称')
-      .setDesc('写作首页会显示这个项目名。正式写作请填你自己的书名。')
-      .addText((t) => {
-        this.nameInput = t
-        t.setPlaceholder('例如：大赵王朝')
+      .setName(t('ui.wizard.name'))
+      .setDesc(t('ui.wizard.nameDesc'))
+      .addText((inputCtl) => {
+        this.nameInput = inputCtl
+        inputCtl.setPlaceholder(t('ui.wizard.namePhFormal'))
           .setValue(this.values.projectName)
           .onChange((v) => {
             this.values.projectName = v.trim()
@@ -92,11 +93,11 @@ export class ProjectWizardModal extends Modal {
       })
 
     const rootSetting = new Setting(contentEl)
-      .setName('项目根目录')
+      .setName(t('ui.wizard.root'))
       .setDesc(
         initialized
-          ? '项目已初始化，根目录不可修改。如需更换，请先执行「清空项目并重新初始化」。'
-          : '库内的文件夹名，可含层级（如「写作/第一本书」）。不能是库根目录、隐藏目录或 .obsidian。'
+          ? t('ui.wizard.rootLocked')
+          : t('ui.wizard.rootDesc')
       )
       .addText((t) =>
         t
@@ -108,8 +109,8 @@ export class ProjectWizardModal extends Modal {
     if (initialized) rootSetting.settingEl.addClass('is-disabled')
 
     new Setting(contentEl)
-      .setName('全书总字数目标')
-      .setDesc('用于写作首页的「全书规划完成度」进度条。填 0 表示不设目标。')
+      .setName(t('s.goal.total.name'))
+      .setDesc(t('ui.wizard.totalDesc'))
       .addText((t) => {
         t.inputEl.type = 'number'
         t.inputEl.min = '0'
@@ -119,8 +120,8 @@ export class ProjectWizardModal extends Modal {
       })
 
     new Setting(contentEl)
-      .setName('计划章节数')
-      .setDesc('用来显示章节进度（已写 N / 计划 M 章）。填 0 表示不设计划。')
+      .setName(t('s.goal.chapters.name'))
+      .setDesc(t('ui.wizard.chaptersDesc'))
       .addText((t) => {
         t.inputEl.type = 'number'
         t.inputEl.min = '0'
@@ -130,8 +131,8 @@ export class ProjectWizardModal extends Modal {
       })
 
     new Setting(contentEl)
-      .setName('每日目标字数')
-      .setDesc('首页今日进度条与热力图色阶的基准。')
+      .setName(t('s.dailyGoal.name'))
+      .setDesc(t('ui.wizard.dailyDesc'))
       .addText((t) => {
         t.inputEl.type = 'number'
         t.inputEl.min = '1'
@@ -141,8 +142,8 @@ export class ProjectWizardModal extends Modal {
       })
 
     new Setting(contentEl)
-      .setName('项目开始日期')
-      .setDesc('YYYY-MM-DD，留空则用今天作为第 1 天。')
+      .setName(t('s.startDate.name'))
+      .setDesc(t('ui.wizard.startDesc'))
       .addText((t) =>
         t
           .setPlaceholder('2026-01-01')
@@ -151,14 +152,14 @@ export class ProjectWizardModal extends Modal {
       )
 
     new Setting(contentEl)
-      .setName('项目模式')
+      .setName(t('s.mode.name'))
       .setDesc(
-        '体验模式：铺一套示例供试用，首页常驻提示与「一键清空」入口，引导更主动。正式写作：建空白库、无示例文件，引导改为不打扰的轻提示，清空需要更强的二次确认。'
+        t('ui.wizard.modeDesc')
       )
       .addDropdown((d) =>
         d
-          .addOption('trial', '体验模式（可一键清空）')
-          .addOption('formal', '正式写作')
+          .addOption('trial', t('ui.wizard.modeTrial'))
+          .addOption('formal', t('s.mode.formal'))
           .setValue(this.values.projectMode)
           .onChange((v) => {
             this.values.projectMode = v as ProjectMode
@@ -177,16 +178,16 @@ export class ProjectWizardModal extends Modal {
             }
             // 同步项目名提示文案
             if (this.nameInput) {
-              this.nameInput.setPlaceholder(formal ? '例如：大赵王朝' : '例如：示例项目')
+              this.nameInput.setPlaceholder(formal ? t('ui.wizard.namePhFormal') : t('ui.wizard.namePhTrial'))
             }
           })
       )
 
     new Setting(contentEl)
-      .setName('生成演示示例')
+      .setName(t('ui.wizard.example'))
       .setDesc(
-        '写入一套虚构示例作品《青岚记》（正文、角色、设定、时间线、热力图等），帮助熟悉每个面板。' +
-        '体验模式默认开启、正式写作默认关闭；已存在的文件不会覆盖，可随时手动调整。'
+        t('ui.wizard.exampleDesc1') +
+        t('ui.wizard.exampleDesc2')
       )
       .addToggle((t) => {
         this.exampleToggle = t
@@ -199,28 +200,28 @@ export class ProjectWizardModal extends Modal {
     this.errorEl = contentEl.createDiv({ cls: 'mazi-wizard-error' })
 
     const row = contentEl.createDiv({ cls: 'mazi-wizard-actions' })
-    row.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
+    row.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close())
     const ok = row.createEl('button', {
       cls: 'mod-cta',
-      text: initialized ? '保存规划' : '创建项目并打开首页'
+      text: initialized ? t('ui.wizard.savePlan') : t('ui.wizard.create')
     })
     ok.addEventListener('click', () => this.submit())
   }
 
   private submit(): void {
     const v = this.values
-    if (!v.projectName) return this.fail('请填写项目名称')
+    if (!v.projectName) return this.fail(t('ui.wizard.errName'))
     if (!isSafeProjectRoot(v.projectRoot)) {
-      return this.fail('项目根目录不合法：不能是库根、隐藏目录、.obsidian 或含 .. 的路径')
+      return this.fail(t('ui.wizard.errRoot'))
     }
     if (v.projectStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(v.projectStartDate)) {
-      return this.fail('开始日期请按 YYYY-MM-DD 填写，或留空')
+      return this.fail(t('ui.wizard.errDate'))
     }
     if (!Number.isFinite(v.totalWordGoal) || !Number.isFinite(v.plannedChapters)) {
-      return this.fail('字数规划请填数字')
+      return this.fail(t('ui.wizard.errNumbers'))
     }
     this.close()
-    new Notice('正在创建项目…')
+    new Notice(t('ui.wizard.creating'))
     void this.plugin.projectService.initialize(v)
   }
 

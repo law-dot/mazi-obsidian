@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting, TFile } from 'obsidian'
+import { t } from '../i18n'
 import { OUTLINE_STATUSES } from '../utils/chapterOutlineBlock'
 import {
   openVolumeOutline,
@@ -27,7 +28,7 @@ export class ChapterOutlineModal extends Modal {
     private onDone?: () => void
   ) {
     super(app)
-    this.titleEl.setText(`章节大纲 · ${file.basename}`)
+    this.titleEl.setText(t('ui.outlineModal.title', { name: file.basename }))
   }
 
   async onOpen(): Promise<void> {
@@ -43,7 +44,7 @@ export class ChapterOutlineModal extends Modal {
     const data = await readChapterOutlineFromVolume(this.app, this.file)
     if (data) this.draft = { ...data }
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
-    this.wordCount = Number(fm['字数'] ?? fm.wordCount ?? 0) || 0
+    this.wordCount = Number(fm[t('common.words')] ?? fm.wordCount ?? 0) || 0
 
     // 顶部说明：让用户明白数据存在哪
     const tip = contentEl.createDiv()
@@ -52,21 +53,21 @@ export class ChapterOutlineModal extends Modal {
       'background:var(--background-secondary);border:1px solid var(--background-modifier-border);' +
       'color:var(--text-muted);font-size:12px;line-height:1.6;'
     tip.textContent =
-      '这里填写的内容保存在本卷的「大纲.md」里，整卷章节的设定集中记录、方便通看；章节正文里只有正文，不会被设定干扰，导出成书也不会带上这些内容。'
+      t('ui.outlineModal.storageDesc')
 
     const openVolume = new Setting(contentEl)
-      .setName('本卷大纲')
-      .setDesc('打开本卷的「大纲.md」，通看整卷所有章节的设定')
+      .setName(t('ui.outlineModal.volume'))
+      .setDesc(t('ui.outlineModal.volumeDesc'))
       .setClass('mazi-wide-setting')
       .addButton((btn) => {
-        btn.setButtonText('打开本卷大纲').onClick(() => {
+        btn.setButtonText(t('ui.outlineModal.openVolume')).onClick(() => {
           void (async () => {
             try {
               const outline = await openVolumeOutline(this.app, this.file)
               this.close()
               await this.app.workspace.getLeaf(false).openFile(outline)
             } catch (err) {
-              new Notice(`打开失败：${(err as Error).message}`)
+              new Notice(t('common.err.open', { msg: (err as Error).message }))
             }
           })()
         })
@@ -92,13 +93,13 @@ export class ChapterOutlineModal extends Modal {
         })
     }
 
-    addArea('概要', '卡片上显示的一句话概括', 'summary', '一句话概括这一章')
-    addArea('情节', '本章的关键事件，一行一条', 'plot', '- 事件一\n- 事件二')
-    addArea('伏笔', '本章埋下或回收的伏笔，一行一条', 'foreshadow', '- 伏笔一')
+    addArea(t('ui.outline.summary'), t('ui.outlineModal.summaryDesc'), 'summary', t('ui.outlineModal.summaryPh'))
+    addArea(t('ui.outline.plot'), t('ui.outlineModal.plotDesc'), 'plot', t('ui.outlineModal.plotPh'))
+    addArea(t('ui.outline.foreshadow'), t('ui.outlineModal.foreDesc'), 'foreshadow', t('ui.outlineModal.forePh'))
 
     new Setting(contentEl)
-      .setName('状态')
-      .setDesc('可在卡片上右键快速切换')
+      .setName(t('ui.event.status'))
+      .setDesc(t('ui.outlineModal.statusDesc'))
       .addDropdown((drop) => {
         OUTLINE_STATUSES.forEach((s) => drop.addOption(s, s))
         drop.setValue(this.draft.status).onChange((v) => (this.draft.status = v))
@@ -106,17 +107,17 @@ export class ChapterOutlineModal extends Modal {
 
     // 字数只读展示
     const wcRow = new Setting(contentEl)
-      .setName('字数')
-      .setDesc('由正文自动统计，无需填写')
+      .setName(t('common.words'))
+      .setDesc(t('ui.outlineModal.wordsDesc'))
     wcRow.controlEl.createSpan({
-      text: `${this.wordCount.toLocaleString()} 字`,
+      text: t('common.wordCount', { n: this.wordCount.toLocaleString() }),
       cls: 'mazi-outline-wordcount-readonly'
     })
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { text: '保存', cls: 'mod-cta' })
+    footer.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close())
+    const save = footer.createEl('button', { text: t('common.save'), cls: 'mod-cta' })
     save.addEventListener('click', () => void this.doSave())
   }
 
@@ -128,11 +129,11 @@ export class ChapterOutlineModal extends Modal {
         foreshadow: this.draft.foreshadow.trim() || '- ',
         status: this.draft.status
       })
-      new Notice('已保存到本卷大纲')
+      new Notice(t('ui.outlineModal.saved'))
       this.onDone?.()
       this.close()
     } catch (err) {
-      new Notice(`保存失败：${(err as Error).message}`)
+      new Notice(t('common.err.save', { msg: (err as Error).message }))
     }
   }
 

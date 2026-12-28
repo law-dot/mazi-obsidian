@@ -8,6 +8,7 @@ import {
   Notice,
   TFile
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import {
   buildCompletionIndex,
@@ -123,8 +124,8 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
     const desc = text.createDiv({
       text:
         item.kind === 'snippet'
-          ? '常用语 · 选中后插入整句'
-          : `${meta.text} · 选中后插入链接`
+          ? t('ui.completion.snippetHint')
+          : t('ui.completion.insertLink', { text: meta.text })
     })
     desc.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
     desc.addClass('mazi-v-font-size', 'mazi-v-color')
@@ -137,7 +138,7 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
     this.close()
 
     if (item.kind === 'snippet') {
-      new Notice('已插入常用语')
+      new Notice(t('ui.completion.inserted'))
     }
   }
 }

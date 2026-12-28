@@ -1,4 +1,5 @@
 import { FuzzySuggestModal, TFile } from 'obsidian'
+import { t } from '../i18n'
 import type { ChapterMeta } from '../chapterMetaStore'
 import { isVolumeOutlinePath } from '../utils/volumeOutline'
 import { isAiChatPath } from '../utils/aiChatPath'
@@ -19,7 +20,7 @@ export class ChapterPickerModal extends FuzzySuggestModal<TFile> {
     super(app)
     this.onPick = onPick
     this.isChapterPath = isChapterPath
-    this.setPlaceholder('搜索章节…')
+    this.setPlaceholder(t('ui.picker.searchChapter'))
   }
 
   getItems(): TFile[] {
@@ -50,7 +51,7 @@ export class ChapterSelectModal extends FuzzySuggestModal<ChapterMeta> {
     private onPick: (chapter: ChapterMeta) => void
   ) {
     super(app)
-    this.setPlaceholder('搜索章节名或卷名…')
+    this.setPlaceholder(t('ui.picker.searchChapterOrVolume'))
   }
 
   getItems(): ChapterMeta[] {

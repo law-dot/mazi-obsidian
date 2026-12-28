@@ -14,12 +14,13 @@ import {
   type ChapterOutlineExtractResult,
   type FieldChoice
 } from '../aiChapterOutlineExtractor'
+import { t } from '../i18n'
 
 type OutlineField = 'summary' | 'plot' | 'foreshadow'
 const FIELDS: { key: OutlineField; label: string }[] = [
-  { key: 'summary', label: '概要' },
-  { key: 'plot', label: '情节' },
-  { key: 'foreshadow', label: '伏笔' }
+  { key: 'summary', label: t('ui.outline.summary') },
+  { key: 'plot', label: t('ui.outline.plot') },
+  { key: 'foreshadow', label: t('ui.outline.foreshadow') }
 ]
 
 interface ChapterUiState {
@@ -30,9 +31,9 @@ interface ChapterUiState {
 }
 
 const FIELD_LABEL: Record<FieldChoice, string> = {
-  keep: '保留原有',
-  ai: '采用 AI',
-  clear: '清空'
+  keep: t('ui.outlineExtract.keep'),
+  ai: t('ui.outlineExtract.useAi'),
+  clear: t('common.clearAll')
 }
 
 export class ChapterOutlineExtractModal extends Modal {
@@ -77,22 +78,22 @@ export class ChapterOutlineExtractModal extends Modal {
     modalEl.addClass('mazi-v-width')
     modalEl.setCssProps({ '--mazi-max-width': '94vw' })
     modalEl.addClass('mazi-v-max-width')
-    titleEl.setText('✦ AI 提取章节大纲')
+    titleEl.setText(t('ui.outlineExtract.title'))
 
     const head = contentEl.createDiv({ cls: 'mazi-ai-outline-head' })
     head.createDiv({
-      text: `范围：${this.scopeLabel} · ${this.states.length} 章`
+      text: t('ui.outlineExtract.scope', { scope: this.scopeLabel, n: this.states.length })
     })
     head.createDiv({
       cls: 'mazi-ai-outline-hint',
-      text: '逐段比对「原有 / AI 提取」，为每段选择处理方式。状态字段不在提取范围，保持原样。确认后才会写回各卷大纲。'
+      text: t('ui.outlineExtract.intro')
     })
 
     const tools = contentEl.createDiv({ cls: 'mazi-ai-outline-tools' })
     for (const [choice, label] of [
-      ['ai', '全部采用 AI'],
-      ['keep', '全部保留原有'],
-      ['clear', '全部清空三段']
+      ['ai', t('ui.outlineExtract.allAi')],
+      ['keep', t('ui.outlineExtract.allKeep')],
+      ['clear', t('ui.outlineExtract.allClear')]
     ] as [FieldChoice, string][]) {
       const btn = tools.createEl('button', { text: label })
       btn.addEventListener('click', () => this.setAll(choice))
@@ -105,7 +106,7 @@ export class ChapterOutlineExtractModal extends Modal {
 
     this.footerEl = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     this.statusEl = this.footerEl.createDiv({ cls: 'mazi-ai-outline-status' })
-    const cancel = this.footerEl.createEl('button', { text: '取消' })
+    const cancel = this.footerEl.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
     this.confirmBtn = this.footerEl.createEl('button', { cls: 'mod-cta' })
     this.confirmBtn.addEventListener('click', () => void this.confirm())
@@ -140,14 +141,14 @@ export class ChapterOutlineExtractModal extends Modal {
   private updateConfirmButton(): void {
     if (this.busy || this.finished) return
     const selected = this.states.filter((s) => s.result.extracted).length
-    this.confirmBtn.textContent = `确认并写入（${selected} 章）`
+    this.confirmBtn.textContent = t('ui.outlineExtract.confirm', { n: selected })
     this.confirmBtn.disabled = selected === 0
   }
 
   private renderList(): void {
     this.listEl.empty()
     if (this.states.length === 0) {
-      this.listEl.createDiv({ cls: 'mazi-ai-extract-empty', text: '没有可确认的章节。' })
+      this.listEl.createDiv({ cls: 'mazi-ai-extract-empty', text: t('ui.outlineExtract.empty') })
       return
     }
     for (const st of this.states) {
@@ -155,18 +156,18 @@ export class ChapterOutlineExtractModal extends Modal {
       const title = block.createDiv({ cls: 'mazi-ai-outline-chapter-title' })
       title.textContent = st.result.chapter.chapter
       if (st.result.error) {
-        block.createDiv({ cls: 'mazi-ai-outline-error', text: `✕ 提取失败：${st.result.error}` })
+        block.createDiv({ cls: 'mazi-ai-outline-error', text: t('ui.outlineExtract.extractFailed', { msg: st.result.error }) })
         continue
       }
       if (st.written) {
-        block.createDiv({ cls: 'mazi-ai-outline-ok', text: '✓ 已写入' })
+        block.createDiv({ cls: 'mazi-ai-outline-ok', text: t('ui.outlineExtract.written') })
         continue
       }
       if (st.error) {
-        block.createDiv({ cls: 'mazi-ai-outline-error', text: `✕ 写入失败：${st.error}（可重新点确认重试）` })
+        block.createDiv({ cls: 'mazi-ai-outline-error', text: t('ui.outlineExtract.writeFailed', { msg: st.error }) })
       }
       if (st.result.truncated) {
-        block.createDiv({ cls: 'mazi-ai-outline-warn', text: '⚠ 本章正文过长，提取时已截断，请核对结果' })
+        block.createDiv({ cls: 'mazi-ai-outline-warn', text: t('ui.outlineExtract.truncated') })
       }
       for (const { key, label } of FIELDS) {
         const row = block.createDiv({ cls: 'mazi-ai-outline-field' })
@@ -189,16 +190,16 @@ export class ChapterOutlineExtractModal extends Modal {
         const existing = (st.result.existing?.[key] || '').trim()
         const picked = (st.result.extracted?.[key] || '').trim()
         const colOld = compare.createDiv({ cls: 'mazi-ai-outline-col' })
-        colOld.createEl('div', { cls: 'mazi-ai-outline-col-label', text: '原有' })
+        colOld.createEl('div', { cls: 'mazi-ai-outline-col-label', text: t('ui.outlineExtract.original') })
         colOld.createEl('div', {
           cls: 'mazi-ai-outline-col-body' + (st.choices[key] === 'keep' ? ' is-chosen' : ''),
-          text: existing || '（空）'
+          text: existing || t('ui.outlineExtract.emptySection')
         })
         const colAi = compare.createDiv({ cls: 'mazi-ai-outline-col' })
-        colAi.createEl('div', { cls: 'mazi-ai-outline-col-label', text: 'AI 提取' })
+        colAi.createEl('div', { cls: 'mazi-ai-outline-col-label', text: t('ui.outlineExtract.ai') })
         colAi.createEl('div', {
           cls: 'mazi-ai-outline-col-body' + (st.choices[key] === 'ai' ? ' is-chosen' : ''),
-          text: picked || '（空）'
+          text: picked || t('ui.outlineExtract.emptySection')
         })
       }
     }
@@ -208,14 +209,14 @@ export class ChapterOutlineExtractModal extends Modal {
     if (this.busy) return
     // 全部成功后的「完成」按钮 = 关闭窗口（不写库、不重复确认）
     if (this.finished) {
-      if (this.confirmBtn.textContent === '完成') this.close()
+      if (this.confirmBtn.textContent === t('common.done')) this.close()
       return
     }
     const targets = this.states.filter((s) => s.result.extracted && !s.written)
     if (targets.length === 0) return
     this.busy = true
     this.confirmBtn.disabled = true
-    this.statusEl.textContent = `正在写入 0/${targets.length} 章…`
+    this.statusEl.textContent = t('ui.outlineExtract.writing0', { total: targets.length })
 
     let wrote = 0
     let failed = 0
@@ -234,19 +235,19 @@ export class ChapterOutlineExtractModal extends Modal {
         st.error = err instanceof Error ? err.message : String(err)
         failed += 1
       }
-      this.statusEl.textContent = `正在写入 ${wrote + failed}/${targets.length} 章…`
+      this.statusEl.textContent = t('ui.outlineExtract.writing', { done: wrote + failed, total: targets.length })
       this.renderList()
     }
 
     this.busy = false
     this.finished = failed === 0
     this.plugin.refreshViews()
-    const parts = [`已写入 ${wrote} 章`]
-    if (failed) parts.push(`${failed} 章失败（可再次点确认重试）`)
+    const parts = [t('ui.outlineExtract.wrote', { n: wrote })]
+    if (failed) parts.push(t('ui.outlineExtract.failed', { n: failed }))
     this.statusEl.textContent = parts.join(' · ')
     // 全成功→「完成」可点击关闭；有失败→「重试（N 章）」继续可点重试。两者都不禁用。
-    this.confirmBtn.textContent = this.finished ? '完成' : `重试（${failed} 章）`
+    this.confirmBtn.textContent = this.finished ? t('common.done') : t('ui.outlineExtract.retry', { n: failed })
     this.confirmBtn.disabled = false
-    if (wrote > 0) new Notice(`章节大纲已写入 ${wrote} 章`)
+    if (wrote > 0) new Notice(t('ui.outlineExtract.notice', { n: wrote }))
   }
 }
