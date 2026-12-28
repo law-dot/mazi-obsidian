@@ -31,7 +31,7 @@ import { parseExtractedOutline, buildOutlineFromChoices } from '../src/utils/cha
 import {
   currentOwner, currentState, transferChain, buildTimelineBlock, upsertTimelineBlock
 } from '../src/utils/itemTimeline'
-import { setLanguage, getLanguage, resolveLanguagePreference, t, tableKeys } from '../src/i18n'
+import { setLanguage, getLanguage, resolveLanguagePreference, t, tableKeys, TABLES } from '../src/i18n'
 
 let pass = 0
 let fail = 0
@@ -146,6 +146,8 @@ ok('清单标题常量稳定', WEB_SOURCES_HEADING.includes('联网参考来源'
 // ---------- 7. i18n 文案表 ----------
 console.log('i18n 文案表')
 ok('zh/en key 集合完全一致', JSON.stringify(tableKeys('zh')) === JSON.stringify(tableKeys('en')))
+const varsOf = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join('|')
+ok('zh/en 所有 key 的插值占位符完全一致', tableKeys('zh').every((k) => varsOf(TABLES.zh[k]) === varsOf(TABLES.en[k])))
 setLanguage('zh')
 ok('默认取中文文案', t('fs.title') === '还没有伏笔')
 setLanguage('en')
@@ -171,6 +173,15 @@ const enTasks = scanCompletionTasks(emptyScanInput)
 ok('英文清单 4 条且无中文残留', enTasks.length === 4 && enTasks.every((x) => !/[\u4e00-\u9fff]/.test(x.title + x.detail)))
 ok('任务 id 跨语言稳定（忽略清单不失效）', zhTasks.map((x) => x.id).join('|') === enTasks.map((x) => x.id).join('|'))
 ok('英文库空白文案自然', enTasks[0].title === 'No characters yet' && enTasks[0].detail === 'Create your first character')
+
+// ---------- 9. 弹窗与向导双语（第 5 批）----------
+console.log('弹窗与向导双语')
+setLanguage('en')
+ok('功能菜单与初始化向导走英文', t('ui.menu.common') === 'Frequent workbenches' && t('ui.wizard.init') === 'Initialize Writing Project')
+ok('地图 / 快照 / 常用语弹窗走英文', t('ui.map.new').includes('New Map') && t('ui.snap.list') === 'Snapshot list' && t('ui.snippet.title').includes('Snippet'))
+ok('模板插值正确（英文无中文残留）', !/[\u4e00-\u9fff]/.test(t('ui.reset.confirmDesc', { name: 'Sample Project' }) + t('ui.snap.confirmDelete', { time: '10:00' }) + t('ui.linkScan.done', { n: 3, chapters: 2 })))
+setLanguage('zh')
+ok('切回中文时模板插值正确', t('ui.reset.confirmDesc', { name: '示例项目' }).includes('示例项目') && t('ui.snap.confirmDelete', { time: '10:00' }).includes('10:00'))
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)
