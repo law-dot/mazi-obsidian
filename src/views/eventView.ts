@@ -1,4 +1,5 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { EventEntry } from '../eventStore'
 import { EventModal } from '../ui/eventModal'
@@ -31,7 +32,7 @@ export class EventView extends ItemView {
   }
 
   getViewType() { return VIEW_TYPE_EVENT }
-  getDisplayText() { return '事件' }
+  getDisplayText() { return t('v.label.event') }
   getIcon() { return 'sparkle' }
 
   async onOpen() {
@@ -61,11 +62,11 @@ export class EventView extends ItemView {
     toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap' })
     toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items', 'mazi-v-flex-wrap')
 
-    const title = toolbar.createEl('strong', { text: '✨ 事件' })
+    const title = toolbar.createEl('strong', { text: t('v.event.title') })
     title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
     title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
-    const addBtn = toolbar.createEl('button', { text: '＋ 新建事件' })
+    const addBtn = toolbar.createEl('button', { text: t('v.event.new') })
     addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => new EventModal(this.app, this.plugin, null, () => this.debouncedScan()).open())
@@ -80,15 +81,15 @@ export class EventView extends ItemView {
       b.addEventListener('click', cb)
       return b
     }
-    makeMode('📅 时序', this.isTimelineMode, () => { this.isTimelineMode = true; this.renderAll() })
-    makeMode('📋 列表', !this.isTimelineMode, () => { this.isTimelineMode = false; this.renderAll() })
+    makeMode(t('v.event.timeline'), this.isTimelineMode, () => { this.isTimelineMode = true; this.renderAll() })
+    makeMode(t('v.event.list'), !this.isTimelineMode, () => { this.isTimelineMode = false; this.renderAll() })
 
     // 搜索 + 状态筛选
     const filterRow = container.createDiv()
     filterRow.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-align-items': 'center', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     filterRow.addClass('mazi-v-padding', 'mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-border-bottom')
 
-    this.searchInput = filterRow.createEl('input', { type: 'search', placeholder: '🔍 搜索事件名/地点/人物' })
+    this.searchInput = filterRow.createEl('input', { type: 'search', placeholder: t('v.event.search') })
     this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '14px' })
     this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.searchInput.addEventListener('input', () => this.renderEntries())
@@ -96,7 +97,7 @@ export class EventView extends ItemView {
     this.statusFilter = filterRow.createEl('select')
     this.statusFilter.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
     this.statusFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
-    this.statusFilter.createEl('option', { value: '', text: `全部 (${this.entries.length})` })
+    this.statusFilter.createEl('option', { value: '', text: t('v.common.allCount', { n: this.entries.length }) })
     const counts = { '已发生': 0, '进行中': 0, '未开始': 0 }
     for (const e of this.entries) counts[e.status]++
     for (const [s, c] of Object.entries(counts)) {
@@ -156,18 +157,18 @@ export class EventView extends ItemView {
       if (this.entries.length === 0) {
         renderEmptyGuide(this.listContainer, {
           icon: '✨',
-          title: '还没有事件',
-          desc: '这一页用来记录故事里发生的事——一场阴谋、一次相遇、一场大战，以及它们的时间、地点和涉及的人。',
-          firstStep: '把大纲里最先发生的那件事记下来。',
+          title: t('v.event.empty'),
+          desc: t('v.event.emptyDesc'),
+          firstStep: t('v.event.emptyTip'),
           action: {
-            label: '＋ 新建事件',
+            label: t('v.event.new'),
             onClick: () => new EventModal(this.app, this.plugin, null, () => this.debouncedScan()).open()
           }
         })
       } else {
         this.listContainer.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有匹配的事件，试试换个筛选条件'
+          text: t('v.event.noMatch')
         })
       }
       return
@@ -185,7 +186,7 @@ export class EventView extends ItemView {
     // 按 date 分组
     const groups = new Map<string, EventEntry[]>()
     for (const e of list) {
-      const d = e.date || '未标注时间'
+      const d = e.date || t('v.event.noTime')
       const arr = groups.get(d) || []
       arr.push(e)
       groups.set(d, arr)
@@ -295,7 +296,7 @@ export class EventView extends ItemView {
         const section = card.createDiv()
         section.setCssProps({ '--mazi-margin-top': '5px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-padding-top': '4px' })
         section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
-        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
+        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: t('v.event.relatedChapters', { n: allChapters.size }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
         for (const p of chs) {
           const name = p.split('/').pop()?.replace(/\.md$/, '') || p
           const vol = p.split('/').slice(-2)[0] || ''
@@ -305,7 +306,7 @@ export class EventView extends ItemView {
           link.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); this.app.workspace.openLinkText(p, '', false) })
         }
         if (allChapters.size > 3) {
-          section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: `… 还有 ${allChapters.size - 3} 章` }).setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
+          section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top', text: t('v.event.moreChapters', { n: allChapters.size - 3 }) }).setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
         }
       }
     }
@@ -333,7 +334,7 @@ export class EventView extends ItemView {
     dateBar.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
     dateBar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     dateBar.createDiv().style.cssText = `width:8px;height:8px;border-radius:50%;background:${color};`
-    dateBar.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: entry.date || '未标注' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
+    dateBar.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: entry.date || t('v.common.unmarked') }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
     dateBar.createEl('span', { text: entry.status }).style.cssText = `font-size:11px;color:${color};margin-left:auto;`
 
     card.createEl('strong', { cls: 'mazi-v-font-size', text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
@@ -358,7 +359,7 @@ export class EventView extends ItemView {
         const section = card.createDiv()
         section.setCssProps({ '--mazi-margin-top': '5px', '--mazi-border-top': '1px dashed var(--background-modifier-border)', '--mazi-padding-top': '4px' })
         section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
-        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: `📜 相关章节（${allChapters.size}）` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
+        section.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: t('v.event.relatedChapters', { n: allChapters.size }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '2px' })
         const chs = Array.from(allChapters).slice(0, 3)
         for (const p of chs) {
           const name = p.split('/').pop()?.replace(/\.md$/, '') || p
@@ -392,14 +393,14 @@ export class EventView extends ItemView {
 
   private showContext(entry: EventEntry, ev: MouseEvent): void {
     const m = new Menu()
-    m.addItem((mi) => mi.setTitle('打开文件').onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
-    m.addItem((mi) => mi.setTitle('编辑').onClick(() => this.openModal(entry)))
+    m.addItem((mi) => mi.setTitle(t('v.common.openFile')).onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
+    m.addItem((mi) => mi.setTitle(t('v.common.edit')).onClick(() => this.openModal(entry)))
     m.addSeparator()
-    m.addItem((mi) => mi.setTitle('标记为已发生').onClick(() => this.updateStatus(entry, '已发生')))
-    m.addItem((mi) => mi.setTitle('标记为进行中').onClick(() => this.updateStatus(entry, '进行中')))
-    m.addItem((mi) => mi.setTitle('标记为未开始').onClick(() => this.updateStatus(entry, '未开始')))
+    m.addItem((mi) => mi.setTitle(t('v.event.markHappened')).onClick(() => this.updateStatus(entry, '已发生')))
+    m.addItem((mi) => mi.setTitle(t('v.event.markOngoing')).onClick(() => this.updateStatus(entry, '进行中')))
+    m.addItem((mi) => mi.setTitle(t('v.event.markNotStarted')).onClick(() => this.updateStatus(entry, '未开始')))
     m.addSeparator()
-    m.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
+    m.addItem((mi) => mi.setTitle(t('common.delete')).onClick(() => this.confirmDelete(entry)))
     m.showAtPosition({ x: ev.clientX, y: ev.clientY })
   }
 
@@ -409,15 +410,15 @@ export class EventView extends ItemView {
       const raw = await this.app.vault.read(entry.file)
       const newRaw = raw.replace(/^status:\s*"?[^"]*"?$/m, `status: ${status}`)
       if (newRaw !== raw) await this.app.vault.modify(entry.file, newRaw)
-      new Notice('已更新状态')
+      new Notice(t('v.event.statusUpdated'))
       this.debouncedScan()
-    } catch (err) { new Notice(`失败：${(err as Error).message}`) }
+    } catch (err) { new Notice(t('v.common.failedWithMsg', { msg: (err as Error).message })) }
   }
 
   private confirmDelete(entry: EventEntry): void {
-    if (!confirm(`确定删除事件「${entry.name}」吗？`)) return
+    if (!confirm(t('v.event.confirmDelete', { name: entry.name }))) return
     void this.plugin.eventStore!.delete(entry).then(() => {
-      new Notice('已删除')
+      new Notice(t('ui.snap.deleted'))
       this.debouncedScan()
     })
   }

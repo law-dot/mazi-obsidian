@@ -1,4 +1,5 @@
 import { ItemView as ObsidianItemView, Menu, Notice, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { ItemEntry } from '../sceneItemStore'
 import { ItemModal } from '../ui/itemModal'
@@ -50,7 +51,7 @@ export class ItemView extends ObsidianItemView {
   }
 
   getViewType() { return VIEW_TYPE_ITEM }
-  getDisplayText() { return '物品' }
+  getDisplayText() { return t('v.label.item') }
   getIcon() { return 'gem' }
 
   async onOpen() {
@@ -83,18 +84,18 @@ export class ItemView extends ObsidianItemView {
       if (this.entries.length === 0) {
         renderEmptyGuide(root, {
           icon: '💎',
-          title: '还没有物品',
-          desc: '这一页用来登记书里的武器、丹药、法宝、信物等物件，以及它们的持有者和能力。',
-          firstStep: '建一件与主角相关的物品，比如一件随身兵器。',
+          title: t('v.item.empty'),
+          desc: t('v.item.emptyDesc'),
+          firstStep: t('v.item.emptyTip'),
           action: {
-            label: '＋ 新建物品',
+            label: t('v.item.new'),
             onClick: () => new ItemModal(this.app, this.plugin, null, () => this.debouncedScan()).open()
           }
         })
       } else {
         root.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有匹配的物品，试试换个筛选条件'
+          text: t('v.item.noMatch')
         })
       }
       return
@@ -114,7 +115,7 @@ export class ItemView extends ObsidianItemView {
 
     this.searchInput = bar.createEl('input', {
       cls: 'mazi-search',
-      attr: { type: 'search', placeholder: '搜索物品名/持有者/能力/标签…' }
+      attr: { type: 'search', placeholder: t('v.item.search') }
     })
     this.searchInput.value = this.filters.query
     this.searchInput.addEventListener('input', () => {
@@ -124,7 +125,7 @@ export class ItemView extends ObsidianItemView {
 
     // 分类筛选
     this.catFilter = bar.createEl('select', { cls: 'dropdown' })
-    this.catFilter.createEl('option', { value: '', text: `全部分类 (${this.entries.length})` })
+    this.catFilter.createEl('option', { value: '', text: t('v.item.allCategories', { n: this.entries.length }) })
     const counts: Record<string, number> = {}
     for (const e of this.entries) counts[e.category] = (counts[e.category] || 0) + 1
     for (const c of this.plugin.itemStore?.categories || []) {
@@ -143,7 +144,7 @@ export class ItemView extends ObsidianItemView {
     })
     const allChip = tagBar.createEl('button', {
       cls: `mazi-chip${this.filters.tag ? '' : ' is-active'}`,
-      text: '全部标签'
+      text: t('v.common.allTags')
     })
     allChip.addEventListener('click', () => { this.filters.tag = ''; this.render() })
     const shownTags = this.tagsExpanded ? tags : tags.filter((t) => t === this.filters.tag)
@@ -160,23 +161,23 @@ export class ItemView extends ObsidianItemView {
     if (tags.length > 0) {
       const toggle = tagBar.createEl('button', {
         cls: 'mazi-chip mazi-tag-toggle',
-        text: this.tagsExpanded ? `▴ 收起（${tags.length}）` : `▾ 标签（${tags.length}）`
+        text: this.tagsExpanded ? t('v.common.collapseTagsCount', { n: tags.length }) : t('v.common.tagsCount', { n: tags.length })
       })
-      toggle.setAttribute('aria-label', this.tagsExpanded ? '收起标签筛选' : '展开标签筛选')
+      toggle.setAttribute('aria-label', this.tagsExpanded ? t('v.common.collapseTags') : t('v.common.expandTags'))
       toggle.addEventListener('click', () => { this.tagsExpanded = !this.tagsExpanded; this.render() })
     }
 
     const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
-    actions.createEl('span', { cls: 'mazi-count', text: `${this.entries.length} 个物品` })
+    actions.createEl('span', { cls: 'mazi-count', text: t('v.common.itemsCount', { n: this.entries.length }) })
 
     // 视图模式：卡片 / 列表
     const viewSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
-    for (const [mode, label] of [['grid', '▦ 卡片'], ['list', '☰ 列表']] as const) {
+    for (const [mode, label] of [['grid', t('v.common.cards')], ['list', t('v.common.list')]] as const) {
       const btn = viewSwitch.createEl('button', {
         cls: `mazi-chip${this.viewMode === mode ? ' is-active' : ''}`,
         text: label
       })
-      btn.setAttribute('aria-label', mode === 'grid' ? '卡片视图' : '列表视图')
+      btn.setAttribute('aria-label', mode === 'grid' ? t('v.common.cardsAria') : t('v.common.listAria'))
       btn.addEventListener('click', () => {
         if (this.viewMode === mode) return
         this.viewMode = mode
@@ -187,12 +188,12 @@ export class ItemView extends ObsidianItemView {
     // 卡片大小两档（仅卡片视图）
     if (this.viewMode === 'grid') {
       const sizeSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
-      for (const [mode, label] of [['small', '▦ 小'], ['large', '▤ 大']] as const) {
+      for (const [mode, label] of [['small', t('v.common.small')], ['large', t('v.common.large')]] as const) {
         const btn = sizeSwitch.createEl('button', {
           cls: `mazi-chip${this.cardSize === mode ? ' is-active' : ''}`,
           text: label
         })
-        btn.setAttribute('aria-label', mode === 'small' ? '小卡片视图' : '大卡片视图')
+        btn.setAttribute('aria-label', mode === 'small' ? t('v.common.smallAria') : t('v.common.largeAria'))
         btn.addEventListener('click', () => {
           if (this.cardSize === mode) return
           this.cardSize = mode
@@ -202,17 +203,17 @@ export class ItemView extends ObsidianItemView {
     }
 
     // 原生 Bases 数据库入口
-    const dbBtn = actions.createEl('button', { cls: 'mazi-chip', text: '🗄 数据库' })
-    dbBtn.setAttribute('aria-label', '用 Obsidian Bases 打开物品库')
-    dbBtn.setAttribute('title', '生成并用 Obsidian 原生 Bases 打开物品库.base（可在表内排序/筛选/编辑）')
+    const dbBtn = actions.createEl('button', { cls: 'mazi-chip', text: t('v.common.database') })
+    dbBtn.setAttribute('aria-label', t('v.item.openBase'))
+    dbBtn.setAttribute('title', t('v.item.openBaseDesc'))
     dbBtn.addEventListener('click', () => void this.openItemBase())
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '刷新')
+    refresh.setAttribute('aria-label', t('v.common.refreshPlain'))
     refresh.addEventListener('click', () => { void this.scan().then(() => this.render()) })
 
-    const create = actions.createEl('button', { cls: 'mod-cta', text: '新建物品' })
+    const create = actions.createEl('button', { cls: 'mod-cta', text: t('ui.item.new') })
     create.addEventListener('click', () => new ItemModal(this.app, this.plugin, null, () => this.debouncedScan()).open())
   }
 
@@ -222,7 +223,7 @@ export class ItemView extends ObsidianItemView {
       const file = await ensureItemBase(this.app, folder)
       await this.app.workspace.getLeaf('tab').openFile(file)
     } catch (err) {
-      new Notice(`打开物品数据库失败：${(err as Error).message}`)
+      new Notice(t('v.item.openBaseFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -266,20 +267,20 @@ export class ItemView extends ObsidianItemView {
     const host = parent.createDiv({ cls: 'mazi-list-view' })
     const table = host.createEl('table', { cls: 'mazi-char-table' })
     const columns: { key: string; label: string }[] = [
-      { key: 'name', label: '物品名' },
-      { key: 'category', label: '分类' },
-      { key: 'heat', label: '热度' },
-      { key: 'owner', label: '持有者' },
-      { key: 'currentOwner', label: '当前持有者' },
-      { key: 'currentState', label: '当前状态' },
-      { key: 'ability', label: '能力效果' },
-      { key: 'boundary', label: '能力边界/代价' },
-      { key: 'appearance', label: '外观' },
-      { key: 'tags', label: '标签' },
-      { key: 'relatedCharacters', label: '关联角色' },
-      { key: 'aliases', label: '别称' },
-      { key: 'summary', label: '简介' },
-      { key: 'chapters', label: '出场' }
+      { key: 'name', label: t('ui.item.name') },
+      { key: 'category', label: t('common.category') },
+      { key: 'heat', label: t('common.heat') },
+      { key: 'owner', label: t('ui.item.owner') },
+      { key: 'currentOwner', label: t('ui.itemTl.owner') },
+      { key: 'currentState', label: t('ui.itemTl.state') },
+      { key: 'ability', label: t('v.item.abilityEffect') },
+      { key: 'boundary', label: t('ui.item.boundary') },
+      { key: 'appearance', label: t('ui.item.appearance') },
+      { key: 'tags', label: t('common.tags') },
+      { key: 'relatedCharacters', label: t('ctask.f.related') },
+      { key: 'aliases', label: t('common.aliases') },
+      { key: 'summary', label: t('ctask.f.summary') },
+      { key: 'chapters', label: t('v.cards.appearances') }
     ]
 
     const thead = table.createEl('thead')
@@ -292,7 +293,7 @@ export class ItemView extends ObsidianItemView {
         cls: `mazi-sort-arrow${active ? '' : ' is-hidden'}`,
         text: this.listSort.asc ? '▲' : '▼'
       })
-      th.setAttribute('aria-label', `按${col.label}排序`)
+      th.setAttribute('aria-label', t('v.common.sortBy', { label: col.label }))
       th.addEventListener('click', () => {
         if (this.listSort.key === col.key) this.listSort.asc = !this.listSort.asc
         else this.listSort = { key: col.key, asc: true }
@@ -405,40 +406,40 @@ export class ItemView extends ObsidianItemView {
     const head = body.createDiv({ cls: 'mazi-card-head' })
     head.createEl('div', { cls: 'mazi-card-name', text: entry.name })
     const badge = head.createEl('span', { cls: 'mazi-badge', text: entry.category })
-    badge.setAttribute('title', `分类：${entry.category}`)
+    badge.setAttribute('title', t('v.item.categoryLabel', { category: entry.category }))
     if (entry.heat > 0) {
       const heat = head.createDiv({ cls: 'mazi-card-heat' })
-      heat.setAttribute('aria-label', `热度 ${entry.heat} 星`)
+      heat.setAttribute('aria-label', t('v.common.heatStars', { n: entry.heat }))
       heat.createSpan({ text: '★'.repeat(entry.heat) })
       heat.createSpan({ cls: 'mazi-heat-off', text: '★'.repeat(5 - entry.heat) })
     }
 
     if (entry.aliases.length > 0) {
-      body.createEl('div', { cls: 'mazi-card-alias', text: `又名 ${entry.aliases.join('、')}` })
+      body.createEl('div', { cls: 'mazi-card-alias', text: t('v.common.aka', { names: entry.aliases.join(t('common.listSep')) }) })
     }
     // v1.18.0：当前持有者/状态优先取轨迹末值，回退到静态字段
     const owner = currentOwner(entry.events || []) || entry.owner
     const state = currentState(entry.events || [])
     if (owner) {
-      body.createEl('div', { cls: 'mazi-card-meta', text: `持有者：${owner}` })
+      body.createEl('div', { cls: 'mazi-card-meta', text: t('v.item.ownerLabel', { owner }) })
     }
     if (state) {
-      body.createEl('div', { cls: 'mazi-card-meta mazi-card-state', text: `状态：${state}` })
+      body.createEl('div', { cls: 'mazi-card-meta mazi-card-state', text: t('v.item.stateLabel', { state }) })
     }
     if (entry.ability) {
       const row = body.createDiv({ cls: 'mazi-card-field' })
-      row.createEl('span', { cls: 'mazi-field-label', text: '能力：' })
+      row.createEl('span', { cls: 'mazi-field-label', text: t('v.item.abilityLabel') })
       row.createSpan({ text: entry.ability })
     }
     if (entry.appearance) {
       const row = body.createDiv({ cls: 'mazi-card-field' })
-      row.createEl('span', { cls: 'mazi-field-label', text: '外观：' })
+      row.createEl('span', { cls: 'mazi-field-label', text: t('v.item.appearanceLabel') })
       row.createSpan({ text: entry.appearance })
     }
     // v1.19.0：能力边界/代价（防战力崩坏的关键约束，单独一行突出）
     if (entry.boundary) {
       const row = body.createDiv({ cls: 'mazi-card-field mazi-card-boundary' })
-      row.createEl('span', { cls: 'mazi-field-label', text: '边界：' })
+      row.createEl('span', { cls: 'mazi-field-label', text: t('v.item.boundaryLabel') })
       row.createSpan({ text: entry.boundary })
     }
     if (entry.summary) body.createEl('div', { cls: 'mazi-card-summary', text: entry.summary })
@@ -464,8 +465,8 @@ export class ItemView extends ObsidianItemView {
     if ((entry.events || []).length > 0) {
       const last = entry.events[entry.events.length - 1]
       const sum = body.createEl('div', { cls: 'mazi-card-timeline-summary' })
-      sum.createEl('span', { cls: 'mazi-card-timeline-tag', text: last.type === 'transfer' ? '流转' : '状态' })
-      sum.createSpan({ text: describeEvent(last) + `（共 ${entry.events.length} 笔）` })
+      sum.createEl('span', { cls: 'mazi-card-timeline-tag', text: last.type === 'transfer' ? t('v.item.transfers') : t('ui.event.status') })
+      sum.createSpan({ text: describeEvent(last) + t('v.item.entriesCount', { n: entry.events.length }) })
     }
 
     const actions = card.createDiv({ cls: 'mazi-card-actions' })
@@ -497,20 +498,20 @@ export class ItemView extends ObsidianItemView {
 
   private showContext(entry: ItemEntry, ev: MouseEvent) {
     const m = new Menu()
-    m.addItem((mi) => mi.setTitle('打开文件').onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
-    m.addItem((mi) => mi.setTitle('编辑').onClick(() => new ItemModal(this.app, this.plugin, entry, () => this.debouncedScan()).open()))
+    m.addItem((mi) => mi.setTitle(t('v.common.openFile')).onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
+    m.addItem((mi) => mi.setTitle(t('v.common.edit')).onClick(() => new ItemModal(this.app, this.plugin, entry, () => this.debouncedScan()).open()))
     if ((entry.events || []).length > 0) {
-      m.addItem((mi) => mi.setTitle('查看轨迹').onClick(() => this.showTimeline(entry)))
+      m.addItem((mi) => mi.setTitle(t('v.item.viewTimeline')).onClick(() => this.showTimeline(entry)))
     }
     m.addSeparator()
-    m.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
+    m.addItem((mi) => mi.setTitle(t('common.delete')).onClick(() => this.confirmDelete(entry)))
     m.showAtPosition({ x: ev.clientX, y: ev.clientY })
   }
 
   private confirmDelete(entry: ItemEntry) {
-    if (!confirm(`确定删除物品「${entry.name}」吗？`)) return
+    if (!confirm(t('v.item.confirmDelete', { name: entry.name }))) return
     void this.plugin.itemStore!.delete(entry).then(() => {
-      new Notice('已删除')
+      new Notice(t('ui.snap.deleted'))
       this.debouncedScan()
     })
   }

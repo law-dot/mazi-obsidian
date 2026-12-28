@@ -12,6 +12,7 @@
  * 运行：npm test
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   parseName, nextOrder, maxOrder, formatChapterName, normalizeChapterName
 } from '../src/utils/chapterNaming'
@@ -182,6 +183,24 @@ ok('地图 / 快照 / 常用语弹窗走英文', t('ui.map.new').includes('New M
 ok('模板插值正确（英文无中文残留）', !/[\u4e00-\u9fff]/.test(t('ui.reset.confirmDesc', { name: 'Sample Project' }) + t('ui.snap.confirmDelete', { time: '10:00' }) + t('ui.linkScan.done', { n: 3, chapters: 2 })))
 setLanguage('zh')
 ok('切回中文时模板插值正确', t('ui.reset.confirmDesc', { name: '示例项目' }).includes('示例项目') && t('ui.snap.confirmDelete', { time: '10:00' }).includes('10:00'))
+
+// ---------- 10. 视图双语与路径契约（第 6 批）----------
+console.log('视图双语与路径契约')
+setLanguage('en')
+ok('设定/卡片/工具视图走英文', t('v.cards.empty') === 'No characters yet' && t('v.scene.empty') === 'No scenes yet' && t('v.item.empty') === 'No items yet')
+ok('视图模板插值英文无中文残留', !/[\u4e00-\u9fff]/.test(
+  t('v.cards.extractDone', { done: 3, total: 5 }) +
+  t('v.cons.status', { errors: 1, warnings: 2, infos: 0, aiPart: t('v.cons.aiPart', { n: 3 }), time: '10:00' }) +
+  t('v.map.confirmDelete', { name: 'Map', path: 'a/b.md', childPart: t('v.map.childWarning', { n: 2 }) }) +
+  t('v.item.aka', { names: 'Alias' })
+))
+setLanguage('zh')
+ok('切回中文时视图模板插值正确', t('v.cards.extractDone', { done: 3, total: 5 }) === '提取完成：3/5 章' && t('v.map.rootDir', { dir: '小说/地图' }).includes('小说/地图'))
+const viewPaths = ['characterStateView.ts', 'inspirationView.ts', 'mapView.ts', 'recycleBinView.ts']
+ok('默认路径字面量不被界面语言替换', viewPaths.every((f) => {
+  const src = readFileSync(`src/views/${f}`, 'utf8')
+  return /\|\| '小说\//.test(src) && !/t\('s\.ph\./.test(src)
+}))
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)

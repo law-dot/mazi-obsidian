@@ -1,4 +1,5 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { SceneEntry } from '../sceneItemStore'
 import type { MapMeta } from '../mapStore'
@@ -34,7 +35,7 @@ export class SceneView extends ItemView {
   }
 
   getViewType() { return VIEW_TYPE_SCENE }
-  getDisplayText() { return '场景' }
+  getDisplayText() { return t('v.label.scene') }
   getIcon() { return 'map' }
 
   async onOpen() {
@@ -65,11 +66,11 @@ export class SceneView extends ItemView {
     toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap' })
     toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items', 'mazi-v-flex-wrap')
 
-    const title = toolbar.createEl('strong', { text: '🏞 场景' })
+    const title = toolbar.createEl('strong', { text: t('v.scene.title') })
     title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
     title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
-    const addBtn = toolbar.createEl('button', { text: '＋ 新建场景' })
+    const addBtn = toolbar.createEl('button', { text: t('v.scene.new') })
     addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => new SceneModal(this.app, this.plugin, null, () => this.debouncedScan()).open())
@@ -79,7 +80,7 @@ export class SceneView extends ItemView {
     filterRow.setCssProps({ '--mazi-padding': '8px 12px', '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-align-items': 'center', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     filterRow.addClass('mazi-v-padding', 'mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-border-bottom')
 
-    this.searchInput = filterRow.createEl('input', { type: 'search', placeholder: '🔍 搜索场景名/氛围/环境' })
+    this.searchInput = filterRow.createEl('input', { type: 'search', placeholder: t('v.scene.search') })
     this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '14px' })
     this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.searchInput.addEventListener('input', () => this.renderEntries())
@@ -87,7 +88,7 @@ export class SceneView extends ItemView {
     this.catFilter = filterRow.createEl('select')
     this.catFilter.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
     this.catFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
-    this.catFilter.createEl('option', { value: '', text: `全部 (${this.entries.length})` })
+    this.catFilter.createEl('option', { value: '', text: t('v.common.allCount', { n: this.entries.length }) })
     const counts: Record<string, number> = {}
     for (const e of this.entries) counts[e.category] = (counts[e.category] || 0) + 1
     const cats = this.plugin.sceneStore?.categories || []
@@ -144,18 +145,18 @@ export class SceneView extends ItemView {
       if (this.entries.length === 0) {
         renderEmptyGuide(container, {
           icon: '🏞',
-          title: '还没有场景',
-          desc: '这一页用来登记故事发生的地方——茶楼、皇宫、荒寺、密林，以及它们的氛围和位置。',
-          firstStep: '先建一个主角最常出现的场景。',
+          title: t('v.scene.empty'),
+          desc: t('v.scene.emptyDesc'),
+          firstStep: t('v.scene.emptyTip'),
           action: {
-            label: '＋ 新建场景',
+            label: t('v.scene.new'),
             onClick: () => new SceneModal(this.app, this.plugin, null, () => this.debouncedScan()).open()
           }
         })
       } else {
         container.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有匹配的场景，试试换个筛选条件'
+          text: t('v.scene.noMatch')
         })
       }
       return
@@ -224,7 +225,7 @@ export class SceneView extends ItemView {
       mapRow.setCssProps({ '--mazi-font-size': '11px', '--mazi-margin-top': '3px' })
       mapRow.addClass('mazi-v-font-size', 'mazi-v-margin-top')
       mapRow.dataset.action = 'act'
-      const link = mapRow.createEl('span', { text: `🗺 地图链接：${mapName}` })
+      const link = mapRow.createEl('span', { text: t('v.scene.mapLink', { name: mapName }) })
       link.setCssProps({ '--mazi-color': 'var(--text-accent)', '--mazi-cursor': 'pointer' })
       link.addClass('mazi-v-color', 'mazi-v-cursor')
       link.addEventListener('click', (ev) => {
@@ -292,17 +293,17 @@ export class SceneView extends ItemView {
 
   private showContext(entry: SceneEntry, ev: MouseEvent) {
     const m = new Menu()
-    m.addItem((mi) => mi.setTitle('打开文件').onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
-    m.addItem((mi) => mi.setTitle('编辑').onClick(() => new SceneModal(this.app, this.plugin, entry, () => this.debouncedScan()).open()))
+    m.addItem((mi) => mi.setTitle(t('v.common.openFile')).onClick(() => this.app.workspace.openLinkText(entry.file.path, '', false)))
+    m.addItem((mi) => mi.setTitle(t('v.common.edit')).onClick(() => new SceneModal(this.app, this.plugin, entry, () => this.debouncedScan()).open()))
     m.addSeparator()
-    m.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
+    m.addItem((mi) => mi.setTitle(t('common.delete')).onClick(() => this.confirmDelete(entry)))
     m.showAtPosition({ x: ev.clientX, y: ev.clientY })
   }
 
   private confirmDelete(entry: SceneEntry) {
-    if (!confirm(`确定删除场景「${entry.name}」吗？`)) return
+    if (!confirm(t('v.scene.confirmDelete', { name: entry.name }))) return
     void this.plugin.sceneStore!.delete(entry).then(() => {
-      new Notice('已删除')
+      new Notice(t('ui.snap.deleted'))
       this.debouncedScan()
     })
   }

@@ -1,4 +1,5 @@
 import { ItemView, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { Character } from '../types'
 
@@ -62,7 +63,7 @@ export class GraphView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '关系图谱'
+    return t('v.label.graph')
   }
 
   getIcon(): string {
@@ -106,8 +107,8 @@ export class GraphView extends ItemView {
 
     if (this.nodes.length === 0) {
       const empty = root.createDiv({ cls: 'mazi-empty-state' })
-      empty.createEl('div', { text: '还没有角色，先建一个吧' })
-      const button = empty.createEl('button', { cls: 'mod-cta', text: '新建角色' })
+      empty.createEl('div', { text: t('v.graph.empty') })
+      const button = empty.createEl('button', { cls: 'mod-cta', text: t('ui.char.new') })
       button.addEventListener('click', () => this.plugin.openCharacter(null))
       return
     }
@@ -125,26 +126,26 @@ export class GraphView extends ItemView {
     const bar = parent.createDiv({ cls: 'mazi-toolbar' })
     bar.createEl('div', {
       cls: 'mazi-graph-title',
-      text: `${this.nodes.length} 个节点 · ${this.edges.length} 条关系`
+      text: t('v.graph.counts', { nodes: this.nodes.length, edges: this.edges.length })
     })
 
     const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
 
     const fit = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(fit, 'maximize')
-    fit.setAttribute('aria-label', '适应窗口')
+    fit.setAttribute('aria-label', t('v.graph.fit'))
     fit.addEventListener('click', () => this.fitToView())
 
     const reset = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(reset, 'refresh-cw')
-    reset.setAttribute('aria-label', '重新布局')
+    reset.setAttribute('aria-label', t('v.graph.relayout'))
     reset.addEventListener('click', () => {
       for (const node of this.nodes) delete this.plugin.data.positions[node.name]
       this.render()
     })
 
     if (total > 0) {
-      const create = actions.createEl('button', { cls: 'mod-cta', text: '新建角色' })
+      const create = actions.createEl('button', { cls: 'mod-cta', text: t('ui.char.new') })
       create.addEventListener('click', () => this.plugin.openCharacter(null))
     }
   }

@@ -1,4 +1,5 @@
 import { ItemView, WorkspaceLeaf, setIcon, Notice } from 'obsidian'
+import { t } from '../i18n'
 import {
   MAP_TYPE_ICONS,
   MAP_TYPE_LABELS,
@@ -20,7 +21,7 @@ export class MapView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '🗺 地图'
+    return t('v.map.title')
   }
 
   getIcon(): string {
@@ -54,18 +55,18 @@ export class MapView extends ItemView {
     const title = header.createDiv()
     title.createDiv({
       cls: 'mazi-view-title mazi-v-font-size',
-      text: '🗺 地图'
+      text: t('v.map.title')
     }).setCssProps({ '--mazi-font-size': '16px' })
     title.createDiv({
       cls: 'mazi-view-subtitle mazi-v-font-size mazi-v-color mazi-v-margin-top',
-      text: '基于 Excalidraw · 手绘风格 · 多层级嵌套'
+      text: t('v.map.subtitle')
     }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '2px' })
 
     const actions = header.createDiv()
     actions.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px' })
     actions.addClass('mazi-v-display', 'mazi-v-gap')
 
-    const newBtn = actions.createEl('button', { text: '＋ 新建地图' })
+    const newBtn = actions.createEl('button', { text: t('v.map.new') })
     newBtn.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '6px', '--mazi-background': 'var(--interactive-accent)', '--mazi-color': 'var(--text-on-accent)', '--mazi-border': 'none', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
     newBtn.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size')
     newBtn.addEventListener('click', () => {
@@ -75,7 +76,7 @@ export class MapView extends ItemView {
     const refreshBtn = actions.createEl('button', { text: '↻' })
     refreshBtn.setCssProps({ '--mazi-padding': '6px 10px', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
     refreshBtn.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size')
-    refreshBtn.title = '刷新'
+    refreshBtn.title = t('v.common.refreshPlain')
     refreshBtn.addEventListener('click', () => void this.render())
 
     // Excalidraw 检测横幅
@@ -85,7 +86,7 @@ export class MapView extends ItemView {
       warn.setCssProps({ '--mazi-margin': '12px', '--mazi-padding': '10px 12px', '--mazi-background': 'rgba(230,170,80,0.1)', '--mazi-border': '1px solid rgba(230,170,80,0.3)', '--mazi-border-radius': '6px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-warning)' })
       warn.addClass('mazi-v-margin', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-color')
       warn.textContent =
-        '⚠ 未检测到 Excalidraw 插件。请到社区插件搜索 "Excalidraw" 安装启用后，地图功能可完整使用。'
+        t('v.map.noExcalidraw')
     }
 
     // 地图目录信息
@@ -93,7 +94,7 @@ export class MapView extends ItemView {
     rootInfo.setCssProps({ '--mazi-padding': '8px 16px', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
     rootInfo.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-border-bottom')
     rootInfo.textContent =
-      `📁 地图目录：${this.plugin.data.settings.mapRoot || '小说/地图'}`
+      t('v.map.rootDir', { dir: this.plugin.data.settings.mapRoot || '小说/地图' })
 
     // 地图树
     const body = container.createDiv({ cls: 'mazi-map-body' })
@@ -111,7 +112,7 @@ export class MapView extends ItemView {
       }
     } catch (err) {
       body.createDiv({
-        text: `加载失败：${(err as Error).message}`
+        text: t('v.common.loadFailed', { msg: (err as Error).message })
       })
     }
   }
@@ -126,23 +127,23 @@ export class MapView extends ItemView {
     }).setCssProps({ '--mazi-font-size': '40px' })
 
     empty.createDiv({ cls: 'mazi-v-margin-top mazi-v-font-size mazi-v-color',
-      text: '还没有地图'
+      text: t('v.map.empty')
     }).setCssProps({ '--mazi-margin-top': '12px', '--mazi-font-size': '15px', '--mazi-color': 'var(--text-normal)' })
 
     empty.createDiv({ cls: 'mazi-v-margin-top mazi-v-font-size',
-      text: '点上方「＋ 新建地图」开始绘制'
+      text: t('v.map.emptyTip')
     }).setCssProps({ '--mazi-margin-top': '4px', '--mazi-font-size': '12px' })
 
     // 示例层级提示
     const tips = empty.createDiv()
     tips.setCssProps({ '--mazi-margin-top': '20px', '--mazi-padding': '12px 16px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '8px', '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-text-align': 'left', '--mazi-max-width': '280px' })
     tips.addClass('mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border-radius', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-text-align', 'mazi-v-max-width')
-    tips.createDiv({ cls: 'mazi-v-margin-bottom mazi-v-font-weight mazi-v-color', text: '💡 地图层级建议' }).setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)' })
+    tips.createDiv({ cls: 'mazi-v-margin-bottom mazi-v-font-weight mazi-v-color', text: t('v.map.hierarchyTip') }).setCssProps({ '--mazi-margin-bottom': '4px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)' })
     tips.createDiv({
-      text: '🌍 世界地图 → 🏛 国家/区域 → 🏙 城市 → 📍 小场景'
+      text: t('v.map.hierarchyExample')
     })
     tips.createDiv({ cls: 'mazi-v-margin-top',
-      text: '点击地图行后的 📌，选择场景即可自动添加带链接的钉点，无需手写场景名。'
+      text: t('v.map.pinTip')
     }).setCssProps({ '--mazi-margin-top': '4px' })
   }
 
@@ -180,7 +181,7 @@ export class MapView extends ItemView {
     const metaLine = text.createDiv()
     metaLine.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '1px', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
     metaLine.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
-    metaLine.textContent = `${MAP_TYPE_LABELS[meta.mapType]} · ${meta.pinCount} 个钉点`
+    metaLine.textContent = t('v.map.pinSummary', { type: MAP_TYPE_LABELS[meta.mapType], n: meta.pinCount })
 
     // 路径 tooltip
     text.title = meta.path
@@ -223,30 +224,30 @@ export class MapView extends ItemView {
       return btn
     }
 
-    makeBtn('🌐', '打开地图（Excalidraw）', () => {
+    makeBtn('🌐', t('v.map.open'), () => {
       void this.plugin.mapStore.openMap(meta.path)
     })
 
-    makeBtn('📌', '添加场景钉点', () => {
+    makeBtn('📌', t('v.map.addPin'), () => {
       new MapPinModal(this.app, this.plugin, meta, () => void this.render()).open()
     })
 
-    makeBtn('➕', '在这下面新建子地图', () => {
+    makeBtn('➕', t('v.map.newChild'), () => {
       this.openCreateModal(meta.path, 'country')
     })
 
-    makeBtn('✏️', '编辑元数据', () => {
+    makeBtn('✏️', t('v.map.editMeta'), () => {
       new MapEditModal(this.app, this.plugin, meta, () => void this.render()).open()
     })
 
-    makeBtn('🗑', '删除地图', () => {
+    makeBtn('🗑', t('v.map.delete'), () => {
       if (
         confirm(
-          `确定删除地图「${meta.displayName}」吗？\n文件路径：${meta.path}\n${meta.children.length > 0 ? `\n⚠ 它有 ${meta.children.length} 个子地图，删除后子地图会变成顶层地图。` : ''}`
+          t('v.map.confirmDelete', { name: meta.displayName, path: meta.path, childPart: meta.children.length > 0 ? t('v.map.childWarning', { n: meta.children.length }) : '' })
         )
       ) {
         void this.plugin.mapStore.deleteMap(meta.path).then(() => {
-          new Notice('已删除')
+          new Notice(t('ui.snap.deleted'))
           void this.render()
         })
       }
@@ -282,13 +283,13 @@ export class MapView extends ItemView {
             mapType: result.mapType,
             parent: result.parentPath || undefined
           })
-          new Notice(`地图已创建：${path}`)
+          new Notice(t('v.map.created', { path }))
           if (result.openAfterCreate) {
             await this.plugin.mapStore.openMap(path)
           }
           await this.render()
         } catch (err) {
-          new Notice(`创建失败：${(err as Error).message}`)
+          new Notice(t('v.common.createFailed', { msg: (err as Error).message }))
         }
       }
     ).open()

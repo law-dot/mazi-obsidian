@@ -1,4 +1,5 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { DictionaryEntry, TreeNode } from '../dictionaryStore'
 
@@ -56,7 +57,7 @@ export class OrgChartView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_ORG_CHART }
-  getDisplayText(): string { return '组织架构看板' }
+  getDisplayText(): string { return t('v.org.title') }
   getIcon(): string { return 'network' }
 
   async onOpen(): Promise<void> {
@@ -83,11 +84,11 @@ export class OrgChartView extends ItemView {
     toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '8px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center' })
     toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items')
 
-    const title = toolbar.createEl('strong', { text: '🏛 组织架构' })
+    const title = toolbar.createEl('strong', { text: t('v.org.header') })
     title.setCssProps({ '--mazi-font-size': '15px', '--mazi-margin-right': 'auto' })
     title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
-    const refreshBtn = toolbar.createEl('button', { text: '⟳ 刷新' })
+    const refreshBtn = toolbar.createEl('button', { text: t('common.refreshLong') })
     refreshBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
     refreshBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     refreshBtn.addEventListener('click', async () => {
@@ -95,12 +96,12 @@ export class OrgChartView extends ItemView {
       this.renderCanvas()
     })
 
-    const fitBtn = toolbar.createEl('button', { text: '⊡ 适应窗口' })
+    const fitBtn = toolbar.createEl('button', { text: t('v.org.fit') })
     fitBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
     fitBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     fitBtn.addEventListener('click', () => this.fitToView())
 
-    const expandBtn = toolbar.createEl('button', { text: '▼ 全部展开' })
+    const expandBtn = toolbar.createEl('button', { text: t('v.org.expandAll') })
     expandBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
     expandBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     expandBtn.addEventListener('click', () => {
@@ -108,7 +109,7 @@ export class OrgChartView extends ItemView {
       this.renderCanvas()
     })
 
-    const collapseBtn = toolbar.createEl('button', { text: '▶ 全部折叠' })
+    const collapseBtn = toolbar.createEl('button', { text: t('v.org.collapseAll') })
     collapseBtn.setCssProps({ '--mazi-padding': '4px 10px', '--mazi-font-size': '13px' })
     collapseBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     collapseBtn.addEventListener('click', () => {
@@ -183,7 +184,7 @@ export class OrgChartView extends ItemView {
       const empty = this.canvas.createDiv()
       empty.setCssProps({ '--mazi-position': 'absolute', '--mazi-inset': '0', '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '15px', '--mazi-pointer-events': 'none' })
       empty.addClass('mazi-v-position', 'mazi-v-inset', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-pointer-events')
-      empty.textContent = '📖 还没有词条。先在「设定/词条」面板里建一些条目吧。'
+      empty.textContent = t('v.org.empty')
       return
     }
 

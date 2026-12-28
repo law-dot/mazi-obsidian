@@ -1,4 +1,5 @@
 import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { InspirationModal } from '../ui/inspirationModal'
 import { renderEmptyGuide } from '../utils/emptyGuide'
@@ -29,7 +30,7 @@ export class InspirationView extends ItemView {
     return VIEW_TYPE_INSPIRATION
   }
   getDisplayText(): string {
-    return '灵感速记'
+    return t('s.sl.inspirationFile')
   }
   getIcon(): string {
     return 'lightbulb'
@@ -49,11 +50,11 @@ export class InspirationView extends ItemView {
     toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-flex-wrap')
 
     const title = toolbar.createDiv()
-    title.textContent = '✨ 灵感速记'
+    title.textContent = t('v.insp.title')
     title.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-flex': '1' })
     title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
-    const addBtn = toolbar.createEl('button', { text: '＋ 记一笔' })
+    const addBtn = toolbar.createEl('button', { text: t('v.insp.new') })
     addBtn.className = 'mod-cta'
     addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
@@ -61,7 +62,7 @@ export class InspirationView extends ItemView {
 
     // 搜索
     this.searchInput = toolbar.createEl('input', { type: 'search' }) as HTMLInputElement
-    this.searchInput.placeholder = '搜索内容或标签...'
+    this.searchInput.placeholder = t('v.insp.search')
     this.searchInput.setCssProps({ '--mazi-flex': '0 0 180px', '--mazi-padding': '4px 8px', '--mazi-font-size': '13px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-primary)', '--mazi-color': 'var(--text-normal)' })
     this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
     this.searchInput.addEventListener('input', () => {
@@ -101,7 +102,7 @@ export class InspirationView extends ItemView {
   private openCreate(): void {
     new InspirationModal(this.app, null, ({ content, tags }) => {
       void this.plugin.inspirationStore!.add(content, tags).then(() => {
-        new Notice('灵感已记录')
+        new Notice(t('v.insp.saved'))
         this.debouncedRender()
       })
     }).open()
@@ -126,7 +127,7 @@ export class InspirationView extends ItemView {
     // 渲染标签筛选
     if (tags.length > 0) {
       const allBtn = this.tagFilterEl.createEl('button', {
-        text: `全部 (${all.length})`
+        text: t('v.common.allCount', { n: all.length })
       })
       allBtn.style.cssText = this.tagBtnStyle(this.activeTag === null)
       allBtn.addEventListener('click', () => {
@@ -166,18 +167,18 @@ export class InspirationView extends ItemView {
       if (all.length === 0) {
         renderEmptyGuide(this.bodyEl, {
           icon: '💡',
-          title: '还没有灵感',
-          desc: '想到什么就随手记在这里——一句好台词、一个转折、一个画面。别让它溜走。',
-          firstStep: '把此刻脑子里刚冒出来的那句话记下来。',
+          title: t('v.insp.empty'),
+          desc: t('v.insp.emptyDesc'),
+          firstStep: t('v.insp.emptyTip'),
           action: {
-            label: '＋ 记一笔',
+            label: t('v.insp.new'),
             onClick: () => this.openCreate()
           }
         })
       } else {
         this.bodyEl.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有匹配的灵感，试试换个关键词'
+          text: t('v.insp.noMatch')
         })
       }
       return
@@ -234,11 +235,11 @@ export class InspirationView extends ItemView {
     }
 
     return [
-      { label: '📌 置顶', items: pinned },
-      { label: '今天', items: today },
-      { label: '昨天', items: yesterday },
-      { label: '本周', items: thisWeek },
-      { label: '更早', items: earlier }
+      { label: t('v.insp.pin'), items: pinned },
+      { label: t('v.insp.today'), items: today },
+      { label: t('v.insp.yesterday'), items: yesterday },
+      { label: t('v.insp.thisWeek'), items: thisWeek },
+      { label: t('v.insp.earlier'), items: earlier }
     ]
   }
 
@@ -295,26 +296,26 @@ export class InspirationView extends ItemView {
 
     const pinBtn = footer.createEl('button', { text: item.pinned ? '📌' : '📍' })
     pinBtn.style.cssText = btnStyle
-    pinBtn.title = item.pinned ? '取消置顶' : '置顶'
+    pinBtn.title = item.pinned ? t('v.insp.unpin') : t('v.insp.pinned')
     pinBtn.addEventListener('click', () => {
       void this.plugin.inspirationStore!.togglePin(item.id).then(() => this.debouncedRender())
     })
 
-    const copyBtn = footer.createEl('button', { text: '复制' })
+    const copyBtn = footer.createEl('button', { text: t('v.common.copy') })
     copyBtn.style.cssText = btnStyle
     copyBtn.addEventListener('click', () => {
-      void navigator.clipboard.writeText(item.content).then(() => new Notice('已复制'))
+      void navigator.clipboard.writeText(item.content).then(() => new Notice(t('v.common.copied')))
     })
 
-    const editBtn = footer.createEl('button', { text: '编辑' })
+    const editBtn = footer.createEl('button', { text: t('v.common.edit') })
     editBtn.style.cssText = btnStyle
     editBtn.addEventListener('click', () => this.openEdit(item))
 
-    const delBtn = footer.createEl('button', { text: '删除' })
+    const delBtn = footer.createEl('button', { text: t('common.delete') })
     delBtn.style.cssText = btnStyle + 'color:var(--text-error);'
     delBtn.addEventListener('click', () => {
       void this.plugin.inspirationStore!.remove(item.id).then(() => {
-        new Notice('已删除')
+        new Notice(t('ui.snap.deleted'))
         this.debouncedRender()
       })
     })

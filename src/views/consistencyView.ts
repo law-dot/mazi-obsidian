@@ -1,4 +1,5 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { Issue, Severity } from '../consistencyChecker'
 import {
@@ -11,9 +12,9 @@ import type { AiClientConfig } from '../aiClient'
 export const VIEW_TYPE_CONSISTENCY = 'mazi-consistency-view'
 
 const SEVERITY_LABEL: Record<Severity, string> = {
-  error: '🔴 错误',
-  warning: '🟡 警告',
-  info: '🔵 提示'
+  error: t('v.cons.error'),
+  warning: t('v.cons.warning'),
+  info: t('v.cons.info')
 }
 
 export class ConsistencyView extends ItemView {
@@ -38,7 +39,7 @@ export class ConsistencyView extends ItemView {
     return VIEW_TYPE_CONSISTENCY
   }
   getDisplayText(): string {
-    return '一致性检查'
+    return t('v.label.consistency')
   }
   getIcon(): string {
     return 'shield-alert'
@@ -58,7 +59,7 @@ export class ConsistencyView extends ItemView {
     toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom')
 
     const title = toolbar.createDiv()
-    title.textContent = '🛡 一致性检查'
+    title.textContent = t('v.cons.title')
     title.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-flex': '1' })
     title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
@@ -66,18 +67,18 @@ export class ConsistencyView extends ItemView {
     this.statusEl.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
     this.statusEl.addClass('mazi-v-font-size', 'mazi-v-color')
 
-    const scanBtn = toolbar.createEl('button', { text: '↻ 重新扫描' })
+    const scanBtn = toolbar.createEl('button', { text: t('v.cons.rescan') })
     scanBtn.className = 'mod-cta'
     scanBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     scanBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     scanBtn.addEventListener('click', () => void this.runScan())
 
     // v1.7.0：AI 语义分析按钮（与确定性检查分开）
-    this.aiBtn = toolbar.createEl('button', { text: '✦ AI 分析' })
+    this.aiBtn = toolbar.createEl('button', { text: t('v.cons.aiAnalyze') })
     this.aiBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     this.aiBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     this.aiBtn.title =
-      '调用 AI 检查前后矛盾、POV 跳变、伏笔未收等语义问题（只读，报告存入 AI数据/分析报告/）'
+      t('v.cons.aiAnalyzeDesc')
     this.aiBtn.addEventListener('click', () => void this.runAiAnalysis())
 
     // 主体
@@ -99,8 +100,8 @@ export class ConsistencyView extends ItemView {
     if (this.scanning || this.aiAnalyzing) return
     this.setBusy(true)
     this.bodyEl.empty()
-    this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color', text: '扫描中...' }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
-    this.statusEl.textContent = '扫描中...'
+    this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color', text: t('v.cons.scanning') }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
+    this.statusEl.textContent = t('v.cons.scanning')
 
     try {
       const { ConsistencyChecker } = await import('../consistencyChecker')
@@ -113,7 +114,7 @@ export class ConsistencyView extends ItemView {
     } catch (err) {
       this.bodyEl.empty()
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color',
-        text: `扫描失败：${(err as Error).message}`
+        text: t('v.cons.scanFailed', { msg: (err as Error).message })
       }).setCssProps({ '--mazi-padding': '24px', '--mazi-color': 'var(--text-error)' })
       console.error('[mazi] 一致性检查失败', err)
     } finally {
@@ -126,29 +127,29 @@ export class ConsistencyView extends ItemView {
     if (this.aiAnalyzing || this.scanning) return
     const s = this.plugin.data.settings
     if (!s.aiEnabled) {
-      new Notice('请先在设置里启用 AI 接入并配置好模型')
+      new Notice(t('v.ai.enableFirst'))
       return
     }
     if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) {
-      new Notice('请先填写 AI 接口地址与模型名')
+      new Notice(t('v.ai.endpointFirst'))
       return
     }
     const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
     if (!key) {
-      new Notice('请先填写 AI API Key')
+      new Notice(t('v.ai.keyFirst'))
       return
     }
 
     this.aiAnalyzing = true
     if (this.aiBtn) {
       this.aiBtn.disabled = true
-      this.aiBtn.textContent = '✦ 分析中…'
+      this.aiBtn.textContent = t('v.cons.analyzingIcon')
     }
     this.bodyEl.empty()
     this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color',
-      text: 'AI 正在通读库内结构并检索相关片段，请稍候…'
+      text: t('v.cons.analyzingDesc')
     }).setCssProps({ '--mazi-padding': '24px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)' })
-    this.statusEl.textContent = 'AI 分析中…'
+    this.statusEl.textContent = t('v.cons.analyzing')
 
     const config: AiClientConfig = {
       apiBaseUrl: s.aiBaseUrl,
@@ -166,20 +167,20 @@ export class ConsistencyView extends ItemView {
       this.render()
       new Notice(
         result.issues.length
-          ? `AI 语义分析完成：发现 ${result.issues.length} 处可疑问题，报告已存入「${this.reportFolder()}」`
-          : `AI 语义分析完成：未发现明显语义问题，报告已存入「${this.reportFolder()}」`
+          ? t('v.cons.aiDoneIssues', { n: result.issues.length, folder: this.reportFolder() })
+          : t('v.cons.aiDoneClean', { folder: this.reportFolder() })
       )
     } catch (err) {
       this.bodyEl.empty()
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color',
-        text: `AI 分析失败：${(err as Error).message}`
+        text: t('v.cons.aiFailed', { msg: (err as Error).message })
       }).setCssProps({ '--mazi-padding': '24px', '--mazi-color': 'var(--text-error)' })
       console.error('[mazi] AI 一致性分析失败', err)
     } finally {
       this.aiAnalyzing = false
       if (this.aiBtn) {
         this.aiBtn.disabled = false
-        this.aiBtn.textContent = '✦ AI 分析'
+        this.aiBtn.textContent = t('v.cons.aiAnalyze')
       }
     }
   }
@@ -236,7 +237,7 @@ export class ConsistencyView extends ItemView {
       }
     } catch (err) {
       console.error('[mazi] 写入分析报告失败', err)
-      new Notice(`报告留痕失败：${(err as Error).message}`)
+      new Notice(t('v.cons.reportFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -249,18 +250,18 @@ export class ConsistencyView extends ItemView {
     const timeStr = this.lastScanTime
       ? new Date(this.lastScanTime).toLocaleTimeString('zh-CN')
       : ''
-    const aiPart = this.aiIssues === null ? '' : ` · AI ${this.aiIssues.length} 项`
+    const aiPart = this.aiIssues === null ? '' : t('v.cons.aiPart', { n: this.aiIssues.length })
     this.statusEl.textContent =
-      `${errCount} 错误 · ${warnCount} 警告 · ${infoCount} 提示${aiPart} · ${timeStr}`
+      t('v.cons.status', { errors: errCount, warnings: warnCount, infos: infoCount, aiPart, time: timeStr })
 
     // === 确定性检查区块 ===
     this.bodyEl.createDiv({ cls: 'mazi-v-font-size mazi-v-font-weight mazi-v-color mazi-v-margin',
-      text: '结构检查（确定性结果）'
+      text: t('v.cons.structural')
     }).setCssProps({ '--mazi-font-size': '12px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)', '--mazi-margin': '2px 0 8px' })
 
     if (this.deterministicIssues.length === 0) {
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-margin-bottom mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
-        text: '✓ 结构一致性良好，未发现登记/缺失类问题。'
+        text: t('v.cons.structuralOk')
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-margin-bottom': '18px', '--mazi-color': 'var(--text-success)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
     } else {
       this.renderIssueGroup(this.deterministicIssues)
@@ -271,18 +272,18 @@ export class ConsistencyView extends ItemView {
     const aiHeader = this.bodyEl.createDiv()
     aiHeader.setCssProps({ '--mazi-font-size': '12px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-muted)', '--mazi-margin': '2px 0 8px', '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px' })
     aiHeader.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap')
-    aiHeader.createSpan({ text: '✦ AI 语义分析（推测性判断，需人工核对）' })
-    const reportLink = aiHeader.createSpan({ text: `报告目录：${this.reportFolder()}` })
+    aiHeader.createSpan({ text: t('v.cons.aiSection') })
+    const reportLink = aiHeader.createSpan({ text: t('v.cons.reportDir', { dir: this.reportFolder() }) })
     reportLink.setCssProps({ '--mazi-font-size': '11px', '--mazi-font-weight': '400', '--mazi-color': 'var(--text-faint)', '--mazi-margin-left': 'auto' })
     reportLink.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin-left')
 
     if (this.aiIssues === null) {
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
-        text: '尚未运行 AI 分析。点右上角「✦ AI 分析」开始（只读，报告会留痕）。'
+        text: t('v.cons.aiNotRun')
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
     } else if (this.aiIssues.length === 0) {
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-color mazi-v-font-size mazi-v-background mazi-v-border-radius',
-        text: '✓ AI 未发现明显的语义层问题。'
+        text: t('v.cons.aiOk')
       }).setCssProps({ '--mazi-padding': '12px', '--mazi-color': 'var(--text-success)', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-border-radius': '6px' })
     } else {
       this.renderIssueGroup(this.aiIssues, true)
@@ -318,7 +319,7 @@ export class ConsistencyView extends ItemView {
       sevLabel.addClass('mazi-v-font-size')
       header.createEl('span', { cls: 'mazi-v-flex', text: type }).setCssProps({ '--mazi-flex': '1' })
       header.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-font-weight',
-        text: `${group.length} 项`
+        text: t('v.common.itemsCountPlain', { n: group.length })
       }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-font-weight': '400' })
 
       const list = section.createDiv()
@@ -376,7 +377,7 @@ export class ConsistencyView extends ItemView {
       file = matches[0] ?? null
     }
     if (!(file instanceof TFile)) {
-      new Notice(`文件不存在：${rawPath}`)
+      new Notice(t('v.cons.fileMissing', { path: rawPath }))
       return
     }
     await this.app.workspace.getLeaf(true).openFile(file)

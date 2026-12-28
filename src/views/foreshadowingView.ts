@@ -56,16 +56,16 @@ export class ForeshadowingModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this
     contentEl.addClass('mazi-foreshadowing-modal')
-    titleEl.setText(this.heading || '加入伏笔')
+    titleEl.setText(this.heading || t('v.fore.add'))
 
     if (this.editableContent) {
       new Setting(contentEl)
-        .setName('伏笔描述 *')
-        .setDesc('那句没说透的话、那件不起眼的物件…')
+        .setName(t('v.fore.descRequired'))
+        .setDesc(t('v.fore.descPlaceholder'))
         .addTextArea((area) => {
           area.inputEl.rows = 3
           area
-            .setPlaceholder('例如：老匠人临走前多看了一眼那盏灯')
+            .setPlaceholder(t('v.fore.descExample'))
             .setValue(this.content)
             .onChange((value) => (this.content = value))
         })
@@ -73,17 +73,17 @@ export class ForeshadowingModal extends Modal {
       const contentBox = contentEl.createDiv({ cls: 'mazi-foreshadowing-content' })
       contentBox.createDiv({
         cls: 'mazi-foreshadowing-content-label',
-        text: '正文中选中的文字'
+        text: t('v.fore.selectedText')
       })
       contentBox.createDiv({ cls: 'mazi-foreshadowing-content-quote', text: this.content })
     }
 
     if (this.pickChapter) {
       const setting = new Setting(contentEl)
-        .setName('来源章节 *')
-        .setDesc(this.chapterName || '未选择')
+        .setName(t('v.fore.sourceRequired'))
+        .setDesc(this.chapterName || t('v.common.notSelected'))
         .addButton((btn) =>
-          btn.setButtonText('选择章节').onClick(() => {
+          btn.setButtonText(t('v.common.selectChapter')).onClick(() => {
             this.pickChapter!((file) => {
               this.chapterName = file.name
               this.chapterPath = file.path
@@ -93,23 +93,23 @@ export class ForeshadowingModal extends Modal {
         )
     } else {
       new Setting(contentEl)
-        .setName('来源章节')
-        .setDesc('修改前请确认无误')
+        .setName(t('v.fore.source'))
+        .setDesc(t('v.fore.confirmEdit'))
         .addText((text) => text.setValue(this.chapterName).setDisabled(true))
     }
 
-    new Setting(contentEl).setName('备注（可选）').addTextArea((area) =>
+    new Setting(contentEl).setName(t('v.fore.noteOptional')).addTextArea((area) =>
       area
-        .setPlaceholder('写一写这处伏笔的意图或你希望它被如何回收')
+        .setPlaceholder(t('v.fore.notePlaceholder'))
         .setValue(this.note)
         .onChange((value) => (this.note = value))
     )
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '加入' })
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('v.common.add') })
     save.addEventListener('click', () => this.submit())
   }
 
@@ -117,11 +117,11 @@ export class ForeshadowingModal extends Modal {
 
   protected submit(): void {
     if (!this.content.trim()) {
-      new Notice(this.editableContent ? '请填写伏笔描述' : '没有选中的文字')
+      new Notice(this.editableContent ? t('v.fore.descRequiredErr') : t('v.fore.noSelectedText'))
       return
     }
     if (!this.chapterPath) {
-      new Notice('请选择来源章节')
+      new Notice(t('v.fore.selectSourceErr'))
       return
     }
     const item: Foreshadowing = {
@@ -160,20 +160,20 @@ class MarkResolvedModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this
     contentEl.addClass('mazi-foreshadowing-modal')
-    titleEl.setText('标记为已回收')
+    titleEl.setText(t('v.fore.markResolved'))
 
     const quote = contentEl.createDiv({ cls: 'mazi-foreshadowing-content-quote' })
     quote.setText(this.item.content)
 
     contentEl
-      .createEl('p', { cls: 'mazi-foreshadowing-pick-label', text: '选择回收它的章节：' })
+      .createEl('p', { cls: 'mazi-foreshadowing-pick-label', text: t('v.fore.selectResolveChapter') })
 
     const current = contentEl.createEl('div', {
       cls: 'mazi-foreshadowing-resolved-current',
-      text: this.item.resolvedChapter || '未选择'
+      text: this.item.resolvedChapter || t('v.common.notSelected')
     })
 
-    const pick = contentEl.createEl('button', { text: '选择章节' })
+    const pick = contentEl.createEl('button', { text: t('v.common.selectChapter') })
     pick.addEventListener('click', () => {
       new ChapterPickerModal(
         this.app,
@@ -190,14 +190,14 @@ class MarkResolvedModal extends Modal {
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const confirm = footer.createEl('button', { cls: 'mod-cta', text: '确认' })
+    const confirm = footer.createEl('button', { cls: 'mod-cta', text: t('v.common.confirm') })
     confirm.addEventListener('click', () => {
       const path = current.dataset.path || ''
       const name = current.getText()
-      if (!path || name === '未选择') {
-        new Notice('请选择完成章节')
+      if (!path || name === t('v.common.notSelected')) {
+        new Notice(t('v.fore.selectResolveErr'))
         return
       }
       this.onSubmit({ name, path })
@@ -227,7 +227,7 @@ export class ForeshadowingView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '伏笔'
+    return t('ui.outline.foreshadow')
   }
 
   getIcon(): string {
@@ -337,7 +337,7 @@ export class ForeshadowingView extends ItemView {
         ? { name: active.basename, path: active.path }
         : { name: '', path: '' }
     const modal = new ForeshadowingModal(this.app, {
-      heading: '新建伏笔',
+      heading: t('fs.new'),
       sourceChapter: preset,
       content: '',
       editableContent: true,
@@ -378,7 +378,7 @@ export class ForeshadowingView extends ItemView {
     const source = meta.createEl('span', { cls: 'mazi-foreshadowing-meta-source' })
     source.createEl('button', {
       cls: 'mazi-link-button',
-      text: `来源：${item.chapter}`
+      text: t('v.fore.from', { chapter: item.chapter })
     }).addEventListener('click', () => this.openChapter(item.chapterPath))
     meta.createEl('span', { text: formatDate(item.createdAt) })
 
@@ -386,7 +386,7 @@ export class ForeshadowingView extends ItemView {
       const resolved = body.createDiv({ cls: 'mazi-foreshadowing-resolved' })
       const resolvedBtn = resolved.createEl('button', {
         cls: 'mazi-link-button',
-        text: `回收于：${item.resolvedChapter}`
+        text: t('v.fore.resolvedAt', { chapter: item.resolvedChapter })
       })
       resolvedBtn.addEventListener('click', () =>
         this.openChapter(item.resolvedChapterPath)
@@ -403,7 +403,7 @@ export class ForeshadowingView extends ItemView {
     const isPending = item.status === 'pending'
     const btn = parent.createEl('button', {
       cls: 'mod-cta',
-      text: isPending ? '标记已回收' : '重新打开'
+      text: isPending ? t('v.fore.resolved') : t('v.fore.reopen')
     })
     btn.addEventListener('click', () => {
       if (isPending) {
@@ -435,7 +435,7 @@ export class ForeshadowingView extends ItemView {
   private addDeleteButton(parent: HTMLElement, item: Foreshadowing): void {
     const btn = parent.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(btn, 'trash-2')
-    btn.setAttribute('aria-label', '删除这条伏笔')
+    btn.setAttribute('aria-label', t('v.fore.deleteOne'))
     btn.addEventListener('click', async () => {
       await this.store.remove(item.id)
       await this.reload()
@@ -447,7 +447,7 @@ export class ForeshadowingView extends ItemView {
     if (file instanceof TFile) {
       void this.app.workspace.getLeaf(false).openFile(file)
     } else {
-      new Notice(`未找到章节：${path}`)
+      new Notice(t('v.common.chapterNotFound', { path }))
     }
   }
 
@@ -495,17 +495,17 @@ export class ForeshadowingView extends ItemView {
         if (!selection.trim() || !file) return
 
         menu.addItem((item) => {
-          item.setTitle('加入伏笔')
+          item.setTitle(t('v.fore.add'))
           item.setIcon('message-circle')
           item.onClick(() => {
             const modal = new ForeshadowingModal(plugin.app, {
-              heading: '加入伏笔',
+              heading: t('v.fore.add'),
               sourceChapter: { name: file.basename, path: file.path },
               content: selection
             })
             modal.submitHandler = async (foreshadowing) => {
               await store.upsert(foreshadowing)
-              new Notice('已加入伏笔')
+              new Notice(t('v.fore.added'))
               plugin.refreshViews()
             }
             modal.open()

@@ -1,4 +1,5 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import {
   STATE_TYPE_COLORS,
@@ -31,7 +32,7 @@ export class CharacterStateView extends ItemView {
     return VIEW_TYPE_CHARACTER_STATE
   }
   getDisplayText() {
-    return '角色状态'
+    return t('v.label.characterState')
   }
   getIcon() {
     return 'activity'
@@ -67,11 +68,11 @@ export class CharacterStateView extends ItemView {
     toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center' })
     toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items')
 
-    const title = toolbar.createEl('strong', { text: '📈 角色状态' })
+    const title = toolbar.createEl('strong', { text: t('v.charState.title') })
     title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
     title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
-    const addBtn = toolbar.createEl('button', { text: '＋ 记录状态' })
+    const addBtn = toolbar.createEl('button', { text: t('v.charState.new') })
     addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () =>
@@ -107,7 +108,7 @@ export class CharacterStateView extends ItemView {
 
     this.searchInput = filterRow.createEl('input', {
       type: 'search',
-      placeholder: '🔍 搜索状态/章节'
+      placeholder: t('v.charState.search')
     })
     this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '140px', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
     this.searchInput.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
@@ -150,7 +151,7 @@ export class CharacterStateView extends ItemView {
     this.charSelect.empty()
     this.charSelect.createEl('option', {
       value: '',
-      text: `全部角色 (${charSet.size})`
+      text: t('v.charState.allChars', { n: charSet.size })
     })
     for (const name of characters) {
       const count = this.entries.filter((e) => e.character === name).length
@@ -169,7 +170,7 @@ export class CharacterStateView extends ItemView {
     // 类型下拉
     const prevType = this.typeFilter
     this.typeSelect.empty()
-    this.typeSelect.createEl('option', { value: '', text: '全部类型' })
+    this.typeSelect.createEl('option', { value: '', text: t('v.charState.allTypes') })
     for (const t of STATE_TYPES) {
       const count = this.entries.filter((e) => e.type === t).length
       this.typeSelect.createEl('option', { value: t, text: `${t} (${count})` })
@@ -201,8 +202,8 @@ export class CharacterStateView extends ItemView {
       empty.addClass('mazi-v-text-align', 'mazi-v-color', 'mazi-v-padding', 'mazi-v-font-size', 'mazi-v-white-space')
       empty.textContent =
         this.entries.length === 0
-          ? '📈 还没有状态记录\n点「＋ 记录状态」开始追踪角色的成长轨迹'
-          : '没有匹配的记录'
+          ? t('v.charState.empty')
+          : t('v.charState.noMatch')
       return
     }
 
@@ -261,7 +262,7 @@ export class CharacterStateView extends ItemView {
       const spacer = head.createDiv()
       spacer.setCssProps({ '--mazi-flex': '1' })
       spacer.addClass('mazi-v-flex')
-      spacer.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: `${arr.length} 条` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+      spacer.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: t('v.common.itemsCount', { n: arr.length }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
 
       // 最新 3 条
       for (const e of arr.slice(0, 3)) {
@@ -274,7 +275,7 @@ export class CharacterStateView extends ItemView {
         row.createEl('span', { cls: 'mazi-v-color mazi-v-flex mazi-v-overflow mazi-v-text-overflow mazi-v-white-space', text: e.value }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
       }
       if (arr.length > 3) {
-        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top mazi-v-text-align', text: `查看全部 ${arr.length} 条 →` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '6px', '--mazi-text-align': 'right' })
+        card.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-top mazi-v-text-align', text: t('v.common.viewAll', { n: arr.length }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '6px', '--mazi-text-align': 'right' })
       }
     }
   }
@@ -314,7 +315,7 @@ export class CharacterStateView extends ItemView {
       const head = card.createDiv()
       head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-bottom': '4px', '--mazi-flex-wrap': 'wrap' })
       head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom', 'mazi-v-flex-wrap')
-      head.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: e.chapter || `顺序 ${e.chapterOrder}` }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
+      head.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: e.chapter || t('v.charState.order', { n: e.chapterOrder }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
       const typeTag = head.createEl('span', { text: e.type })
       typeTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;`
       const spacer = head.createDiv()
@@ -341,7 +342,7 @@ export class CharacterStateView extends ItemView {
     const summaryCard = wrapper.createDiv()
     summaryCard.setCssProps({ '--mazi-margin-left': '40px', '--mazi-margin-top': '20px', '--mazi-padding': '12px', '--mazi-border': '1px dashed var(--background-modifier-border-hover)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-primary-alt)' })
     summaryCard.addClass('mazi-v-margin-left', 'mazi-v-margin-top', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background')
-    summaryCard.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: '📌 最新状态汇总（按类型各取一条）' }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
+    summaryCard.createEl('div', { cls: 'mazi-v-font-size mazi-v-color mazi-v-margin-bottom', text: t('v.charState.latest') }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-bottom': '8px' })
 
     const latestByType = new Map<StateType, CharacterState>()
     for (const e of sorted) latestByType.set(e.type, e)
@@ -361,9 +362,9 @@ export class CharacterStateView extends ItemView {
 
   private showContext(entry: CharacterState, ev: MouseEvent): void {
     const m = new Menu()
-    m.addItem((mi) => mi.setTitle('编辑').onClick(() => this.openModal(entry)))
+    m.addItem((mi) => mi.setTitle(t('v.common.edit')).onClick(() => this.openModal(entry)))
     m.addSeparator()
-    m.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
+    m.addItem((mi) => mi.setTitle(t('common.delete')).onClick(() => this.confirmDelete(entry)))
     m.showAtPosition({ x: ev.clientX, y: ev.clientY })
   }
 
@@ -378,10 +379,10 @@ export class CharacterStateView extends ItemView {
   }
 
   private confirmDelete(entry: CharacterState): void {
-    if (!confirm(`确定删除「${entry.character} · ${entry.value}」这条记录吗？`))
+    if (!confirm(t('v.charState.confirmDelete', { name: entry.character, value: entry.value })))
       return
     void this.plugin.characterStateStore!.remove(entry.id).then(() => {
-      new Notice('已删除')
+      new Notice(t('ui.snap.deleted'))
       this.debouncedScan()
     })
   }

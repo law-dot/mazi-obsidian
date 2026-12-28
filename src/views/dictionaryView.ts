@@ -1,4 +1,5 @@
 import { App, ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { DictionaryEntry } from '../dictionaryStore'
 import { DictionaryModal } from '../ui/dictionaryModal'
@@ -24,7 +25,7 @@ export class DictionaryView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '设定/词条'
+    return t('s.head.dictionary')
   }
 
   getIcon(): string {
@@ -91,11 +92,11 @@ export class DictionaryView extends ItemView {
     toolbar.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-padding': '10px 12px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)', '--mazi-align-items': 'center', '--mazi-flex-wrap': 'wrap' })
     toolbar.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-align-items', 'mazi-v-flex-wrap')
 
-    const title = toolbar.createEl('strong', { text: '📚 设定/词条' })
+    const title = toolbar.createEl('strong', { text: t('v.dict.title') })
     title.setCssProps({ '--mazi-font-size': '16px', '--mazi-margin-right': 'auto' })
     title.addClass('mazi-v-font-size', 'mazi-v-margin-right')
 
-    const addBtn = toolbar.createEl('button', { text: '＋ 新建词条' })
+    const addBtn = toolbar.createEl('button', { text: t('v.dict.new') })
     addBtn.setCssProps({ '--mazi-padding': '4px 12px', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => this.openModal(null))
@@ -107,7 +108,7 @@ export class DictionaryView extends ItemView {
 
     this.searchInput = searchBox.createEl('input', {
       type: 'search',
-      placeholder: '🔍 搜索名称/标签/简介'
+      placeholder: t('v.dict.search')
     })
     this.searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-padding': '6px 10px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '14px' })
     this.searchInput.addClass('mazi-v-flex', 'mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
@@ -116,7 +117,7 @@ export class DictionaryView extends ItemView {
     this.categoryFilter = searchBox.createEl('select')
     this.categoryFilter.setCssProps({ '--mazi-padding': '6px 8px', '--mazi-background': 'var(--background-secondary)', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-font-size': '13px' })
     this.categoryFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
-    this.categoryFilter.createEl('option', { value: '', text: `全部 (${this.entries.length})` })
+    this.categoryFilter.createEl('option', { value: '', text: t('v.common.allCount', { n: this.entries.length }) })
     for (const [cat, count] of [...this.categoryCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       this.categoryFilter.createEl('option', { value: cat, text: `${cat} (${count})` })
     }
@@ -148,18 +149,18 @@ export class DictionaryView extends ItemView {
       if (this.entries.length === 0) {
         renderEmptyGuide(this.entriesContainer, {
           icon: '📖',
-          title: '还没有词条',
-          desc: '这一页用来放你的世界观设定——势力、功法、地理、制度、专有名词，都能记在这里。',
-          firstStep: '从最重要的一条设定开始，比如故事里的主要势力。',
+          title: t('v.dict.empty'),
+          desc: t('v.dict.emptyDesc'),
+          firstStep: t('v.dict.emptyTip'),
           action: {
-            label: '＋ 新建词条',
+            label: t('v.dict.new'),
             onClick: () => this.openModal(null)
           }
         })
       } else {
         this.entriesContainer.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有匹配的词条，试试换个关键词'
+          text: t('v.dict.noMatch')
         })
       }
       return
@@ -230,7 +231,7 @@ export class DictionaryView extends ItemView {
     editBtn.dataset.action = 'edit'
     editBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '14px', '--mazi-padding': '0 4px' })
     editBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding')
-    editBtn.title = '编辑'
+    editBtn.title = t('v.common.edit')
     editBtn.addEventListener('click', (ev) => {
       ev.stopPropagation()
       this.openModal(entry)
@@ -240,7 +241,7 @@ export class DictionaryView extends ItemView {
     delBtn.dataset.action = 'delete'
     delBtn.setCssProps({ '--mazi-border': 'none', '--mazi-background': 'transparent', '--mazi-cursor': 'pointer', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '14px', '--mazi-padding': '0 4px', '--mazi-margin-left': '4px' })
     delBtn.addClass('mazi-v-border', 'mazi-v-background', 'mazi-v-cursor', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-padding', 'mazi-v-margin-left')
-    delBtn.title = '删除'
+    delBtn.title = t('common.delete')
     delBtn.addEventListener('click', (ev) => {
       ev.stopPropagation()
       this.confirmDelete(entry)
@@ -269,19 +270,19 @@ export class DictionaryView extends ItemView {
   private showContextMenu(entry: DictionaryEntry, ev: MouseEvent): void {
     const menu = new Menu()
     menu.addItem((mi) =>
-      mi.setTitle('打开词条文件').onClick(() =>
+      mi.setTitle(t('v.dict.openFile')).onClick(() =>
         this.app.workspace.openLinkText(entry.file.path, '', false)
       )
     )
-    menu.addItem((mi) => mi.setTitle('编辑').onClick(() => this.openModal(entry)))
-    menu.addItem((mi) => mi.setTitle('删除').onClick(() => this.confirmDelete(entry)))
+    menu.addItem((mi) => mi.setTitle(t('v.common.edit')).onClick(() => this.openModal(entry)))
+    menu.addItem((mi) => mi.setTitle(t('common.delete')).onClick(() => this.confirmDelete(entry)))
     menu.showAtPosition({ x: ev.clientX, y: ev.clientY })
   }
 
   private confirmDelete(entry: DictionaryEntry): void {
-    if (!confirm(`确定删除词条「${entry.name}」吗？\n此操作会删除对应的 md 文件。`)) return
+    if (!confirm(t('v.dict.confirmDelete', { name: entry.name }))) return
     void this.plugin.dictionaryStore!.delete(entry).then(() => {
-      new Notice('已删除')
+      new Notice(t('ui.snap.deleted'))
       this.debouncedScan()
     })
   }

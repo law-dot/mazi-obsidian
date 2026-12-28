@@ -1,4 +1,5 @@
 import { App, ItemView, Modal, Notice, setIcon, Setting, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { genId, Timeline, TimelineNode, TimelineStore } from '../timelineStore'
 
@@ -28,30 +29,30 @@ class TimelineNodeModal extends Modal {
     titleEl.setText(this.options.heading)
 
     new Setting(contentEl)
-      .setName('节点标题')
-      .setDesc('时间、事件名或阶段名')
+      .setName(t('v.tl.nodeTitle'))
+      .setDesc(t('v.tl.nodeTitlePlaceholder'))
       .addText((text) =>
         text
-          .setPlaceholder('如：第一卷 · 入宗')
+          .setPlaceholder(t('v.tl.nodeTitleExample'))
           .setValue(this.title)
           .onChange((value) => (this.title = value))
       )
 
-    new Setting(contentEl).setName('描述').addTextArea((area) =>
+    new Setting(contentEl).setName(t('v.tl.desc')).addTextArea((area) =>
       area
-        .setPlaceholder('这一节点发生了什么')
+        .setPlaceholder(t('v.tl.descPlaceholder'))
         .setValue(this.desc)
         .onChange((value) => (this.desc = value))
     )
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const confirm = footer.createEl('button', { cls: 'mod-cta', text: '确定' })
+    const confirm = footer.createEl('button', { cls: 'mod-cta', text: t('v.common.ok') })
     confirm.addEventListener('click', () => {
       if (!this.title.trim()) {
-        new Notice('请填写节点标题')
+        new Notice(t('v.tl.titleRequired'))
         return
       }
       this.options.onSubmit({ title: this.title.trim(), desc: this.desc.trim() })
@@ -78,9 +79,9 @@ class ConfirmModal extends Modal {
     this.contentEl.createEl('p', { text: this.message })
     const footer = this.contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const confirm = footer.createEl('button', { cls: 'mod-warning', text: '删除' })
+    const confirm = footer.createEl('button', { cls: 'mod-warning', text: t('common.delete') })
     confirm.addEventListener('click', () => {
       this.onConfirm()
       this.close()
@@ -112,7 +113,7 @@ export class TimelineView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '时间线'
+    return t('v.label.timeline')
   }
 
   getIcon(): string {
@@ -139,8 +140,8 @@ export class TimelineView extends ItemView {
 
     if (this.timelines.length === 0) {
       const empty = root.createDiv({ cls: 'mazi-empty-state' })
-      empty.createEl('div', { text: '还没有时间线' })
-      const button = empty.createEl('button', { cls: 'mod-cta', text: '新建时间线' })
+      empty.createEl('div', { text: t('v.tl.empty') })
+      const button = empty.createEl('button', { cls: 'mod-cta', text: t('v.tl.new') })
       button.addEventListener('click', () => this.addTimeline())
       return
     }
@@ -155,18 +156,18 @@ export class TimelineView extends ItemView {
     const bar = parent.createDiv({ cls: 'mazi-toolbar' })
     bar.createEl('div', {
       cls: 'mazi-count',
-      text: `${this.timelines.length} 条时间线`
+      text: t('v.tl.count', { n: this.timelines.length })
     })
 
     const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '从文件重新读取')
+    refresh.setAttribute('aria-label', t('fs.reload'))
     refresh.addEventListener('click', () => {
       void this.reload()
     })
 
-    const add = actions.createEl('button', { cls: 'mod-cta', text: '新建时间线' })
+    const add = actions.createEl('button', { cls: 'mod-cta', text: t('v.tl.new') })
     add.addEventListener('click', () => this.addTimeline())
   }
 
@@ -175,14 +176,14 @@ export class TimelineView extends ItemView {
 
     const head = column.createDiv({ cls: 'mazi-timeline-head' })
     const title = head.createDiv({ cls: 'mazi-timeline-title', text: timeline.title })
-    title.setAttribute('title', '点击修改标题')
+    title.setAttribute('title', t('v.tl.clickRename'))
     title.addEventListener('click', () => this.editTitle(head, index))
 
     const remove = head.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(remove, 'trash-2')
-    remove.setAttribute('aria-label', '删除这条时间线')
+    remove.setAttribute('aria-label', t('v.tl.deleteOne'))
     remove.addEventListener('click', () => {
-      new ConfirmModal(this.app, `确定删除时间线「${timeline.title}」？`, () => {
+      new ConfirmModal(this.app, t('v.tl.confirmDelete', { name: timeline.title }), () => {
         this.timelines.splice(index, 1)
         this.render()
         this.scheduleSave()
@@ -191,7 +192,7 @@ export class TimelineView extends ItemView {
 
     const rail = column.createDiv({ cls: 'mazi-timeline-rail' })
     if (timeline.nodes.length === 0) {
-      rail.createDiv({ cls: 'mazi-empty-hint', text: '还没有节点' })
+      rail.createDiv({ cls: 'mazi-empty-hint', text: t('v.tl.noNodes') })
     }
 
     timeline.nodes.forEach((node, nodeIndex) => {
@@ -199,7 +200,7 @@ export class TimelineView extends ItemView {
     })
     this.bindRailDnD(rail, timeline)
 
-    const addNode = column.createEl('button', { cls: 'mazi-add-node', text: '+ 添加节点' })
+    const addNode = column.createEl('button', { cls: 'mazi-add-node', text: t('v.tl.addNode') })
     addNode.addEventListener('click', () => this.editNode(timeline, -1))
   }
 
@@ -242,14 +243,14 @@ export class TimelineView extends ItemView {
     const actions = card.createDiv({ cls: 'mazi-timeline-node-actions' })
     const edit = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(edit, 'pencil')
-    edit.setAttribute('aria-label', '编辑节点')
+    edit.setAttribute('aria-label', t('v.tl.editNode'))
     edit.addEventListener('click', () => this.editNode(timeline, nodeIndex))
 
     const remove = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(remove, 'x')
-    remove.setAttribute('aria-label', '删除节点')
+    remove.setAttribute('aria-label', t('v.tl.deleteNode'))
     remove.addEventListener('click', () => {
-      new ConfirmModal(this.app, `确定删除节点「${node.title}」？`, () => {
+      new ConfirmModal(this.app, t('v.tl.confirmDeleteNode', { name: node.title }), () => {
         timeline.nodes.splice(nodeIndex, 1)
         this.render()
         this.scheduleSave()
@@ -351,9 +352,9 @@ export class TimelineView extends ItemView {
   private editNode(timeline: Timeline, nodeIndex: number): void {
     const existing = nodeIndex >= 0 ? timeline.nodes[nodeIndex] : null
     new TimelineNodeModal(this.app, {
-      heading: existing ? '编辑节点' : '添加节点',
+      heading: existing ? t('v.tl.editNode') : t('v.tl.doAddNode'),
       initial: {
-        title: existing?.title ?? `第 ${timeline.nodes.length + 1} 节点`,
+        title: existing?.title ?? t('v.tl.nodeOrdinal', { n: timeline.nodes.length + 1 }),
         desc: existing?.desc ?? ''
       },
       onSubmit: (value) => {
@@ -361,7 +362,7 @@ export class TimelineView extends ItemView {
           (node, index) => index !== nodeIndex && node.title.trim() === value.title
         )
         if (duplicated) {
-          new Notice('这条时间线里已有同名节点')
+          new Notice(t('v.tl.duplicateNode'))
           return
         }
         if (existing) {
@@ -379,7 +380,7 @@ export class TimelineView extends ItemView {
   private addTimeline(): void {
     this.timelines.push({
       id: genId(),
-      title: `时间线 ${this.timelines.length + 1}`,
+      title: t('v.tl.defaultName', { n: this.timelines.length + 1 }),
       nodes: []
     })
     this.render()
@@ -391,13 +392,13 @@ export class TimelineView extends ItemView {
     this.saveTimer = window.setTimeout(() => {
       void this.store
         .save(this.timelines)
-        .catch((error) => new Notice(`时间线保存失败：${(error as Error).message}`))
+        .catch((error) => new Notice(t('v.tl.saveFailed', { msg: (error as Error).message })))
     }, 400)
   }
 
   private async reload(): Promise<void> {
     this.timelines = await this.store.load()
     this.render()
-    new Notice('已重新读取时间线')
+    new Notice(t('v.tl.reloaded'))
   }
 }

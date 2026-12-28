@@ -1,4 +1,5 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { RecycledItem } from '../recycleBinStore'
 
@@ -19,7 +20,7 @@ export class RecycleBinView extends ItemView {
     return VIEW_TYPE_RECYCLE_BIN
   }
   getDisplayText(): string {
-    return '章节回收站'
+    return t('s.pl.recycleBinRoot')
   }
   getIcon(): string {
     return 'trash'
@@ -38,27 +39,27 @@ export class RecycleBinView extends ItemView {
     toolbar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom')
 
     const title = toolbar.createDiv()
-    title.textContent = '🗑 章节回收站'
+    title.textContent = t('v.bin.title')
     title.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '15px', '--mazi-flex': '1' })
     title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-flex')
 
-    const hint = toolbar.createEl('span', { text: '永久保留 · 由你决定何时清理' })
+    const hint = toolbar.createEl('span', { text: t('v.bin.keepForever') })
     hint.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
     hint.addClass('mazi-v-font-size', 'mazi-v-color')
 
-    const refreshBtn = toolbar.createEl('button', { text: '↻ 刷新' })
+    const refreshBtn = toolbar.createEl('button', { text: t('common.refresh') })
     refreshBtn.setCssProps({ '--mazi-padding': '3px 8px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--background-secondary)', '--mazi-cursor': 'pointer' })
     refreshBtn.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-cursor')
     refreshBtn.addEventListener('click', () => void this.renderBody())
 
-    const emptyBtn = toolbar.createEl('button', { text: '清空回收站' })
+    const emptyBtn = toolbar.createEl('button', { text: t('v.bin.empty') })
     emptyBtn.setCssProps({ '--mazi-padding': '3px 8px', '--mazi-font-size': '12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'transparent', '--mazi-color': 'var(--text-error)', '--mazi-cursor': 'pointer' })
     emptyBtn.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor')
     emptyBtn.addEventListener('click', () => {
-      const ok = confirm('确定清空回收站吗？所有章节将被彻底删除，无法恢复。')
+      const ok = confirm(t('v.bin.emptyConfirm'))
       if (!ok) return
       void this.plugin.recycleBinStore!.empty().then((n: number) => {
-        new Notice(`已彻底删除 ${n} 项`)
+        new Notice(t('v.bin.purgedCount', { n }))
         void this.renderBody()
       })
     })
@@ -111,9 +112,9 @@ export class RecycleBinView extends ItemView {
     for (const it of items) totalBytes += it.size
     this.summaryEl.empty()
     const cards = [
-      { label: '回收项目', value: `${items.length}` },
-      { label: '占用空间', value: this.formatSize(totalBytes) },
-      { label: '保留期限', value: '永久' }
+      { label: t('v.bin.items'), value: `${items.length}` },
+      { label: t('v.bin.size'), value: this.formatSize(totalBytes) },
+      { label: t('v.bin.retention'), value: t('v.bin.forever') }
     ]
     for (const c of cards) {
       const card = this.summaryEl.createDiv()
@@ -125,7 +126,7 @@ export class RecycleBinView extends ItemView {
 
     if (items.length === 0) {
       this.bodyEl.createDiv({ cls: 'mazi-v-padding mazi-v-text-align mazi-v-color mazi-v-font-size',
-        text: '回收站空无一物。删除章节时会自动移到这里。'
+        text: t('v.bin.emptyState')
       }).setCssProps({ '--mazi-padding': '40px', '--mazi-text-align': 'center', '--mazi-color': 'var(--text-muted)', '--mazi-font-size': '13px' })
       return
     }
@@ -133,7 +134,7 @@ export class RecycleBinView extends ItemView {
     // 按卷分组
     const groups = new Map<string, RecycledItem[]>()
     for (const it of items) {
-      const k = it.volume || '（未分类）'
+      const k = it.volume || t('v.bin.uncategorized')
       if (!groups.has(k)) groups.set(k, [])
       groups.get(k)!.push(it)
     }
@@ -142,7 +143,7 @@ export class RecycleBinView extends ItemView {
       const h = this.bodyEl.createDiv()
       h.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-margin': '14px 0 6px', '--mazi-color': 'var(--text-muted)', '--mazi-letter-spacing': '0.3px' })
       h.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-margin', 'mazi-v-color', 'mazi-v-letter-spacing')
-      h.textContent = `📂 ${vol} · ${list.length} 项`
+      h.textContent = t('v.bin.volumeItems', { vol, n: list.length })
 
       for (const it of list) {
         this.renderCard(it)
@@ -179,7 +180,7 @@ export class RecycleBinView extends ItemView {
     nameEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
     nameEl.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
-    const badge = nameRow.createEl('span', { text: '永久保留' })
+    const badge = nameRow.createEl('span', { text: t('v.bin.kept') })
     badge.setCssProps({ '--mazi-font-size': '10px', '--mazi-padding': '1px 6px', '--mazi-border-radius': '8px', '--mazi-background': 'rgba(56,139,253,0.2)', '--mazi-color': 'var(--text-faint)' })
     badge.addClass('mazi-v-font-size', 'mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color')
 
@@ -193,7 +194,7 @@ export class RecycleBinView extends ItemView {
       hour: '2-digit',
       minute: '2-digit'
     })
-    meta.textContent = `删除于 ${delTime} · ${this.formatSize(item.size)}`
+    meta.textContent = t('v.bin.deletedAt', { time: delTime, size: this.formatSize(item.size) })
 
     // 操作按钮
     const btnGroup = card.createDiv()
@@ -202,21 +203,21 @@ export class RecycleBinView extends ItemView {
     const btnStyle =
       'padding:3px 8px;font-size:11px;border:1px solid var(--background-modifier-border);border-radius:4px;background:transparent;cursor:pointer;'
 
-    const restoreBtn = btnGroup.createEl('button', { text: '恢复' })
+    const restoreBtn = btnGroup.createEl('button', { text: t('v.bin.restore') })
     restoreBtn.style.cssText = btnStyle
     restoreBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       void this.restoreItem(item)
     })
 
-    const delBtn = btnGroup.createEl('button', { text: '彻底删除' })
+    const delBtn = btnGroup.createEl('button', { text: t('v.bin.purge') })
     delBtn.style.cssText = btnStyle + 'color:var(--text-error);'
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation()
-      const ok = confirm(`彻底删除「${item.name}」？此操作无法撤销。`)
+      const ok = confirm(t('v.bin.confirmPurge', { name: item.name }))
       if (!ok) return
       void this.plugin.recycleBinStore!.remove(item).then(() => {
-        new Notice('已彻底删除')
+        new Notice(t('v.bin.purged'))
         void this.renderBody()
       })
     })
@@ -226,11 +227,11 @@ export class RecycleBinView extends ItemView {
     const store = this.plugin.recycleBinStore!
     const result = await store.restore(item)
     if (result === 'ok') {
-      new Notice(`已恢复到 ${item.originalPath}`)
+      new Notice(t('v.bin.restoredTo', { path: item.originalPath }))
       void this.renderBody()
     } else if (result === 'exists') {
       const overwrite = confirm(
-        `目标路径已存在同名文件：\n${item.originalPath}\n\n是否覆盖现有文件？`
+        t('v.bin.confirmOverwrite', { path: item.originalPath })
       )
       if (!overwrite) return
       // 先删现有，再恢复，避免同名文件冲突
@@ -240,11 +241,11 @@ export class RecycleBinView extends ItemView {
       }
       const r2 = await store.restore(item)
       if (r2 === 'ok') {
-        new Notice('已覆盖恢复')
+        new Notice(t('v.bin.restoredOver'))
         void this.renderBody()
       }
     } else {
-      new Notice('文件已丢失，无法恢复')
+      new Notice(t('v.bin.fileLost'))
       void this.renderBody()
     }
   }

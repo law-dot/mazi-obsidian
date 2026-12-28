@@ -1,4 +1,5 @@
 import { ItemView, Notice, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import type { Character } from '../types'
 import { buildReverseIndex, chaptersForCharacter, type ReverseIndex } from '../utils/reverseIndex'
@@ -61,7 +62,7 @@ export class CardsView extends ItemView {
   }
 
   getDisplayText(): string {
-    return '角色卡片'
+    return t('v.label.cards')
   }
 
   getIcon(): string {
@@ -120,18 +121,18 @@ export class CardsView extends ItemView {
       if (characters.length === 0) {
         renderEmptyGuide(root, {
           icon: '👤',
-          title: '还没有角色',
-          desc: '这一页放你的角色卡——姓名、身份、性格、想要与需要、人物关系，都记在卡片里。',
-          firstStep: '先建主角，之后写正文时就能随手引用他。',
+          title: t('v.cards.empty'),
+          desc: t('v.cards.emptyDesc'),
+          firstStep: t('v.cards.emptyTip'),
           action: {
-            label: '＋ 新建角色',
+            label: t('v.cards.new'),
             onClick: () => this.plugin.openCharacter(null)
           }
         })
       } else {
         root.createEl('div', {
           cls: 'mazi-empty-filter',
-          text: '没有符合条件的角色，试试换个筛选条件'
+          text: t('v.cards.noMatch')
         })
       }
       return
@@ -155,26 +156,26 @@ export class CardsView extends ItemView {
     const table = host.createEl('table', { cls: 'mazi-char-table' })
 
     const columns: { key: string; label: string; width?: string }[] = [
-      { key: 'name', label: '姓名' },
-      { key: 'weight', label: '角色' },
-      { key: 'heat', label: '热度' },
-      { key: 'role', label: '职业' },
-      { key: 'gender', label: '性别' },
-      { key: 'age', label: '年龄' },
-      { key: 'personality', label: '性格' },
-      { key: 'ability', label: '能力' },
-      { key: 'faction', label: '派别' },
-      { key: 'appearance', label: '外貌' },
-      { key: 'voice', label: '说话风格' },
-      { key: 'secret', label: '秘密' },
-      { key: 'weakness', label: '弱点' },
-      { key: 'allegiance', label: '立场' },
-      { key: 'gear', label: '信物' },
-      { key: 'aliases', label: '别称' },
-      { key: 'tags', label: '标签' },
-      { key: 'summary', label: '简介' },
-      { key: 'chapters', label: '出场' },
-      { key: 'relations', label: '关系' }
+      { key: 'name', label: t('ui.char.name') },
+      { key: 'weight', label: t('ui.char.defaultName') },
+      { key: 'heat', label: t('common.heat') },
+      { key: 'role', label: t('ui.char.occupation') },
+      { key: 'gender', label: t('ui.char.gender') },
+      { key: 'age', label: t('ui.char.age') },
+      { key: 'personality', label: t('ui.char.personality') },
+      { key: 'ability', label: t('ui.char.ability') },
+      { key: 'faction', label: t('v.cards.faction') },
+      { key: 'appearance', label: t('v.cards.appearance') },
+      { key: 'voice', label: t('ui.char.dossier.speech') },
+      { key: 'secret', label: t('v.cards.secret') },
+      { key: 'weakness', label: t('v.cards.weakness') },
+      { key: 'allegiance', label: t('v.cards.allegiance') },
+      { key: 'gear', label: t('v.cards.gear') },
+      { key: 'aliases', label: t('common.aliases') },
+      { key: 'tags', label: t('common.tags') },
+      { key: 'summary', label: t('ctask.f.summary') },
+      { key: 'chapters', label: t('v.cards.appearances') },
+      { key: 'relations', label: t('ui.char.relations') }
     ]
 
     const thead = table.createEl('thead')
@@ -188,7 +189,7 @@ export class CardsView extends ItemView {
         cls: `mazi-sort-arrow${active ? '' : ' is-hidden'}`,
         text: this.listSort.asc ? '▲' : '▼'
       })
-      th.setAttribute('aria-label', `按${col.label}排序`)
+      th.setAttribute('aria-label', t('v.common.sortBy', { label: col.label }))
       th.addEventListener('click', () => {
         if (this.listSort.key === col.key) {
           this.listSort.asc = !this.listSort.asc
@@ -281,7 +282,7 @@ export class CardsView extends ItemView {
 
     const search = bar.createEl('input', {
       cls: 'mazi-search',
-      attr: { type: 'search', placeholder: '搜索姓名、简介、标签…' }
+      attr: { type: 'search', placeholder: t('v.cards.search') }
     })
     search.value = this.filters.query
     search.addEventListener('input', () => {
@@ -289,8 +290,8 @@ export class CardsView extends ItemView {
       this.renderCardsOnly()
     })
 
-    this.renderFacetSelect(bar, '性别', 'gender', uniqueOf(characters, (c) => c.gender))
-    this.renderFacetSelect(bar, '职业', 'role', uniqueOf(characters, (c) => c.role))
+    this.renderFacetSelect(bar, t('ui.char.gender'), 'gender', uniqueOf(characters, (c) => c.gender))
+    this.renderFacetSelect(bar, t('ui.char.occupation'), 'role', uniqueOf(characters, (c) => c.role))
 
     const tagBar = bar.createDiv({
       cls: `mazi-tag-filter${this.tagsExpanded ? ' is-expanded' : ''}`
@@ -298,7 +299,7 @@ export class CardsView extends ItemView {
     const tags = uniqueTags(characters)
     const allChip = tagBar.createEl('button', {
       cls: `mazi-chip${this.filters.tag ? '' : ' is-active'}`,
-      text: '全部标签'
+      text: t('v.common.allTags')
     })
     allChip.addEventListener('click', () => {
       this.filters.tag = ''
@@ -320,9 +321,9 @@ export class CardsView extends ItemView {
     if (tags.length > 0) {
       const toggle = tagBar.createEl('button', {
         cls: 'mazi-chip mazi-tag-toggle',
-        text: this.tagsExpanded ? `▴ 收起（${tags.length}）` : `▾ 标签（${tags.length}）`
+        text: this.tagsExpanded ? t('v.common.collapseTagsCount', { n: tags.length }) : t('v.common.tagsCount', { n: tags.length })
       })
-      toggle.setAttribute('aria-label', this.tagsExpanded ? '收起标签筛选' : '展开标签筛选')
+      toggle.setAttribute('aria-label', this.tagsExpanded ? t('v.common.collapseTags') : t('v.common.expandTags'))
       toggle.addEventListener('click', () => {
         this.tagsExpanded = !this.tagsExpanded
         this.render()
@@ -332,20 +333,20 @@ export class CardsView extends ItemView {
     const actions = bar.createDiv({ cls: 'mazi-toolbar-actions' })
     actions.createEl('span', {
       cls: 'mazi-count',
-      text: `${characters.length} 个角色`
+      text: t('v.common.charactersCount', { n: characters.length })
     })
 
     // v1.14.0：视图模式切换（卡片网格 / 表格列表）
     const viewSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
     for (const [mode, label] of [
-      ['grid', '▦ 卡片'],
-      ['list', '☰ 列表']
+      ['grid', t('v.common.cards')],
+      ['list', t('v.common.list')]
     ] as const) {
       const btn = viewSwitch.createEl('button', {
         cls: `mazi-chip${this.viewMode === mode ? ' is-active' : ''}`,
         text: label
       })
-      btn.setAttribute('aria-label', mode === 'grid' ? '卡片视图' : '列表视图')
+      btn.setAttribute('aria-label', mode === 'grid' ? t('v.common.cardsAria') : t('v.common.listAria'))
       btn.addEventListener('click', () => {
         if (this.viewMode === mode) return
         this.viewMode = mode
@@ -357,14 +358,14 @@ export class CardsView extends ItemView {
     if (this.viewMode === 'grid') {
       const sizeSwitch = actions.createDiv({ cls: 'mazi-card-size-switch' })
       for (const [mode, label] of [
-        ['small', '▦ 小'],
-        ['large', '▤ 大']
+        ['small', t('v.common.small')],
+        ['large', t('v.common.large')]
       ] as const) {
         const btn = sizeSwitch.createEl('button', {
           cls: `mazi-chip${this.cardSize === mode ? ' is-active' : ''}`,
           text: label
         })
-        btn.setAttribute('aria-label', mode === 'small' ? '小卡片视图' : '大卡片视图')
+        btn.setAttribute('aria-label', mode === 'small' ? t('v.common.smallAria') : t('v.common.largeAria'))
         btn.addEventListener('click', () => {
           if (this.cardSize === mode) return
           this.cardSize = mode
@@ -374,33 +375,33 @@ export class CardsView extends ItemView {
     }
 
     // v1.14.0：用 Obsidian 原生 Bases 打开角色库（生成 .base 文件，幂等）
-    const dbBtn = actions.createEl('button', { cls: 'mazi-chip', text: '🗄 数据库' })
-    dbBtn.setAttribute('aria-label', '用 Obsidian Bases 打开角色库')
-    dbBtn.setAttribute('title', '生成并用 Obsidian 原生 Bases 打开角色库.base（可在表内排序/筛选/编辑）')
+    const dbBtn = actions.createEl('button', { cls: 'mazi-chip', text: t('v.common.database') })
+    dbBtn.setAttribute('aria-label', t('v.cards.openBase'))
+    dbBtn.setAttribute('title', t('v.cards.openBaseDesc'))
     dbBtn.addEventListener('click', () => void this.openCharacterBase())
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '刷新')
+    refresh.setAttribute('aria-label', t('v.common.refreshPlain'))
     refresh.addEventListener('click', () => this.render())
 
     const aiExtract = actions.createEl('button', { cls: 'mazi-ai-extract-button' })
     this.aiExtractBtn = aiExtract
-    aiExtract.setAttribute('aria-label', 'AI 提取角色')
-    aiExtract.setAttribute('title', '从选定章节起按步进提取角色；运行中再次点击可停止')
+    aiExtract.setAttribute('aria-label', t('v.cards.aiExtract'))
+    aiExtract.setAttribute('title', t('v.cards.aiExtractDesc'))
     aiExtract.addEventListener('click', () => void this.runAiCharacterExtract())
     this.updateAiExtractButton()
 
-    const create = actions.createEl('button', { cls: 'mod-cta', text: '新建角色' })
+    const create = actions.createEl('button', { cls: 'mod-cta', text: t('ui.char.new') })
     create.addEventListener('click', () => this.plugin.openCharacter(null))
 
     // v1.11.0：章节选择 + 步进 + 进度状态区，单独一行，避免挤占筛选工具栏
     const aiBar = parent.createDiv({ cls: 'mazi-ai-extract-bar' })
     const chapterSelect = aiBar.createEl('select', {
       cls: 'dropdown mazi-ai-extract-chapter',
-      attr: { 'aria-label': '选择提取起始章节' }
+      attr: { 'aria-label': t('v.cards.startChapter') }
     })
-    chapterSelect.createEl('option', { text: '章节：自动（当前章）', attr: { value: '' } })
+    chapterSelect.createEl('option', { text: t('v.cards.chapterAuto'), attr: { value: '' } })
     for (const chapter of this.chapters) {
       const label = `${chapter.volume} · ${chapter.chapter}`
       const option = chapterSelect.createEl('option', { text: label, attr: { value: chapter.file.path } })
@@ -410,13 +411,13 @@ export class CardsView extends ItemView {
 
     const stepSelect = aiBar.createEl('select', {
       cls: 'dropdown mazi-ai-extract-step',
-      attr: { 'aria-label': '提取步进' }
+      attr: { 'aria-label': t('v.cards.step') }
     })
     const steps: { value: ExtractStep; text: string }[] = [
-      { value: 1, text: '每次 1 章' },
-      { value: 5, text: '每次 5 章' },
-      { value: 10, text: '每次 10 章' },
-      { value: 'all', text: '全部章节' }
+      { value: 1, text: t('v.cards.step1') },
+      { value: 5, text: t('v.cards.step5') },
+      { value: 10, text: t('v.cards.step10') },
+      { value: 'all', text: t('v.cards.stepAll') }
     ]
     for (const step of steps) {
       const option = stepSelect.createEl('option', { text: step.text, attr: { value: String(step.value) } })
@@ -428,7 +429,7 @@ export class CardsView extends ItemView {
     })
 
     this.progressEl = aiBar.createDiv({ cls: 'mazi-ai-extract-progress' })
-    this.setProgressText('选择起始章节与步进，点「✦ AI 提取角色」开始', false)
+    this.setProgressText(t('v.cards.startHint'), false)
   }
 
   /** v1.11.0：进度状态区——圆点跳动动画 + 阶段文字 */
@@ -445,19 +446,19 @@ export class CardsView extends ItemView {
 
   private updateAiExtractButton(): void {
     if (!this.aiExtractBtn) return
-    this.aiExtractBtn.textContent = this.aiExtracting ? '■ 停止' : '✦ AI 提取角色'
+    this.aiExtractBtn.textContent = this.aiExtracting ? t('v.common.stop') : t('v.cards.aiExtractRun')
     this.aiExtractBtn.classList.toggle('is-busy', this.aiExtracting)
   }
 
   /** v1.11.0：把单章进度回执翻译成进度状态区文字 */
   private describeProgress(p: ChapterProgress): string {
-    const head = `第 ${p.index}/${p.total} 章 · ${p.chapter}`
+    const head = t('v.cards.progressChapter', { index: p.index, total: p.total, chapter: p.chapter })
     switch (p.stage) {
-      case 'reading': return `${head} · 正在读取正文…`
-      case 'requesting': return `${head} · 正在请求 AI…`
-      case 'parsing': return `${head} · 正在解析结果…`
-      case 'done': return `${head} · 已完成`
-      case 'failed': return `${head} · 跳过（${p.error ?? '失败'}）`
+      case 'reading': return t('v.cards.readingBody', { head })
+      case 'requesting': return t('v.cards.requestingAi', { head })
+      case 'parsing': return t('v.cards.parsingResult', { head })
+      case 'done': return t('v.cards.completed', { head })
+      case 'failed': return t('v.cards.skippedProgress', { head, reason: p.error ?? t('ui.aiCand.failedStatus') })
     }
   }
 
@@ -469,16 +470,16 @@ export class CardsView extends ItemView {
     }
     const s = this.plugin.data.settings
     if (!s.aiEnabled) {
-      new Notice('请先在设置里启用 AI 接入并配置好模型')
+      new Notice(t('v.ai.enableFirst'))
       return
     }
     if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) {
-      new Notice('请先填写 AI 接口地址与模型名')
+      new Notice(t('v.ai.endpointFirst'))
       return
     }
     const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
     if (!key) {
-      new Notice('请先填写 AI API Key')
+      new Notice(t('v.ai.keyFirst'))
       return
     }
 
@@ -491,7 +492,7 @@ export class CardsView extends ItemView {
     }
     const chapters = sliceChapters(this.chapters, startPath, this.extractStep)
     if (chapters.length === 0) {
-      new Notice('没有可提取的正文章节：请先在下拉里选一章，或打开一个正文章节')
+      new Notice(t('v.cards.noChapter'))
       return
     }
 
@@ -499,7 +500,7 @@ export class CardsView extends ItemView {
     this.aiExtracting = true
     this.aiExtractAbort = controller
     this.updateAiExtractButton()
-    this.setProgressText(`准备提取 ${chapters.length} 章…`, true)
+    this.setProgressText(t('v.cards.preparing', { n: chapters.length }), true)
     try {
       const config: AiClientConfig = {
         apiBaseUrl: s.aiBaseUrl,
@@ -518,11 +519,11 @@ export class CardsView extends ItemView {
         }
       )
       const parts = [
-        `提取完成：${result.processedChapters}/${result.totalChapters} 章`,
-        `${result.candidates.length} 条候选（跨章已合并）`
+        t('v.cards.extractDone', { done: result.processedChapters, total: result.totalChapters }),
+        t('v.cards.candidatesMerged', { n: result.candidates.length })
       ]
-      if (result.failedChapters) parts.push(`${result.failedChapters} 章失败已跳过`)
-      if (result.truncatedChapters) parts.push(`${result.truncatedChapters} 章正文截断`)
+      if (result.failedChapters) parts.push(t('v.cards.failedSkipped', { n: result.failedChapters }))
+      if (result.truncatedChapters) parts.push(t('v.cards.truncated', { n: result.truncatedChapters }))
       this.setProgressText(parts.join(' · '), false)
 
       const { actions, skipped } = buildCharacterActions(
@@ -530,12 +531,12 @@ export class CardsView extends ItemView {
         this.plugin.store.list()
       )
       if (actions.length === 0) {
-        new Notice(`未提取到可新建或补充的角色候选${skipped ? `；已略过 ${skipped} 条无新信息的已登记角色` : ''}`)
+        new Notice(t('v.cards.noCandidates', { extra: skipped ? t('v.cards.skippedExisting', { n: skipped }) : '' }))
         return
       }
       const scope = chapters.length === 1
         ? chapters[0].chapter
-        : `${chapters[0].chapter} 起 ${chapters.length} 章`
+        : t('v.cards.range', { start: chapters[0].chapter, n: chapters.length })
       new AiCharacterCandidateModal(
         this.plugin,
         scope,
@@ -544,12 +545,12 @@ export class CardsView extends ItemView {
       ).open()
     } catch (err) {
       if (err instanceof AiRequestAbortedError) {
-        this.setProgressText('已停止 AI 角色提取', false)
-        new Notice('已停止 AI 角色提取')
+        this.setProgressText(t('v.cards.extractStopped'), false)
+        new Notice(t('v.cards.extractStopped'))
       } else {
         const message = (err as Error).message
-        this.setProgressText(`提取失败：${message}`, false)
-        new Notice(`AI 角色提取失败：${message}`)
+        this.setProgressText(t('v.cards.extractFailed', { msg: message }), false)
+        new Notice(t('v.cards.aiExtractFailed', { msg: message }))
         console.error('[mazi] AI 角色提取失败', err)
       }
     } finally {
@@ -566,7 +567,7 @@ export class CardsView extends ItemView {
       const file = await ensureCharacterBase(this.app, folder)
       await this.app.workspace.getLeaf('tab').openFile(file)
     } catch (err) {
-      new Notice(`打开角色数据库失败：${(err as Error).message}`)
+      new Notice(t('v.cards.openBaseFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -578,7 +579,7 @@ export class CardsView extends ItemView {
   ): void {
     if (values.length === 0) return
     const select = parent.createEl('select', { cls: 'dropdown' })
-    select.createEl('option', { text: `全部${label}`, attr: { value: '' } })
+    select.createEl('option', { text: t('v.common.allSuffix', { label }), attr: { value: '' } })
     for (const value of values) {
       const option = select.createEl('option', { text: value, attr: { value } })
       if (this.filters[key] === value) option.selected = true
@@ -644,12 +645,12 @@ export class CardsView extends ItemView {
     const firstRole = character.role.split(/[,，、;；]/)[0].trim()
     if (firstRole) {
       const badge = head.createEl('span', { cls: 'mazi-badge', text: firstRole })
-      badge.setAttribute('title', `职业：${character.role}`)
+      badge.setAttribute('title', t('v.cards.roleLabel', { role: character.role }))
     }
     // v1.15.0：热度星级（右上角黄星）
     if (character.heat > 0) {
       const heat = head.createDiv({ cls: 'mazi-card-heat' })
-      heat.setAttribute('aria-label', `热度 ${character.heat} 星`)
+      heat.setAttribute('aria-label', t('v.common.heatStars', { n: character.heat }))
       heat.createSpan({ text: '★'.repeat(character.heat) })
       heat.createSpan({ cls: 'mazi-heat-off', text: '★'.repeat(5 - character.heat) })
     }
@@ -658,11 +659,11 @@ export class CardsView extends ItemView {
     if (character.aliases.length > 0) {
       body.createEl('div', {
         cls: 'mazi-card-alias',
-        text: `又名 ${character.aliases.join('、')}`
+        text: t('v.common.aka', { names: character.aliases.join(t('common.listSep')) })
       })
     }
 
-    const meta = [character.gender, character.age ? `${character.age} 岁` : '']
+    const meta = [character.gender, character.age ? t('v.cards.ageYears', { n: character.age }) : '']
       .filter(Boolean)
       .join(' · ')
     if (meta) body.createEl('div', { cls: 'mazi-card-meta', text: meta })
@@ -674,10 +675,10 @@ export class CardsView extends ItemView {
       row.createEl('span', { cls: 'mazi-field-label', text: `${label}：` })
       row.createSpan({ text: value })
     }
-    addField('性格', character.personality)
-    addField('能力', character.ability)
-    addField('派别', character.faction)
-    addField('外貌', character.appearance)
+    addField(t('ui.char.personality'), character.personality)
+    addField(t('ui.char.ability'), character.ability)
+    addField(t('v.cards.faction'), character.faction)
+    addField(t('v.cards.appearance'), character.appearance)
 
     // v1.15.1：「角色」标签（彩色）——主角/配角/龙套/路人等叙事定位，与职业分开
     if (character.weight.length > 0) {
@@ -699,7 +700,7 @@ export class CardsView extends ItemView {
     if (character.relations.length > 0) {
       body.createEl('div', {
         cls: 'mazi-card-relations',
-        text: `${character.relations.length} 条关系`
+        text: t('v.cards.relationsCount', { n: character.relations.length })
       })
     }
 
