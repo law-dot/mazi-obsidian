@@ -7,6 +7,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
@@ -85,7 +86,7 @@ export class OutlineNoteView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_OUTLINE_NOTE }
-  getDisplayText(): string { return '大纲笔记' }
+  getDisplayText(): string { return t('v.label.outlineNote') }
   getIcon(): string { return 'outline' }
 
   async onOpen(): Promise<void> {
@@ -135,7 +136,7 @@ export class OutlineNoteView extends ItemView {
       this.suppressModifyUntil = Date.now() + 1500
       await this.store().saveLines(this.currentFile, this.lines)
     } catch (err) {
-      new Notice(`大纲笔记保存失败：${(err as Error).message}`)
+      new Notice(t('v.onote.saveFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -148,7 +149,7 @@ export class OutlineNoteView extends ItemView {
     window.clearTimeout(this.reloadTimer)
     this.suppressModifyUntil = 0
     await this.reload()
-    new Notice('已从磁盘重新载入大纲笔记')
+    new Notice(t('v.onote.reloaded'))
   }
 
   private render(): void {
@@ -158,49 +159,49 @@ export class OutlineNoteView extends ItemView {
 
     // ---- 工具栏 ----
     const top = root.createDiv({ cls: 'mazi-onote-top' })
-    top.createEl('span', { cls: 'mazi-onote-title', text: '大纲笔记' })
+    top.createEl('span', { cls: 'mazi-onote-title', text: t('v.label.outlineNote') })
 
     const actions = top.createDiv({ cls: 'mazi-onote-actions' })
-    const newBtn = actions.createEl('button', { cls: 'mod-cta', text: '+ 新建' })
+    const newBtn = actions.createEl('button', { cls: 'mod-cta', text: t('v.onote.newShort') })
     newBtn.addEventListener('click', () => void this.createNote())
-    const renameBtn = actions.createEl('button', { text: '重命名' })
+    const renameBtn = actions.createEl('button', { text: t('common.rename') })
     renameBtn.disabled = !this.currentFile
     renameBtn.addEventListener('click', () => this.renameNote())
-    const delBtn = actions.createEl('button', { text: '删除' })
+    const delBtn = actions.createEl('button', { text: t('common.delete') })
     delBtn.disabled = !this.currentFile
     delBtn.addEventListener('click', () => void this.deleteNote())
 
-    const refreshBtn = actions.createEl('button', { text: '刷新' })
+    const refreshBtn = actions.createEl('button', { text: t('v.common.refreshPlain') })
     refreshBtn.disabled = !this.currentFile
-    refreshBtn.title = '从磁盘重新载入当前笔记（丢弃尚未保存的编辑，用于核对外部改动）'
+    refreshBtn.title = t('v.onote.reloadTip')
     refreshBtn.addEventListener('click', () => void this.refreshFromDisk())
 
     if (this.mode === 'list' && this.currentFile) {
-      const foldBtn = actions.createEl('button', { text: '⊟ 全部收拢' })
-      foldBtn.title = '折叠所有有子块的块（只显示顶层）；再点一次全部展开'
+      const foldBtn = actions.createEl('button', { text: t('ct.btn.collapseAll') })
+      foldBtn.title = t('v.onote.collapseAllTip')
       foldBtn.addEventListener('click', () => this.toggleFoldAll())
-      const unfoldBtn = actions.createEl('button', { text: '⊞ 全部展开' })
-      unfoldBtn.title = '展开所有折叠的块'
+      const unfoldBtn = actions.createEl('button', { text: t('ct.btn.expandAll') })
+      unfoldBtn.title = t('v.onote.expandAllTip')
       unfoldBtn.addEventListener('click', () => { this.collapsedIds.clear(); this.render() })
     }
 
     actions.createEl('span', { cls: 'mazi-onote-sep', text: '│' })
 
-    const batchBtn = actions.createEl('button', { text: '批量转章节' })
+    const batchBtn = actions.createEl('button', { text: t('v.onote.batchConvert') })
     batchBtn.disabled = !this.currentFile
-    batchBtn.title = '把本篇尚未转换的块一次性转成章节（转换后请在章节大纲里维护）'
+    batchBtn.title = t('v.onote.batchConvertTip')
     batchBtn.addEventListener('click', () => void this.batchConvertToChapters())
 
-    const listBtn = actions.createEl('button', { text: '幕布' })
+    const listBtn = actions.createEl('button', { text: t('v.onote.mubu') })
     listBtn.toggleClass('mod-cta', this.mode === 'list')
     listBtn.addEventListener('click', () => void this.switchMode('list'))
-    const graphBtn = actions.createEl('button', { text: '导图' })
+    const graphBtn = actions.createEl('button', { text: t('v.onote.mindmap') })
     graphBtn.toggleClass('mod-cta', this.mode === 'graph')
     graphBtn.addEventListener('click', () => void this.switchMode('graph'))
 
-    const openBtn = actions.createEl('button', { text: '打开 .md' })
+    const openBtn = actions.createEl('button', { text: t('v.onote.openMd') })
     openBtn.disabled = !this.currentFile
-    openBtn.title = '用 Obsidian 原生编辑器打开这篇笔记'
+    openBtn.title = t('v.onote.openMdTip')
     openBtn.addEventListener('click', () => {
       if (this.currentFile) void this.app.workspace.getLeaf(false).openFile(this.currentFile)
     })
@@ -224,10 +225,10 @@ export class OutlineNoteView extends ItemView {
 
     if (!this.currentFile) {
       const empty = root.createDiv({ cls: 'mazi-onote-empty' })
-      empty.createEl('div', { text: '还没有大纲笔记' })
+      empty.createEl('div', { text: t('v.onote.empty') })
       empty.createEl('div', {
         cls: 'mazi-onote-empty-sub',
-        text: '点「+ 新建」开始：像幕布一样用缩进组织想法，写成章节后一键转成正文卡片。'
+        text: t('v.onote.emptyTip')
       })
       return
     }
@@ -257,7 +258,7 @@ export class OutlineNoteView extends ItemView {
 
   private renderList(root: HTMLElement): void {
     const hint = root.createDiv({ cls: 'mazi-onote-tip' })
-    hint.textContent = 'Tab 缩进 · Shift+Tab 反缩进 · Enter 新建同级 · 空行 Backspace 删除 · 草稿成形后用「批量转章节」导入；转换后请在章节大纲里维护'
+    hint.textContent = t('v.onote.shortcuts')
 
     const board = root.createDiv({ cls: 'mazi-onote-list' })
     if (this.lines.length === 0) {
@@ -303,7 +304,7 @@ export class OutlineNoteView extends ItemView {
     // 拖动手柄：只有从这里按下才启动拖拽，避免与正文 contenteditable 冲突
     const grip = row.createEl('span', { cls: 'mazi-onote-grip' })
     setIcon(grip, 'grip-vertical')
-    grip.setAttribute('title', '拖动排序（连同子块）')
+    grip.setAttribute('title', t('v.onote.dragSort'))
     grip.addEventListener('mousedown', () => { row.dataset.draggable = '1' })
     row.addEventListener('dragstart', (e) => {
       if (row.dataset.draggable !== '1') { e.preventDefault(); return }
@@ -345,8 +346,8 @@ export class OutlineNoteView extends ItemView {
       this.lines[0]?.id === line.id &&
       this.lines.some((l) => l.depth > 0)
     if (isTitleRoot) {
-      const tag = row.createEl('span', { cls: 'mazi-onote-title-tag', text: '标题' })
-      tag.setAttribute('title', '整篇笔记的标题块：批量转章节时会跳过，不单独建章；概要请写到子块')
+      const tag = row.createEl('span', { cls: 'mazi-onote-title-tag', text: t('v.common.title') })
+      tag.setAttribute('title', t('v.onote.titleBlockTip'))
     }
 
     // v1.16.0：有子块的块显示折叠箭头（▶ 折叠 / ▼ 展开），无子块仍是圆点。
@@ -355,7 +356,7 @@ export class OutlineNoteView extends ItemView {
       const collapsed = this.collapsedIds.has(line.id)
       const fold = row.createEl('button', { cls: 'mazi-onote-fold' })
       setIcon(fold, collapsed ? 'chevron-right' : 'chevron-down')
-      fold.setAttribute('title', `${collapsed ? '展开' : '折叠'}子块（第 ${line.depth + 1} 层）`)
+      fold.setAttribute('title', t('v.onote.toggleChildren', { action: collapsed ? t('v.common.expand') : t('v.common.collapse'), n: line.depth + 1 }))
       fold.addEventListener('click', (e) => {
         e.stopPropagation()
         if (this.collapsedIds.has(line.id)) this.collapsedIds.delete(line.id)
@@ -365,14 +366,14 @@ export class OutlineNoteView extends ItemView {
       })
     } else {
       const bullet = row.createEl('span', { cls: 'mazi-onote-bullet', text: '•' })
-      bullet.setAttribute('title', `第 ${line.depth + 1} 层`)
+      bullet.setAttribute('title', t('v.common.levelN', { n: line.depth + 1 }))
     }
 
     // 已转章节：用 link 图标替代裸字符，悬浮显示目标章节（不再显示 ^o-xxx 串）
     if (line.chapterLink) {
       const badge = row.createEl('span', { cls: 'mazi-onote-converted-icon' })
       setIcon(badge, 'check')
-      badge.setAttribute('title', `已转成章节「${wikiTargetBasename(line.chapterLink)}」；本块仅作溯源记录，后续请在章节大纲里维护`)
+      badge.setAttribute('title', t('v.onote.convertedWiki', { title: wikiTargetBasename(line.chapterLink) }))
     }
 
     const text = row.createEl('div', {
@@ -400,15 +401,15 @@ export class OutlineNoteView extends ItemView {
     const convertBtn = actions.createEl('button', { cls: 'mazi-onote-icon' })
     setIcon(convertBtn, line.chapterLink ? 'external-link' : 'plus')
     if (line.chapterLink) {
-      convertBtn.title = `已转成章节 [[${line.chapterLink}]]，点击打开；后续改动请在章节大纲里做`
+      convertBtn.title = t('v.onote.convertedLink', { link: line.chapterLink })
       convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.openLinkedChapter(line) })
     } else {
-      convertBtn.title = '把这一块转成正文里的章节卡片'
+      convertBtn.title = t('v.onote.convertBlockTip')
       convertBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.convertLineToChapter(line) })
     }
     const delBtn = actions.createEl('button', { cls: 'mazi-onote-icon' })
     setIcon(delBtn, 'x')
-    delBtn.title = '删除这一块（含其子块）'
+    delBtn.title = t('v.onote.deleteBlockTip')
     delBtn.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteLine(line) })
   }
 
@@ -510,7 +511,7 @@ export class OutlineNoteView extends ItemView {
     while (end < this.lines.length && this.lines[end].depth > line.depth) end++
     const removed = this.lines.splice(idx, end - idx)
     if (removed.length > 1) {
-      new Notice(`已删除 ${removed.length} 块（含子块）`)
+      new Notice(t('v.onote.removedBlocks', { n: removed.length }))
     }
     this.rerenderAndFocus(this.lines[Math.min(idx, this.lines.length - 1)]?.id ?? '', 'end')
   }
@@ -542,18 +543,18 @@ export class OutlineNoteView extends ItemView {
 
   private renderGraph(root: HTMLElement): void {
     const tip = root.createDiv({ cls: 'mazi-onote-tip' })
-    tip.textContent = '导图只读 · 滚轮缩放 · 拖拽平移 · 双击节点回幕布编辑该块'
+    tip.textContent = t('v.onote.mapHint')
 
     const toolbar = root.createDiv({ cls: 'mazi-onote-zoombar' })
     const zoomOut = toolbar.createEl('button', { text: '−' })
-    zoomOut.title = '缩小'
+    zoomOut.title = t('v.common.zoomOut')
     zoomOut.addEventListener('click', () => this.zoomAt(-1))
     this.zoomLabel = toolbar.createEl('span', { cls: 'mazi-onote-zoom-label', text: '100%' })
     const zoomIn = toolbar.createEl('button', { text: '+' })
-    zoomIn.title = '放大'
+    zoomIn.title = t('v.common.zoomIn')
     zoomIn.addEventListener('click', () => this.zoomAt(1))
-    const fit = toolbar.createEl('button', { text: '适应' })
-    fit.title = '自动缩放居中，看全整张导图'
+    const fit = toolbar.createEl('button', { text: t('v.common.fit') })
+    fit.title = t('v.onote.fitTip')
     fit.addEventListener('click', () => this.fitView())
 
     const board = root.createDiv({ cls: 'mazi-onote-board' })
@@ -592,7 +593,7 @@ export class OutlineNoteView extends ItemView {
       card.style.left = `${item.x}px`
       card.style.top = `${item.y}px`
       if (line.chapterLink) card.addClass('is-converted')
-      const label = card.createDiv({ cls: 'mazi-onote-node-text', text: line.text || '（空块）' })
+      const label = card.createDiv({ cls: 'mazi-onote-node-text', text: line.text || t('v.onote.emptyBlock') })
       label.title = line.text
       if (line.chapterLink) {
         card.createEl('span', {
@@ -647,10 +648,10 @@ export class OutlineNoteView extends ItemView {
     const vh = this.boardEl.clientHeight || 600
     const cw = parseFloat(this.canvasEl.style.width) || 720
     const ch = parseFloat(this.canvasEl.style.height) || 480
-    const t = computeFitTransform(vw, vh, cw, ch, 0.3, 1.4)
-    this.scale = t.scale
-    this.panX = t.panX
-    this.panY = t.panY
+    const fit = computeFitTransform(vw, vh, cw, ch, 0.3, 1.4)
+    this.scale = fit.scale
+    this.panX = fit.panX
+    this.panY = fit.panY
     this.applyTransform()
   }
 
@@ -658,23 +659,23 @@ export class OutlineNoteView extends ItemView {
 
   private async createNote(): Promise<void> {
     new TextPromptModal(this.app, {
-      title: '新建大纲笔记',
-      label: '笔记名',
-      placeholder: '例如：第一卷故事大纲',
-      defaultValue: '新大纲笔记',
-      submitText: '创建',
-      validate: (v) => (v.trim() ? null : '请输入笔记名'),
+      title: t('v.onote.create'),
+      label: t('v.onote.noteName'),
+      placeholder: t('v.onote.noteNamePh'),
+      defaultValue: t('v.onote.defaultName'),
+      submitText: t('common.create'),
+      validate: (v) => (v.trim() ? null : t('v.onote.nameRequired')),
       onSubmit: async (name) => {
         try {
           const file = await this.store().createNote(name.trim())
-          new Notice('已新建大纲笔记')
+          new Notice(t('v.onote.created'))
           await this.reload(true)
           this.currentFile = file
           this.lines = await this.store().readLines(file)
           this.render()
           this.focusFirstLine()
         } catch (err) {
-          new Notice(`新建失败：${(err as Error).message}`)
+          new Notice(t('v.common.errCreate', { msg: (err as Error).message }))
         }
       }
     }).open()
@@ -689,18 +690,18 @@ export class OutlineNoteView extends ItemView {
     if (!this.currentFile) return
     const file = this.currentFile
     new TextPromptModal(this.app, {
-      title: '重命名大纲笔记',
-      label: '笔记名',
+      title: t('v.onote.rename'),
+      label: t('v.onote.noteName'),
       defaultValue: file.basename,
-      submitText: '重命名',
-      validate: (v) => (v.trim() ? null : '请输入笔记名'),
+      submitText: t('common.rename'),
+      validate: (v) => (v.trim() ? null : t('v.onote.nameRequired')),
       onSubmit: async (name) => {
         try {
           await this.store().renameNote(file, name.trim())
-          new Notice('已重命名')
+          new Notice(t('v.common.renamed'))
           await this.reload()
         } catch (err) {
-          new Notice(`重命名失败：${(err as Error).message}`)
+          new Notice(t('v.common.errRename', { msg: (err as Error).message }))
         }
       }
     }).open()
@@ -709,14 +710,14 @@ export class OutlineNoteView extends ItemView {
   private async deleteNote(): Promise<void> {
     if (!this.currentFile) return
     const file = this.currentFile
-    if (!confirm(`删除大纲笔记「${file.basename}」？文件会移到系统回收站。`)) return
+    if (!confirm(t('v.onote.confirmDelete', { name: file.basename }))) return
     try {
       await this.store().deleteNote(file)
-      new Notice('已删除大纲笔记')
+      new Notice(t('v.onote.deleted'))
       this.currentFile = null
       await this.reload(true)
     } catch (err) {
-      new Notice(`删除失败：${(err as Error).message}`)
+      new Notice(t('v.common.errDelete', { msg: (err as Error).message }))
     }
   }
 
@@ -765,10 +766,10 @@ export class OutlineNoteView extends ItemView {
           const name = formatVolumeName(order, title)
           try {
             const folder = await this.app.vault.createFolder(`${chapterRoot}/${name}`)
-            new Notice(`已新建卷：${name}`)
+            new Notice(t('v.onote.volumeCreated', { name }))
             return folder instanceof TFolder ? folder : null
           } catch (err) {
-            new Notice(`新建卷失败：${(err as Error).message}`)
+            new Notice(t('v.onote.volumeCreateFailed', { msg: (err as Error).message }))
             return null
           }
         }
@@ -784,13 +785,13 @@ export class OutlineNoteView extends ItemView {
   ): Promise<TFile> {
     // 块文字若是「章名：概要」写法，自动拆成纯标题 + 概要，避免整段（含：。）进文件名
     const { title: rawTitle, summary } = splitBlockTitle(line.text || '')
-    const title = rawTitle || '新章节'
+    const title = rawTitle || t('ct.newChapter.default')
     const body = this.collectBlockBody(line)
     // collectBlockBody 首行就是块文字（= 标题），从正文草稿里去掉，避免与 H1 重复；
     // 拆出概要时用「本章概要：…」占首行，卷大纲会据此取概要。
     const rest = body.split('\n').slice(1).join('\n').trim()
     const bodyForChapter = summary
-      ? [`本章概要：${summary}`, rest].filter(Boolean).join('\n')
+      ? [t('v.onote.chapterSummaryPrefix', { summary }), rest].filter(Boolean).join('\n')
       : rest
     const noteName = this.currentFile!.basename
     const backlink = `[[${noteName}#^${line.id}]]`
@@ -803,7 +804,7 @@ export class OutlineNoteView extends ItemView {
       chapterRoot: this.plugin.chapterRootPath(),
       wordCountField,
       snowflakePath: '',
-      backlinkField: '大纲块',
+      backlinkField: t('v.onote.block'),
       backlinkTarget: backlink
     })
     // 块尾写 → [[章节名]] 溯源标记（幂等，按 block id 定位）
@@ -822,12 +823,12 @@ export class OutlineNoteView extends ItemView {
 
     try {
       const file = await this.createChapterFromLine(line, volume, wordCountField)
-      new Notice(`已转成章节：${file.basename}（后续请在章节大纲里维护）`)
+      new Notice(t('v.onote.convertedChapter', { name: file.basename }))
       await this.reload()
       // 打开新章正文，并把章节大纲主面板刷新（vault create 事件已触发，无需手动）
       void this.app.workspace.getLeaf(false).openFile(file)
     } catch (err) {
-      new Notice(`转章节失败：${(err as Error).message}`)
+      new Notice(t('v.onote.convertFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -860,14 +861,14 @@ export class OutlineNoteView extends ItemView {
       ancestorStack.push(line)
     }
     if (targets.length === 0) {
-      new Notice('本篇没有待转换的块')
+      new Notice(t('v.onote.noTargets'))
       return
     }
     const preview = targets.slice(0, 5).map((l) => l.text.trim()).join('、')
     const splitCount = targets.filter((l) => splitBlockTitle(l.text || '').summary).length
     const splitTip =
       splitCount > 0
-        ? `\n\n其中 ${splitCount} 个块含「：」或「。」，会自动把分隔符前当作章名、后面当作概要（正文首行写「本章概要：…」）。想完全自定义标题，请让块只写章名、概要放子块。`
+        ? t('v.onote.splitTip', { n: splitCount })
         : ''
     // 没有分隔符、又超过 30 字的整段文字会被原样当作标题，提前说明，避免生成超长文件名
     const longTitleCount = targets.filter((l) => {
@@ -876,11 +877,11 @@ export class OutlineNoteView extends ItemView {
     }).length
     const longTip =
       longTitleCount > 0
-        ? `\n\n另有 ${longTitleCount} 个块文字超过 30 字且没有「：」分隔，会整段作为章节标题；建议改成「章名：概要」写法，或只写章名、概要放子块。`
+        ? t('v.onote.longTip', { n: longTitleCount })
         : ''
     if (
       !confirm(
-        `将按笔记顺序把 ${targets.length} 个块转成章节：\n${preview}${targets.length > 5 ? '…' : ''}${splitTip}${longTip}\n\n转换后请在章节大纲里维护，笔记不再与章节联动。继续？`
+        t('v.onote.confirmBatch', { n: targets.length, preview, more: targets.length > 5 ? '…' : '', splitTip, longTip })
       )
     )
       return
@@ -901,9 +902,9 @@ export class OutlineNoteView extends ItemView {
         }
       }
       await this.reload()
-      new Notice(`已转换 ${done}/${targets.length} 块：${created.slice(0, 5).join('、')}${created.length > 5 ? '…' : ''}。后续请在章节大纲里维护。`)
+      new Notice(t('v.onote.batchDone', { done, total: targets.length, names: created.slice(0, 5).join(t('common.listSep')), more: created.length > 5 ? '…' : '' }))
     } catch (err) {
-      new Notice(`批量转换失败：${(err as Error).message}`)
+      new Notice(t('v.onote.batchFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -917,7 +918,7 @@ export class OutlineNoteView extends ItemView {
       { markdownOnly: true }
     ).filter((f) => f.basename === target)
     if (files.length === 0) {
-      new Notice(`找不到章节「${target}」，可能已被删除`)
+      new Notice(t('v.onote.chapterMissing', { target }))
       return
     }
     await this.app.workspace.getLeaf(false).openFile(files[0])

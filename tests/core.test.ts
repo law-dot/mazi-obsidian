@@ -201,6 +201,20 @@ ok('默认路径字面量不被界面语言替换', viewPaths.every((f) => {
   const src = readFileSync(`src/views/${f}`, 'utf8')
   return /\|\| '小说\//.test(src) && !/t\('s\.ph\./.test(src)
 }))
+setLanguage('en')
+// ---------- 11. 写作/大纲/雪花/AI 视图双语与 AI 契约（第 7 批）----------
+console.log('写作/大纲/雪花/AI 视图双语')
+ok('AI/节拍/大纲笔记/雪花视图走英文', t('v.ai.scopeLabel') === 'Data scope:' && t('v.beat.hook') === 'Hook' && t('v.onote.empty') === 'No outline notes yet' && t('v.snow.treeEmpty').includes('Root card'))
+ok('第 7 批模板插值英文无中文残留', !/[\u4e00-\u9fff]/.test(
+  t('v.ai.scopeSwitched', { scope: 'Current document' }) +
+  t('v.beat.chapterScope', { chapter: 'Ch1', volume: 'V1' }) +
+  t('v.outline.progress', { index: 1, total: 3, chapter: 'Ch1', stage: 'Reading manuscript' }) +
+  t('v.snow.reattachDone', { reattached: 2, dropped: 1 })
+))
+ok('AI 契约与真实路径默认值不随界面语言切换', ['aiChatView.ts', 'chapterTreeView.ts', 'snowflakeView.ts'].every((f) => {
+  const src = readFileSync(`src/views/${f}`, 'utf8')
+  return /请用中文回答|小说\/导出|小说\/雪花|fm\['章节'\]/.test(src)
+}))
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)

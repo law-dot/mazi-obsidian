@@ -1,4 +1,5 @@
 import { ItemView, Notice, setIcon, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { SnowflakeCard } from '../snowflakeBoardStore'
 import { typeColor, typeMeta } from '../utils/snowflakeCardTypes'
@@ -61,7 +62,7 @@ export class SnowflakeTreeView extends ItemView {
   private get store() { return this.plugin.snowflakeBoardStore }
 
   getViewType(): string { return VIEW_TYPE_SNOWFLAKE_TREE }
-  getDisplayText(): string { return '雪花四向树' }
+  getDisplayText(): string { return t('v.label.snowflakeTree') }
   getIcon(): string { return 'git-fork' }
 
   async onOpen(): Promise<void> {
@@ -128,14 +129,14 @@ export class SnowflakeTreeView extends ItemView {
     root.addClass('mazi-tree-view')
 
     const top = root.createDiv({ cls: 'mazi-tree-top' })
-    top.createEl('div', { cls: 'mazi-tree-title', text: '雪花四向树' })
+    top.createEl('div', { cls: 'mazi-tree-title', text: t('v.label.snowflakeTree') })
     const actions = top.createDiv({ cls: 'mazi-tree-actions' })
 
-    const addRoot = actions.createEl('button', { cls: 'mod-cta', text: '+ 根卡片' })
+    const addRoot = actions.createEl('button', { cls: 'mod-cta', text: t('v.snow.plusRoot') })
     addRoot.addEventListener('click', () => this.addCard(null, null))
 
-    this.linkBtn = actions.createEl('button', { text: '关联模式' })
-    this.linkBtn.setAttribute('aria-label', '点两张卡建立或取消网状关联')
+    this.linkBtn = actions.createEl('button', { text: t('v.snow.linkMode') })
+    this.linkBtn.setAttribute('aria-label', t('v.snow.linkHint'))
     this.linkBtn.addEventListener('click', () => {
       this.linkMode = !this.linkMode
       this.linkSource = null
@@ -143,40 +144,40 @@ export class SnowflakeTreeView extends ItemView {
       this.renderFromCache()
     })
 
-    const skeleton = actions.createEl('button', { text: '十步骨架' })
-    skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
+    const skeleton = actions.createEl('button', { text: t('v.snow.tenStep') })
+    skeleton.setAttribute('aria-label', t('v.snow.tenStepDesc'))
     skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
 
-    const expandOne = actions.createEl('button', { text: '展开一层' })
-    expandOne.setAttribute('aria-label', '只展开当前可见的折叠节点一层')
+    const expandOne = actions.createEl('button', { text: t('v.snow.expandOne') })
+    expandOne.setAttribute('aria-label', t('v.snow.expandOneDesc'))
     expandOne.addEventListener('click', () => void this.expandOneLevel())
-    const expand = actions.createEl('button', { text: '全部展开' })
+    const expand = actions.createEl('button', { text: t('v.common.expandAll') })
     expand.addEventListener('click', () => void this.setAllCollapsed(false))
-    const collapse = actions.createEl('button', { text: '全部折叠' })
+    const collapse = actions.createEl('button', { text: t('v.common.collapseAll') })
     collapse.addEventListener('click', () => void this.setAllCollapsed(true))
 
-    this.panBtn = actions.createEl('button', { text: '抓手' })
-    this.panBtn.setAttribute('aria-label', '拖拽平移画布；按空格键可切换开关，也可按中键拖拽')
+    this.panBtn = actions.createEl('button', { text: t('v.snow.grab') })
+    this.panBtn.setAttribute('aria-label', t('v.snow.grabDesc'))
     this.panBtn.addEventListener('click', () => this.togglePanMode())
 
     const zoom = actions.createSpan({ cls: 'mazi-tree-zoom' })
     const zoomOut = zoom.createEl('button', { text: '−' })
-    zoomOut.setAttribute('aria-label', '缩小')
+    zoomOut.setAttribute('aria-label', t('v.common.zoomOut'))
     zoomOut.addEventListener('click', () => this.zoomAt(-1))
     this.zoomLabel = zoom.createEl('span', { cls: 'mazi-tree-zoom-label', text: '100%' })
     const zoomIn = zoom.createEl('button', { text: '+' })
-    zoomIn.setAttribute('aria-label', '放大')
+    zoomIn.setAttribute('aria-label', t('v.common.zoomIn'))
     zoomIn.addEventListener('click', () => this.zoomAt(1))
-    const fit = zoom.createEl('button', { text: '适应' })
-    fit.setAttribute('aria-label', '自动缩放并居中，让整棵树进入视野')
+    const fit = zoom.createEl('button', { text: t('v.common.fit') })
+    fit.setAttribute('aria-label', t('v.snow.fitTree'))
     fit.addEventListener('click', () => this.fitView())
 
-    const openFile = actions.createEl('button', { text: '打开雪花.md' })
+    const openFile = actions.createEl('button', { text: t('v.snow.openMd') })
     openFile.addEventListener('click', () => void this.openSource())
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '从文件刷新')
+    refresh.setAttribute('aria-label', t('v.snow.reload'))
     refresh.addEventListener('click', () => void this.reload())
 
     this.hint = top.createEl('span', { cls: 'mazi-tree-hint' })
@@ -236,12 +237,12 @@ export class SnowflakeTreeView extends ItemView {
     this.boardEl?.toggleClass('is-pan-ready', this.panMode)
     if (!this.hint) return
     if (!this.linkMode) {
-      this.hint.textContent = '空格切换抓手 · 滚轮缩放 · 抓手/中键拖拽平移 · 上=父 下=子 左右=同级'
+      this.hint.textContent = t('v.snow.treeHint')
     } else if (!this.linkSource) {
-      this.hint.textContent = '关联模式：点第一张卡作为起点'
+      this.hint.textContent = t('v.snow.linkPickFirst')
     } else {
       const src = this.currentBoard.cards.find((c) => c.id === this.linkSource)
-      this.hint.textContent = `关联模式：已选「${src?.title ?? '?'}」· 点第二张卡建立/取消关联，再点一次起点取消`
+      this.hint.textContent = t('v.snow.linkPickFirstTree', { title: src?.title ?? '?' })
     }
   }
 
@@ -254,18 +255,18 @@ export class SnowflakeTreeView extends ItemView {
     if (n === 0) { this.orphanBar.hide(); return }
     this.orphanBar.show()
     this.orphanBar.empty()
-    this.orphanBar.createSpan({ text: `检测到 ${n} 张卡片的块 ID 丢失。` })
-    const fix = this.orphanBar.createEl('button', { text: '按标题回填' })
+    this.orphanBar.createSpan({ text: t('v.snow.idsLostTree', { n }) })
+    const fix = this.orphanBar.createEl('button', { text: t('v.snow.reattach') })
     fix.addEventListener('click', () => void this.repair())
   }
 
   private async repair(): Promise<void> {
     try {
       const r = await this.store.repairOrphans()
-      new Notice(`已回填 ${r.reattached} 张，清理 ${r.dropped} 条失联记录`)
+      new Notice(t('v.snow.reattachDone', { reattached: r.reattached, dropped: r.dropped }))
       this.suppressModifyUntil = Date.now() + 2000
       await this.reload()
-    } catch (err) { new Notice(`修复失败：${(err as Error).message}`) }
+    } catch (err) { new Notice(t('v.common.errFix', { msg: (err as Error).message })) }
   }
 
   // ---------- 渲染 ----------
@@ -295,10 +296,10 @@ export class SnowflakeTreeView extends ItemView {
       this.panY = 0
       this.applyTransform()
       const empty = host.createDiv({ cls: 'mazi-tree-empty' })
-      empty.createEl('div', { text: '还没有卡片 · 点「+ 根卡片」开始' })
-      const gen = empty.createEl('button', { cls: 'mod-cta', text: '一键生成十步骨架' })
+      empty.createEl('div', { text: t('v.snow.treeEmpty') })
+      const gen = empty.createEl('button', { cls: 'mod-cta', text: t('v.snow.genTenStep') })
       gen.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
-      empty.createEl('div', { cls: 'mazi-tree-empty-sub', text: '先建一个中心想法，也可一键生成十步法骨架，再逐层展开填写' })
+      empty.createEl('div', { cls: 'mazi-tree-empty-sub', text: t('v.snow.treeEmptyTip') })
       return
     }
 
@@ -403,17 +404,17 @@ export class SnowflakeTreeView extends ItemView {
     const meta = el.createDiv({ cls: 'mazi-tree-card-meta' })
     meta.createEl('span', {
       cls: 'mazi-tree-card-type',
-      text: node ? typeMeta(node.type).label : '自由笔记'
+      text: node ? typeMeta(node.type).label : t('v.snow.freeNote')
     })
-    meta.createEl('span', { cls: 'mazi-tree-card-depth', text: `第 ${depth + 1} 层` })
+    meta.createEl('span', { cls: 'mazi-tree-card-depth', text: t('v.common.levelN', { n: depth + 1 }) })
     // P6c：章节卡显示已关联章节的字数，未展开时不显示
     const wc = this.chapterWordCounts.get(card.id)
     if (node?.type === 'chapter' && wc !== undefined) {
       const badge = meta.createEl('span', {
         cls: 'mazi-tree-card-wc',
-        text: `${wc} 字`
+        text: t('v.common.words', { n: wc })
       })
-      badge.setAttribute('title', '关联正文章节的当前字数，点卡片头部的章节按钮可跳转')
+      badge.setAttribute('title', t('v.snow.wordCountHint'))
     }
 
     const head = el.createDiv({ cls: 'mazi-tree-card-head' })
@@ -425,31 +426,31 @@ export class SnowflakeTreeView extends ItemView {
     if (hasChildren) {
       const fold = actions.createEl('button', { cls: 'mazi-icon-button' })
       setIcon(fold, collapsed ? 'chevron-down' : 'chevron-up')
-      fold.setAttribute('aria-label', collapsed ? '展开子树' : '折叠子树')
+      fold.setAttribute('aria-label', collapsed ? t('v.snow.expandTree') : t('v.snow.collapseTree'))
       fold.addEventListener('click', (e) => { e.stopPropagation(); void this.toggleCollapse(card.id) })
     }
     const addParent = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addParent, 'arrow-up')
-    addParent.setAttribute('aria-label', '加父节点')
+    addParent.setAttribute('aria-label', t('v.snow.addParent'))
     addParent.addEventListener('click', (e) => { e.stopPropagation(); this.addParent(card.id) })
     const addChild = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addChild, 'arrow-down')
-    addChild.setAttribute('aria-label', '加子节点')
+    addChild.setAttribute('aria-label', t('v.snow.addChild'))
     addChild.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, null) })
     const addLeft = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addLeft, 'arrow-left')
-    addLeft.setAttribute('aria-label', '左侧加同级')
+    addLeft.setAttribute('aria-label', t('v.snow.addLeftSibling'))
     addLeft.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, 'left') })
     const addRight = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addRight, 'arrow-right')
-    addRight.setAttribute('aria-label', '右侧加同级')
+    addRight.setAttribute('aria-label', t('v.snow.addRightSibling'))
     addRight.addEventListener('click', (e) => { e.stopPropagation(); this.addCard(card.id, 'right') })
     // P6c：仅章节卡显示「展开为章节」；已关联时图标变为跳转
     if (node?.type === 'chapter') {
       const linked = !!node.chapterPath && this.chapterWordCounts.has(card.id)
       const expandBtn = actions.createEl('button', { cls: 'mazi-icon-button' })
       setIcon(expandBtn, linked ? 'external-link' : 'file-plus')
-      expandBtn.setAttribute('aria-label', linked ? '打开关联章节' : '展开为章节')
+      expandBtn.setAttribute('aria-label', linked ? t('v.snow.openChapter') : t('v.snow.expandToChapter'))
       expandBtn.addEventListener('click', (e) => {
         e.stopPropagation()
         if (linked) void this.openLinkedChapter(card.id)
@@ -458,11 +459,11 @@ export class SnowflakeTreeView extends ItemView {
     }
     const edit = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(edit, 'pencil')
-    edit.setAttribute('aria-label', '编辑')
+    edit.setAttribute('aria-label', t('v.common.edit'))
     edit.addEventListener('click', (e) => { e.stopPropagation(); this.openEdit(card) })
     const del = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(del, 'trash-2')
-    del.setAttribute('aria-label', '删除卡片')
+    del.setAttribute('aria-label', t('v.snow.deleteCard'))
     del.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteCard(card.id) })
 
     if (card.body.trim()) {
@@ -494,9 +495,9 @@ export class SnowflakeTreeView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.setLink(from, id, !linked)
       await this.reload()
-      new Notice(linked ? '已取消关联' : '已建立关联')
+      new Notice(linked ? t('v.snow.unlinked') : t('v.snow.linked'))
     } catch (err) {
-      new Notice(`关联失败：${(err as Error).message}`)
+      new Notice(t('v.common.errLink', { msg: (err as Error).message }))
     }
   }
 
@@ -529,7 +530,7 @@ export class SnowflakeTreeView extends ItemView {
   private expandChapter(card: SnowflakeCard): void {
     const volumes = this.listVolumes()
     if (volumes.length === 0) {
-      new Notice('还没有卷，请先在「章节树」里创建卷')
+      new Notice(t('v.snow.noVolume'))
       return
     }
     new PickVolumeForChapterModal(this.app, volumes, (volume) => {
@@ -549,10 +550,10 @@ export class SnowflakeTreeView extends ItemView {
           })
           await this.store.setCardChapter(card.id, result.file.path)
           await this.reload()
-          new Notice(`已展开为章节：${result.file.basename}`)
+          new Notice(t('v.snow.expandedToChapter', { name: result.file.basename }))
           await this.app.workspace.getLeaf(false).openFile(result.file)
         } catch (err) {
-          new Notice(`展开失败：${(err as Error).message}`)
+          new Notice(t('v.snow.expandFailed', { msg: (err as Error).message }))
         }
       })()
     }).open()
@@ -564,7 +565,7 @@ export class SnowflakeTreeView extends ItemView {
     if (!path) return
     const file = this.app.vault.getAbstractFileByPath(path)
     if (!(file instanceof TFile)) {
-      new Notice('关联章节已不存在，请重新展开')
+      new Notice(t('v.snow.chapterGone'))
       return
     }
     await this.app.workspace.getLeaf(false).openFile(file)
@@ -578,7 +579,7 @@ export class SnowflakeTreeView extends ItemView {
    * @param side null=作为 anchor 的子；'left'/'right'=作为 anchor 的同级插到左/右
    */
   private addCard(anchor: string | null, side: 'left' | 'right' | null): void {
-    new CardEditModal(this.app, { title: '新卡片', body: '' }, true, async (title, body) => {
+    new CardEditModal(this.app, { title: t('v.snow.newCardShort'), body: '' }, true, async (title, body) => {
       try {
         this.suppressModifyUntil = Date.now() + 2500
         let newId: string
@@ -604,15 +605,15 @@ export class SnowflakeTreeView extends ItemView {
           // createCard 追加到末尾，reorder 把它挪到同级目标位置
           await this.store.reorder(newId, side === 'left' ? Math.max(0, idx) : idx + 1)
         }
-        new Notice('卡片已创建')
+        new Notice(t('v.snow.cardCreated'))
         await this.reload()
-      } catch (err) { new Notice(`创建失败：${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errCreate', { msg: (err as Error).message })) }
     }).open()
   }
 
   /** 为 anchor 插入一个父节点：新卡占用 anchor 原父的层级，anchor 挂到新卡下 */
   private addParent(anchor: string): void {
-    new CardEditModal(this.app, { title: '新父节点', body: '' }, true, async (title, body) => {
+    new CardEditModal(this.app, { title: t('v.snow.newParent'), body: '' }, true, async (title, body) => {
       try {
         this.suppressModifyUntil = Date.now() + 2500
         const node = this.currentNodes[anchor]
@@ -622,9 +623,9 @@ export class SnowflakeTreeView extends ItemView {
           siblingOrder: node.siblingOrder
         })
         const ok = await this.store.setParent(anchor, newId)
-        if (!ok) new Notice('无法设置父子关系（可能形成环）')
+        if (!ok) new Notice(t('v.snow.cycleDetected'))
         await this.reload()
-      } catch (err) { new Notice(`创建失败：${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errCreate', { msg: (err as Error).message })) }
     }).open()
   }
 
@@ -638,7 +639,7 @@ export class SnowflakeTreeView extends ItemView {
         this.suppressModifyUntil = Date.now() + 2000
         await this.store.updateCardText(card.id, title, body)
         await this.reload()
-      } catch (err) { new Notice(`保存失败：${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errSave', { msg: (err as Error).message })) }
     }).open()
   }
 
@@ -647,8 +648,8 @@ export class SnowflakeTreeView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.deleteCard(id)
       await this.reload()
-      new Notice('卡片已删除（子节点会自动提升为根）')
-    } catch (err) { new Notice(`删除失败：${(err as Error).message}`) }
+      new Notice(t('v.snow.cardDeletedPromoted'))
+    } catch (err) { new Notice(t('v.common.errDelete', { msg: (err as Error).message })) }
   }
 
   private async toggleCollapse(id: string): Promise<void> {
@@ -658,7 +659,7 @@ export class SnowflakeTreeView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.setCollapsed(id, !node.tree.collapsed, 'tree')
       await this.reload()
-    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+    } catch (err) { new Notice(t('v.common.errOp', { msg: (err as Error).message })) }
   }
 
   /** 展开一层：只把当前可见的折叠节点放开一层，而不是一次性铺满整棵树 */
@@ -668,15 +669,15 @@ export class SnowflakeTreeView extends ItemView {
       const ids = board.cards.map((c) => c.id)
       const frontier = visibleFoldedNodes(board.nodes, ids)
       if (frontier.length === 0) {
-        new Notice('当前可见范围内已经全部展开了')
+        new Notice(t('v.snow.allVisibleExpanded'))
         return
       }
       for (const id of frontier) board.nodes[id].tree.collapsed = false
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.saveBoard(board)
       await this.reload()
-      new Notice(`已展开一层（${frontier.length} 个节点）`)
-    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+      new Notice(t('v.snow.expandedOneCount', { n: frontier.length }))
+    } catch (err) { new Notice(t('v.common.errOp', { msg: (err as Error).message })) }
   }
 
   private async setAllCollapsed(collapsed: boolean): Promise<void> {
@@ -686,13 +687,13 @@ export class SnowflakeTreeView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.saveBoard(board)
       await this.reload()
-      new Notice(collapsed ? '已折叠所有子树' : '已展开所有子树')
-    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+      new Notice(collapsed ? t('v.snow.allCollapsed') : t('v.snow.allExpanded'))
+    } catch (err) { new Notice(t('v.common.errOp', { msg: (err as Error).message })) }
   }
 
   private async openSource(): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(this.store.resolvePath())
     if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file)
-    else new Notice('雪花.md 还不存在，新建一张卡片后会自动生成')
+    else new Notice(t('v.snow.mdMissing'))
   }
 }

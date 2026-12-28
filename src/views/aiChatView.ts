@@ -1,6 +1,7 @@
 import {
   App, FuzzySuggestModal, ItemView, Notice, setIcon, TFile, WorkspaceLeaf
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import {
   chatCompleteStream, AiRequestAbortedError,
@@ -115,7 +116,7 @@ export class AiChatView extends ItemView {
     return VIEW_TYPE_AI_CHAT
   }
   getDisplayText(): string {
-    return 'AI 助手'
+    return t('h.ai.title')
   }
   getIcon(): string {
     return 'bot-message-square'
@@ -139,14 +140,14 @@ export class AiChatView extends ItemView {
 
     // 资料范围切换器（v1.4.0 / v1.5.0）：当前文档 / 全库 / 互联网（三档均可切换）
     this.scopeBarEl = root.createDiv({ cls: 'mazi-ai-scope-bar' })
-    this.scopeBarEl.createSpan({ cls: 'mazi-ai-scope-label', text: '资料范围：' })
+    this.scopeBarEl.createSpan({ cls: 'mazi-ai-scope-label', text: t('v.ai.scopeLabel') })
     for (const key of ['document', 'vault', 'web'] as AiScope[]) {
       const btn = this.scopeBarEl.createEl('button', {
         cls: 'mazi-ai-scope-btn', text: SCOPE_LABELS[key]
       })
       btn.dataset.scope = key
       btn.addEventListener('click', () => this.setScope(key))
-      if (key === 'web') btn.title = '联网查资料（需在设置里启用联网搜索）'
+      if (key === 'web') btn.title = t('v.ai.webTooltip')
     }
     // 「当前文档」档显示锁定项 + 换文档按钮（仅该档可见）
     this.scopeDocRowEl = root.createDiv({ cls: 'mazi-ai-scope-doc' })
@@ -155,10 +156,10 @@ export class AiChatView extends ItemView {
     this.topicToggleEl = root.createDiv({ cls: 'mazi-ai-topic-toggle' })
     this.topicToggleEl.setAttribute('role', 'button')
     this.topicToggleEl.setAttribute('tabindex', '0')
-    this.topicToggleEl.setAttribute('aria-label', '切换话题')
-    this.topicToggleEl.createSpan({ cls: 'mazi-ai-toggle-label', text: '正在继续：' })
+    this.topicToggleEl.setAttribute('aria-label', t('v.ai.switchTopic'))
+    this.topicToggleEl.createSpan({ cls: 'mazi-ai-toggle-label', text: t('v.ai.continuing') })
     this.topicToggleTitleEl = this.topicToggleEl.createSpan({
-      cls: 'mazi-ai-toggle-title', text: '新话题'
+      cls: 'mazi-ai-toggle-title', text: t('v.ai.newTopic')
     })
     this.topicToggleCountEl = this.topicToggleEl.createSpan({
       cls: 'mazi-ai-toggle-count'
@@ -185,9 +186,9 @@ export class AiChatView extends ItemView {
     setIcon(searchIcon, 'search')
     this.searchEl = searchBar.createEl('input', {
       cls: 'mazi-ai-search-input',
-      attr: { type: 'search', 'aria-label': '搜索历史话题' }
+      attr: { type: 'search', 'aria-label': t('v.ai.searchTopics') }
     }) as HTMLInputElement
-    this.searchEl.placeholder = '搜索历史话题（标题与对话内容）…'
+    this.searchEl.placeholder = t('v.ai.searchTopicsPh')
     this.searchEl.addEventListener('input', () => this.renderTopicList())
     this.searchCountEl = searchBar.createSpan({ cls: 'mazi-ai-search-count' })
 
@@ -195,16 +196,16 @@ export class AiChatView extends ItemView {
 
     // 会话工具条：新对话 + 删除
     const tools = root.createDiv({ cls: 'mazi-ai-tools' })
-    const newBtn = tools.createEl('button', { text: '＋ 新话题', cls: 'mod-cta' })
+    const newBtn = tools.createEl('button', { text: t('v.ai.plusNewTopic'), cls: 'mod-cta' })
     newBtn.addEventListener('click', () => void this.newSession())
-    newBtn.title = '保留当前话题，另开一段空对话（库内新建 md）'
+    newBtn.title = t('v.ai.newTopicDesc')
 
     const delBtn = tools.createEl('button', { cls: 'mazi-ai-del' })
     const delIcon = delBtn.createSpan({ cls: 'mazi-ai-del-icon' })
     setIcon(delIcon, 'trash-2')
     delBtn.addEventListener('click', () => void this.deleteCurrent())
-    delBtn.title = '把当前话题的 md 移入回收站'
-    delBtn.setAttribute('aria-label', '删除当前话题')
+    delBtn.title = t('v.ai.trashTopicDesc')
+    delBtn.setAttribute('aria-label', t('v.ai.deleteTopic'))
 
     // 消息列表
     this.listEl = root.createDiv({ cls: 'mazi-ai-list' })
@@ -217,7 +218,7 @@ export class AiChatView extends ItemView {
       `display:flex;gap:8px;align-items:flex-end;padding:10px 12px ${12 + statusBarH}px;`
 
     this.inputEl = bar.createEl('textarea', { cls: 'mazi-ai-input' }) as HTMLTextAreaElement
-    this.inputEl.placeholder = '输入问题…（Enter 发送，Shift+Enter 换行）'
+    this.inputEl.placeholder = t('v.ai.inputPh')
     this.inputEl.rows = 2
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -226,15 +227,15 @@ export class AiChatView extends ItemView {
       }
     })
 
-    this.sendBtn = bar.createEl('button', { text: '发送', cls: 'mod-cta' })
+    this.sendBtn = bar.createEl('button', { text: t('v.ai.send'), cls: 'mod-cta' })
     this.sendBtn.addEventListener('click', () => void this.send())
 
     // v1.5.0 中断按键：仅在 AI 思考期间可用，点了就丢弃本轮回复、恢复输入
     this.interruptBtn = bar.createEl('button', {
-      text: '中断', cls: 'mazi-ai-interrupt'
+      text: t('v.ai.abort'), cls: 'mazi-ai-interrupt'
     })
-    this.interruptBtn.title = '中止本轮回答，回复不会显示或保存'
-    this.interruptBtn.setAttribute('aria-label', '中断本轮回答')
+    this.interruptBtn.title = t('v.ai.abortDesc')
+    this.interruptBtn.setAttribute('aria-label', t('v.ai.abortTitle'))
     this.interruptBtn.disabled = true
     this.interruptBtn.addEventListener('click', () => this.interrupt())
 
@@ -306,11 +307,11 @@ export class AiChatView extends ItemView {
     this.renderScope()
     if (scope === 'web' && this.plugin.data.settings.aiWebEnabled !== true) {
       new Notice(
-        '已切到互联网档，但联网搜索在设置里仍关闭；请到 设置 → AI 接入 → 联网搜索 打开开关',
+        t('v.ai.webOffHint'),
         6000
       )
     } else {
-      new Notice(`资料范围已切换为「${SCOPE_LABELS[scope]}」`)
+      new Notice(t('v.ai.scopeSwitched', { scope: SCOPE_LABELS[scope] }))
     }
   }
 
@@ -329,12 +330,12 @@ export class AiChatView extends ItemView {
       this.scopeDocRowEl.createSpan({
         cls: 'mazi-ai-scope-doc-name',
         text: on
-          ? `联网搜索已开启 · 引擎 ${providerLabel(s.aiWebProvider)} · 由插件检索后注入`
-          : '联网搜索未开启：请到 设置 → AI 接入 → 联网搜索 打开开关'
+          ? t('v.ai.webOn', { provider: providerLabel(s.aiWebProvider) })
+          : t('v.ai.webNotEnabled')
       })
       this.scopeDocRowEl.title = on
-        ? '互联网档会实时检索外部资料；其余档位完全不联网'
-        : '关闭状态下本档不会联网，AI 会提示你先开启'
+        ? t('v.ai.webTierDesc')
+        : t('v.ai.webTierOffDesc')
       return
     }
 
@@ -343,22 +344,22 @@ export class AiChatView extends ItemView {
     if (!isDoc) return
     const path = this.resolveDocPath()
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null
-    const name = file instanceof TFile ? file.basename : '（未定位到文档）'
+    const name = file instanceof TFile ? file.basename : t('v.ai.noDoc')
     const manual = this.plugin.data.aiScopeDocManual === true
     this.scopeDocRowEl.createSpan({
       cls: 'mazi-ai-scope-doc-name',
-      text: `${manual ? '已指定' : '当前文档'}：${name}${manual ? '' : '（自动跟随）'}`
+      text: `${manual ? t('v.ai.assigned') : t('v.ai.currentDoc')}：${name}${manual ? '' : t('v.ai.autoFollow')}`
     })
     this.scopeDocRowEl.title = manual
-      ? '手动指定，不再自动跟随；点「恢复自动」可回到跟随最近打开的笔记'
-      : '自动跟随你最近打开的笔记；也可点「换文档」手动指定'
+      ? t('v.ai.manualDesc')
+      : t('v.ai.autoDesc')
     const change = this.scopeDocRowEl.createEl('button', {
-      cls: 'mazi-ai-scope-change', text: '换文档'
+      cls: 'mazi-ai-scope-change', text: t('v.ai.changeDoc')
     })
     change.addEventListener('click', () => this.pickDoc())
     if (manual) {
       const auto = this.scopeDocRowEl.createEl('button', {
-        cls: 'mazi-ai-scope-change', text: '恢复自动'
+        cls: 'mazi-ai-scope-change', text: t('v.ai.restoreAuto')
       })
       auto.addEventListener('click', () => {
         this.plugin.data.aiScopeDocManual = false
@@ -366,7 +367,7 @@ export class AiChatView extends ItemView {
         void this.plugin.savePluginData()
         this.refreshFromActive()
         this.renderScope()
-        new Notice('已恢复自动跟随最近打开的笔记')
+        new Notice(t('v.ai.restoredAuto'))
       })
     }
   }
@@ -385,9 +386,9 @@ export class AiChatView extends ItemView {
       this.plugin.data.aiScopeDocManual = true
       void this.plugin.savePluginData()
       this.renderScope()
-      new Notice(`已指定文档：${file.basename}`)
+      new Notice(t('v.ai.pinnedDoc', { name: file.basename }))
     })
-    modal.setPlaceholder('搜索要指定的文档…')
+    modal.setPlaceholder(t('v.ai.searchDocPh'))
     modal.open()
   }
 
@@ -441,8 +442,8 @@ export class AiChatView extends ItemView {
   /** 刷新开关栏：当前话题标题 + 话题总数 */
   private renderTopicToggle(): void {
     const cur = this.current()
-    this.topicToggleTitleEl.textContent = cur?.title || '新话题'
-    this.topicToggleCountEl.textContent = `（${this.sessions.length} 个话题）`
+    this.topicToggleTitleEl.textContent = cur?.title || t('v.ai.newTopic')
+    this.topicToggleCountEl.textContent = t('v.ai.topicCount', { n: this.sessions.length })
   }
 
   /**
@@ -466,7 +467,7 @@ export class AiChatView extends ItemView {
     if (!sorted.length) {
       this.topicListEl.createDiv({
         cls: 'mazi-ai-topic-empty',
-        text: '没有匹配的话题'
+        text: t('v.ai.noTopicMatch')
       })
       return
     }
@@ -478,15 +479,15 @@ export class AiChatView extends ItemView {
       })
       item.setAttribute('role', 'button')
       item.setAttribute('tabindex', '0')
-      item.setAttribute('aria-label', `切换到话题：${s.title}`)
+      item.setAttribute('aria-label', t('v.ai.switchToTopic', { title: s.title }))
       const line = item.createDiv({ cls: 'mazi-ai-topic-line' })
-      line.createSpan({ cls: 'mazi-ai-topic-title', text: s.title || '新话题' })
+      line.createSpan({ cls: 'mazi-ai-topic-title', text: s.title || t('v.ai.newTopic') })
       const d = new Date(s.updatedAt)
       const stamp = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
       line.createSpan({ cls: 'mazi-ai-topic-time', text: stamp })
 
       const meta = item.createDiv({ cls: 'mazi-ai-topic-meta' })
-      meta.createSpan({ text: `${s.messages.length} 条消息` })
+      meta.createSpan({ text: t('v.ai.msgCount', { n: s.messages.length }) })
       // 命中正文而非标题时，截取命中片段让用户看清为什么匹配
       if (q && !s.title.toLocaleLowerCase().includes(q)) {
         const hit = s.messages.find((m) => m.content.toLocaleLowerCase().includes(q))
@@ -494,7 +495,7 @@ export class AiChatView extends ItemView {
           const pos = hit.content.toLocaleLowerCase().indexOf(q)
           const start = Math.max(0, pos - 12)
           const snippet = `${start > 0 ? '…' : ''}${hit.content.slice(start, pos + q.length + 20).replace(/\s+/g, ' ')}${pos + q.length + 20 < hit.content.length ? '…' : ''}`
-          meta.createSpan({ cls: 'mazi-ai-topic-hit', text: ` · 命中：${snippet}` })
+          meta.createSpan({ cls: 'mazi-ai-topic-hit', text: t('v.ai.matchSnippet', { snippet }) })
         }
       }
       // 点击或回车＝切换话题并接着聊（随后自动收起面板）
@@ -526,16 +527,16 @@ export class AiChatView extends ItemView {
     this.collapseTopicPanel()
     this.renderAll()
     this.inputEl.focus()
-    new Notice('已开启新话题，旧话题仍在「AI数据/AI对话/」文件夹里')
+    new Notice(t('v.ai.topicCreated'))
   }
 
   private async deleteCurrent(): Promise<void> {
     const cur = this.current()
     if (!cur) return
-    if (!window.confirm(`删除话题「${cur.title}」？对应的 md 将移入回收站。`)) return
+    if (!window.confirm(t('v.ai.confirmDeleteTopic', { title: cur.title }))) return
     const ok = await this.plugin.aiChatStore.trash(cur.id)
     if (!ok) {
-      new Notice('没有找到对应的对话文件，可能已被手动删除')
+      new Notice(t('v.ai.topicFileMissing'))
     }
     await this.reloadSessions()
   }
@@ -560,7 +561,7 @@ export class AiChatView extends ItemView {
     }
     if (messages.length === 0) {
       const empty = this.listEl.createDiv({ cls: 'mazi-ai-empty' })
-      empty.textContent = '还没有消息。发一句「你好」试试是否跑通。'
+      empty.textContent = t('v.ai.noMessages')
       return
     }
     const lastMsg = messages[messages.length - 1]
@@ -570,22 +571,22 @@ export class AiChatView extends ItemView {
         cls: `mazi-ai-msg ${isUser ? 'is-user' : 'is-ai'}`
       })
       const avatar = row.createDiv({ cls: 'mazi-ai-avatar' })
-      avatar.textContent = isUser ? '我' : 'AI'
+      avatar.textContent = isUser ? t('v.ai.me') : 'AI'
       const body = row.createDiv({ cls: 'mazi-ai-msg-body' })
       const bubble = body.createDiv({ cls: 'mazi-ai-bubble' })
       // 复制的是原始文本（含换行/ Markdown 源码），不是渲染后的 DOM
       bubble.textContent = m.content
       const copy = body.createEl('button', { cls: 'mazi-ai-copy' })
       setIcon(copy, 'copy')
-      copy.title = '复制这条消息的文字'
-      copy.setAttribute('aria-label', '复制这条消息的文字')
+      copy.title = t('v.ai.copyMsg')
+      copy.setAttribute('aria-label', t('v.ai.copyMsg'))
       copy.addEventListener('click', () => void this.copyText(m.content, copy))
       // v1.5.1：联网档本轮回答没附可核验来源 → 加一个「未核验」小标注，提醒作者别当成查证过的事实
       if (!isUser && m === this.noSourceMsg) {
         const warn = body.createSpan({ cls: 'mazi-ai-no-source' })
         setIcon(warn, 'alert-triangle')
         warn.createSpan({
-          text: '本轮未附可核验来源，回答可能含模型推测，请自行核实'
+          text: t('v.ai.noSources')
         })
       }
       // 最后一条 AI 回复后挂记忆提案 / 压缩候选
@@ -602,7 +603,7 @@ export class AiChatView extends ItemView {
     const box = body.createDiv({ cls: 'mazi-ai-mem-suggest' })
     if (this.memorySuggestionStatus !== null) {
       if (this.memorySuggestionStatus === 'ok' && this.memorySuggestions?.length) {
-        box.createSpan({ cls: 'mazi-ai-mem-suggest-title', text: 'AI 提议写入记忆：' })
+        box.createSpan({ cls: 'mazi-ai-mem-suggest-title', text: t('v.ai.memoryProposal') })
         const listEl = box.createEl('ul', { cls: 'mazi-ai-mem-suggest-list' })
         for (const s of this.memorySuggestions) {
           const li = listEl.createEl('li')
@@ -610,14 +611,14 @@ export class AiChatView extends ItemView {
           li.createSpan({ text: ` ${s.item}` })
         }
         const btnRow = box.createDiv({ cls: 'mazi-ai-mem-suggest-btns' })
-        const confirmBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-confirm', text: '确认写入' })
-        const skipBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-skip', text: '忽略' })
+        const confirmBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-confirm', text: t('v.ai.confirmWrite') })
+        const skipBtn = btnRow.createEl('button', { cls: 'mazi-ai-mem-skip', text: t('v.ai.ignore') })
         confirmBtn.addEventListener('click', () => void this.confirmMemorySuggestions())
         skipBtn.addEventListener('click', () => void this.dismissMemorySuggestions())
       } else if (this.memorySuggestionStatus === 'fail') {
         box.createSpan({
           cls: 'mazi-ai-mem-suggest-title',
-          text: '记忆提案请求失败（不影响本轮回答）'
+          text: t('v.ai.proposalFailed')
         })
         if (this.memorySuggestionNote) {
           box.createSpan({ text: `：${this.memorySuggestionNote}` })
@@ -625,7 +626,7 @@ export class AiChatView extends ItemView {
       } else {
         box.createSpan({
           cls: 'mazi-ai-mem-suggest-title',
-          text: '本轮没有值得写入记忆的新内容（可继续对话或手动编辑 AI数据/AI记忆.md）'
+          text: t('v.ai.noMemoryNew')
         })
       }
     }
@@ -634,14 +635,14 @@ export class AiChatView extends ItemView {
       const cmp = box.createDiv({ cls: 'mazi-ai-mem-compress' })
       cmp.createSpan({
         cls: 'mazi-ai-mem-suggest-title',
-        text: '记忆已变长，AI 生成了压缩候选：'
+        text: t('v.ai.compressProposal')
       })
       const preview = cmp.createEl('pre', { cls: 'mazi-ai-mem-compress-preview' })
       preview.textContent = this.memoryCompression.slice(0, 600) +
-        (this.memoryCompression.length > 600 ? '\n…（确认后写入完整版本）' : '')
+        (this.memoryCompression.length > 600 ? t('v.ai.compressEllipsis') : '')
       const row = cmp.createDiv({ cls: 'mazi-ai-mem-suggest-btns' })
-      const confirm = row.createEl('button', { cls: 'mazi-ai-mem-confirm', text: '确认压缩' })
-      const skip = row.createEl('button', { cls: 'mazi-ai-mem-skip', text: '暂不压缩' })
+      const confirm = row.createEl('button', { cls: 'mazi-ai-mem-confirm', text: t('v.ai.confirmCompress') })
+      const skip = row.createEl('button', { cls: 'mazi-ai-mem-skip', text: t('v.ai.skipCompress') })
       confirm.addEventListener('click', () => void this.confirmMemoryCompression())
       skip.addEventListener('click', () => void this.dismissMemoryCompression())
     }
@@ -653,9 +654,9 @@ export class AiChatView extends ItemView {
     if (!candidate) return
     try {
       const ok = await applyMemoryCompression(this.plugin, candidate)
-      new Notice(ok ? '记忆已压缩并写入' : '压缩候选无效，未改动记忆文件')
+      new Notice(ok ? t('v.ai.compressed') : t('v.ai.compressInvalid'))
     } catch (err) {
-      new Notice(`压缩写入失败：${(err as Error).message}`, 6000)
+      new Notice(t('v.ai.compressWriteFailed', { msg: (err as Error).message }), 6000)
       return
     }
     this.dismissMemoryCompression()
@@ -674,13 +675,13 @@ export class AiChatView extends ItemView {
       const { added, skipped } = await applyMemorySuggestions(this.plugin, suggestions)
       if (added > 0) {
         new Notice(
-          `已写入 ${added} 条记忆${skipped > 0 ? `（${skipped} 条已存在被跳过）` : ''}`
+          t('v.ai.memoryWritten', { added, skippedPart: skipped > 0 ? t('v.ai.memorySkippedPart', { n: skipped }) : '' })
         )
       } else if (skipped > 0) {
-        new Notice(`${skipped} 条都已存在，未新增`)
+        new Notice(t('v.ai.memoryAllExist', { n: skipped }))
       }
     } catch (err) {
-      new Notice(`写入记忆失败：${(err as Error).message}`, 6000)
+      new Notice(t('v.ai.memoryWriteFailed', { msg: (err as Error).message }), 6000)
       return
     }
     this.dismissMemorySuggestions()
@@ -753,7 +754,7 @@ export class AiChatView extends ItemView {
     dots.createSpan({ cls: 'mazi-ai-dot' })
     dots.createSpan({ cls: 'mazi-ai-dot' })
     dots.createSpan({ cls: 'mazi-ai-dot' })
-    bubble.createSpan({ cls: 'mazi-ai-thinking-label', text: '正在思考…' })
+    bubble.createSpan({ cls: 'mazi-ai-thinking-label', text: t('v.ai.thinking') })
     this.thinkingEl = row
     this.scrollToBottom()
   }
@@ -786,7 +787,7 @@ export class AiChatView extends ItemView {
   private interrupt(): void {
     if (!this.busy || !this.abortController) return
     this.abortController.abort()
-    new Notice('已中断本轮回答，可重新输入')
+    new Notice(t('v.ai.aborted'))
   }
 
   /** 复制消息文本；Electron 下优先 navigator.clipboard，失败回退 execCommand */
@@ -807,12 +808,12 @@ export class AiChatView extends ItemView {
         ta.select()
         const ok = document.execCommand('copy')
         ta.remove()
-        if (!ok) throw new Error('execCommand 返回 false')
+        if (!ok) throw new Error(t('v.ai.execFalse'))
       }
       flash(true)
     } catch {
       setIcon(btn, 'copy')
-      new Notice('复制失败，请手动选中文字复制')
+      new Notice(t('v.ai.copyFailed'))
     }
   }
 
@@ -820,7 +821,7 @@ export class AiChatView extends ItemView {
     if (this.busy) return
     const s = this.plugin.data.settings
     if (!s.aiEnabled) {
-      new Notice('请先在设置 → 码字助手 → AI 接入 里启用并填好配置')
+      new Notice(t('v.ai.setupFirst'))
       return
     }
     const text = this.inputEl.value.trim()
@@ -833,14 +834,14 @@ export class AiChatView extends ItemView {
     this.noSourceMsg = null
     this.abortController = new AbortController()
     this.sendBtn.disabled = true
-    this.sendBtn.textContent = '思考中…'
+    this.sendBtn.textContent = t('v.ai.thinkingIcon')
     this.interruptBtn.disabled = false
     this.inputEl.value = ''
     // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
     const newTitle =
       session.title === '新对话' || session.title === '新话题'
-        ? text.replace(/\s+/g, ' ').slice(0, 18) || '新话题'
+        ? text.replace(/\s+/g, ' ').slice(0, 18) || t('v.ai.newTopic')
         : undefined
     if (newTitle) session.title = newTitle
     session.updatedAt = Date.now()
@@ -950,7 +951,7 @@ export class AiChatView extends ItemView {
           searchProvider = outcome.provider
           if (outcome.fallbackFrom) {
             new Notice(
-              `${providerLabel(outcome.fallbackFrom)}不可用，已自动改用 ${providerLabel(outcome.provider)}`,
+              t('v.ai.fallbackProvider', { from: providerLabel(outcome.fallbackFrom), to: providerLabel(outcome.provider) }),
               5000
             )
           }
@@ -1118,20 +1119,20 @@ export class AiChatView extends ItemView {
       }
     } catch (err) {
       const aborted = err instanceof AiRequestAbortedError
-      if (!aborted) new Notice(`请求失败：${(err as Error).message}`, 8000)
+      if (!aborted) new Notice(t('v.common.errFailedReq', { msg: (err as Error).message }), 8000)
       // 撤回乐观显示的用户消息（md 未写入，无需回滚文件）
       if (session.messages[session.messages.length - 1]?.role === 'user') {
         session.messages.pop()
       } else if (session.messages.length >= 2) {
         session.messages.splice(-2, 2)
       }
-      if (newTitle) session.title = '新话题'
+      if (newTitle) session.title = t('v.ai.newTopic')
       this.inputEl.value = text
     } finally {
       this.abortController = null
       this.busy = false
       this.sendBtn.disabled = false
-      this.sendBtn.textContent = '发送'
+      this.sendBtn.textContent = t('v.ai.send')
       this.interruptBtn.disabled = true
       this.renderTopicToggle()
       this.renderTopicList()

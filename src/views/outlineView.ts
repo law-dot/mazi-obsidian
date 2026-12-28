@@ -7,6 +7,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { TextPromptModal } from '../ui/textPromptModal'
@@ -107,7 +108,7 @@ export class OutlineView extends ItemView {
     return VIEW_TYPE_OUTLINE
   }
   getDisplayText(): string {
-    return '章节大纲'
+    return t('v.label.outline')
   }
   getIcon(): string {
     return 'list'
@@ -174,7 +175,7 @@ export class OutlineView extends ItemView {
       const volumeMaps = new Map<string, Map<string, ChapterOutlineData>>()
       for (const f of files) {
         const parts = f.path.slice(chapterRoot.length + 1).split('/')
-        const volumeName = parts.length > 1 ? parts[0] : '未知'
+        const volumeName = parts.length > 1 ? parts[0] : t('v.common.unknown')
         const volPath = `${chapterRoot}/${volumeName}`
         if (!volumeMaps.has(volPath)) {
           volumeMaps.set(volPath, await readVolumeOutlineMap(this.app, volPath))
@@ -186,7 +187,7 @@ export class OutlineView extends ItemView {
         const fm = this.app.metadataCache.getFileCache(f)?.frontmatter || {}
         const afterRoot = f.path.slice(chapterRoot.length + 1)
         const parts = afterRoot.split('/')
-        const volumeName = parts.length > 1 ? parts[0] : '未知'
+        const volumeName = parts.length > 1 ? parts[0] : t('v.common.unknown')
         const volPath = `${chapterRoot}/${volumeName}`
         const outline = volumeMaps.get(volPath)?.get(f.basename) || null
 
@@ -230,35 +231,35 @@ export class OutlineView extends ItemView {
     top.addClass('mazi-v-display', 'mazi-v-flex-wrap', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-padding', 'mazi-v-border-bottom', 'mazi-v-background')
 
     const title = top.createEl('div')
-    title.textContent = '📋 章节大纲'
+    title.textContent = t('v.outline.header')
     title.setCssProps({ '--mazi-font-weight': '700', '--mazi-font-size': '16px', '--mazi-color': 'var(--text-normal)', '--mazi-margin-right': '12px' })
     title.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-right')
 
-    const addBtn = top.createEl('button', { text: '＋ 新建章节' })
-    addBtn.title = '在正文中新建章节'
+    const addBtn = top.createEl('button', { text: t('ct.btn.newChapter') })
+    addBtn.title = t('v.outline.newChapterDesc')
     addBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--interactive-accent)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-accent)', '--mazi-color': 'var(--text-on-accent)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
     addBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     addBtn.addEventListener('click', () => this.createChapter())
 
-    const noteBtn = top.createEl('button', { text: '📝 新建大纲笔记' })
-    noteBtn.title = '打开大纲笔记视图，用幕布式缩进写文字大纲，可把块转成章节卡片'
+    const noteBtn = top.createEl('button', { text: t('v.outline.newNote') })
+    noteBtn.title = t('v.outline.newNoteDesc')
     noteBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
     noteBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     noteBtn.addEventListener('click', () => void this.plugin.activateView(VIEW_TYPE_OUTLINE_NOTE))
 
     // v1.21.0：AI 提取章节大纲——批量入口（章节下拉 + 步进 + 提取/停止 + 进度）
-    const aiExtractBtn = top.createEl('button', { text: '✦ AI 提取大纲' })
-    aiExtractBtn.title = '从章节正文提取概要/情节/伏笔，确认后写入卷大纲'
+    const aiExtractBtn = top.createEl('button', { text: t('v.outline.aiExtract') })
+    aiExtractBtn.title = t('v.outline.aiExtractDesc')
     aiExtractBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--interactive-accent)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--interactive-accent)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px' })
     aiExtractBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     aiExtractBtn.addEventListener('click', () => void this.runAiOutlineExtract())
     this.aiExtractBtn = aiExtractBtn
 
     const chapterSel = top.createEl('select')
-    chapterSel.title = '起始章节（默认当前章）'
+    chapterSel.title = t('v.outline.startChapter')
     chapterSel.setCssProps({ '--mazi-padding': '5px 6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '12px', '--mazi-max-width': '170px' })
     chapterSel.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size', 'mazi-v-max-width')
-    chapterSel.createEl('option', { value: '', text: '起始章：当前文档' })
+    chapterSel.createEl('option', { value: '', text: t('v.outline.startCurrent') })
     for (const m of this.aiChapters) {
       chapterSel.createEl('option', { value: m.file.path, text: m.chapter })
     }
@@ -267,10 +268,10 @@ export class OutlineView extends ItemView {
     this.aiChapterSel = chapterSel
 
     const stepSel = top.createEl('select')
-    stepSel.title = '一次提取多少章'
+    stepSel.title = t('v.outline.chaptersPerRun')
     stepSel.setCssProps({ '--mazi-padding': '5px 6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '12px' })
     stepSel.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
-    for (const [value, text] of [['1', '1 章'], ['5', '5 章'], ['10', '10 章'], ['all', '全部']]) {
+    for (const [value, text] of [['1', t('v.outline.chapters1')], ['5', t('v.outline.chapters5')], ['10', t('v.outline.chapters10')], ['all', '全部']]) {
       stepSel.createEl('option', { value, text })
     }
     stepSel.value = String(this.aiStep)
@@ -280,7 +281,7 @@ export class OutlineView extends ItemView {
 
     const searchInput = top.createEl('input')
     searchInput.type = 'text'
-    searchInput.placeholder = '搜索章节名、概要…'
+    searchInput.placeholder = t('v.outline.search')
     searchInput.setCssProps({ '--mazi-flex': '1', '--mazi-min-width': '140px', '--mazi-padding': '6px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '13px' })
     searchInput.addClass('mazi-v-flex', 'mazi-v-min-width', 'mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
     searchInput.value = this.searchKeyword
@@ -304,7 +305,7 @@ export class OutlineView extends ItemView {
 
     const refreshBtn = top.createEl('button')
     refreshBtn.textContent = '⟳'
-    refreshBtn.title = '刷新'
+    refreshBtn.title = t('v.common.refreshPlain')
     refreshBtn.setCssProps({ '--mazi-padding': '5px 10px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer', '--mazi-font-size': '14px' })
     refreshBtn.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-font-size')
     refreshBtn.addEventListener('click', () => { void this.scanAndRender() })
@@ -332,14 +333,14 @@ export class OutlineView extends ItemView {
       const noChapter = this.entries.length === 0
       renderEmptyGuide(root, {
         icon: '📭',
-        title: noChapter ? '还没有章节' : '没有符合条件的章节',
+        title: noChapter ? t('v.outline.noChapters') : t('v.outline.noMatch'),
         desc: noChapter
-          ? '这一页是章节正文的看板。每章的大纲（概要、情节、伏笔、状态）集中保存在本卷的「大纲.md」里，正文保持干净。'
-          : '换个关键词或筛选条件试试。',
-        firstStep: noChapter ? '先到章节树新建一卷、一章，再回到这里写大纲。' : '',
+          ? t('v.outline.emptyDesc')
+          : t('v.outline.tryAnother'),
+        firstStep: noChapter ? t('v.outline.createFirst') : '',
         action: noChapter
           ? {
-              label: '去章节树',
+              label: t('v.outline.goTree'),
               onClick: () => void this.plugin.activateView(VIEW_TYPE_CHAPTER_TREE)
             }
           : undefined
@@ -363,9 +364,9 @@ export class OutlineView extends ItemView {
       volHeader.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-font-weight': '700', '--mazi-font-size': '15px', '--mazi-color': '#bbb', '--mazi-margin': '14px 0 6px', '--mazi-padding-bottom': '4px', '--mazi-border-bottom': '1px solid var(--background-modifier-hover)' })
       volHeader.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin', 'mazi-v-padding-bottom', 'mazi-v-border-bottom')
       const volTitle = volHeader.createSpan()
-      volTitle.textContent = `📚 ${volName} （${list.length} 章）`
-      const volOutline = volHeader.createEl('button', { text: '📄 本卷大纲' })
-      volOutline.title = '打开本卷的「大纲.md」，通看整卷设定'
+      volTitle.textContent = t('v.outline.volumeChapterCount', { vol: volName, n: list.length })
+      const volOutline = volHeader.createEl('button', { text: t('v.outline.volumeOutline') })
+      volOutline.title = t('v.outline.volumeOutlineDesc')
       volOutline.setCssProps({ '--mazi-margin-left': 'auto', '--mazi-font-size': '12px', '--mazi-background': 'none', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-color': 'var(--text-muted)', '--mazi-cursor': 'pointer', '--mazi-padding': '2px 8px' })
       volOutline.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding')
       volOutline.addEventListener('click', () => {
@@ -376,12 +377,12 @@ export class OutlineView extends ItemView {
             const outline = await openVolumeOutline(this.app, sample.file)
             await this.app.workspace.getLeaf(false).openFile(outline)
           } catch (err) {
-            new Notice(`打开失败：${(err as Error).message}`)
+            new Notice(t('v.common.errOpen', { msg: (err as Error).message }))
           }
         })()
       })
       const volRename = volHeader.createEl('button', { text: '✎' })
-      volRename.title = '重命名卷'
+      volRename.title = t('ct.vol.rename')
       volRename.setCssProps({ '--mazi-font-size': '12px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer' })
       volRename.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor')
       volRename.addEventListener('click', () => this.renameVolume(list[0]))
@@ -465,8 +466,8 @@ export class OutlineView extends ItemView {
     card.addClass('mazi-v-border-color') })
     card.addEventListener('click', (e) => {
       if (this.draggedEntry) return
-      const t = e.target as HTMLElement
-      if (t.tagName === 'BUTTON') return
+      const clickedEl = e.target as HTMLElement
+      if (clickedEl.tagName === 'BUTTON') return
       void this.app.workspace.getLeaf(false).openFile(entry.file)
     })
 
@@ -478,7 +479,7 @@ export class OutlineView extends ItemView {
     name.textContent = entry.file.basename
     name.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '14px', '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
     name.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-flex', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
-    name.title = '点击卡片打开章节正文'
+    name.title = t('v.outline.clickCard')
 
     const statusColor: Record<string, string> = {
       '未开始': 'var(--text-faint)',
@@ -491,7 +492,7 @@ export class OutlineView extends ItemView {
 
     const renameBtn = titleRow.createEl('button')
     renameBtn.textContent = '✎'
-    renameBtn.title = '重命名章节'
+    renameBtn.title = t('ct.rename.chapter')
     renameBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
     renameBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
     renameBtn.addEventListener('click', (e) => {
@@ -505,7 +506,7 @@ export class OutlineView extends ItemView {
 
     const historyBtn = titleRow.createEl('button')
     historyBtn.textContent = '⏱'
-    historyBtn.title = '历史版本'
+    historyBtn.title = t('common.history')
     historyBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
     historyBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
     historyBtn.addEventListener('click', (e) => {
@@ -522,7 +523,7 @@ export class OutlineView extends ItemView {
 
     const delBtn = titleRow.createEl('button')
     delBtn.textContent = '🗑'
-    delBtn.title = '移到回收站'
+    delBtn.title = t('common.moveToTrash')
     delBtn.setCssProps({ '--mazi-font-size': '13px', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-color': 'var(--text-faint)', '--mazi-cursor': 'pointer', '--mazi-padding': '0', '--mazi-width': '20px', '--mazi-height': '20px', '--mazi-border-radius': '4px', '--mazi-display': 'inline-flex', '--mazi-align-items': 'center', '--mazi-justify-content': 'center', '--mazi-opacity': '0', '--mazi-transition': 'opacity 120ms' })
     delBtn.addClass('mazi-v-font-size', 'mazi-v-background', 'mazi-v-border', 'mazi-v-color', 'mazi-v-cursor', 'mazi-v-padding', 'mazi-v-width', 'mazi-v-height', 'mazi-v-border-radius', 'mazi-v-display', 'mazi-v-align-items', 'mazi-v-justify-content', 'mazi-v-opacity', 'mazi-v-transition')
     delBtn.addEventListener('mouseenter', () => { delBtn.setCssProps({ '--mazi-color': '#f66' })
@@ -541,7 +542,7 @@ export class OutlineView extends ItemView {
     delBtn.addClass('mazi-v-opacity') })
 
     const summary = card.createDiv()
-    summary.textContent = entry.summary || '（暂无概要，点「写大纲」补上）'
+    summary.textContent = entry.summary || t('v.outline.noSummary')
     summary.setCssProps({ '--mazi-font-size': '13px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5', '--mazi-display': '-webkit-box', '--mazi--webkit-line-clamp': '2', '--mazi--webkit-box-orient': 'vertical', '--mazi-overflow': 'hidden' })
     summary.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height', 'mazi-v-display', 'mazi-v--webkit-line-clamp', 'mazi-v--webkit-box-orient', 'mazi-v-overflow')
 
@@ -551,15 +552,15 @@ export class OutlineView extends ItemView {
 
     if (entry.wordCount > 0) {
       const wc = foot.createEl('span')
-      wc.textContent = `${entry.wordCount.toLocaleString()} 字`
+      wc.textContent = t('v.common.words', { n: entry.wordCount.toLocaleString() })
       wc.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)' })
       wc.addClass('mazi-v-font-size', 'mazi-v-color')
     }
 
     // v1.21.2：单章 AI 提取入口已移除——顶部工具栏「✦ AI 提取大纲」配合起始章下拉+步进 1 章即可覆盖单章场景
     const editOutline = foot.createEl('button')
-    editOutline.textContent = '📝 写大纲'
-    editOutline.title = '编辑本章的概要/情节/伏笔/状态'
+    editOutline.textContent = t('v.outline.write')
+    editOutline.title = t('v.outline.writeDesc')
     editOutline.setCssProps({ '--mazi-margin-left': 'auto', '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-background': 'none', '--mazi-border': 'none', '--mazi-cursor': 'pointer', '--mazi-padding': '0' })
     editOutline.addClass('mazi-v-margin-left', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-background', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-padding')
     editOutline.addEventListener('click', (e) => {
@@ -579,7 +580,7 @@ export class OutlineView extends ItemView {
     const chapterRoot = this.plugin.chapterRootPath()
     const volumes = listVolumes(this.app, chapterRoot)
     if (volumes.length === 0) {
-      new Notice('还没有卷，请先到章节树新建一卷')
+      new Notice(t('v.outline.noVolume'))
       return
     }
     const doPrompt = (volumeName: string) => this.promptNewChapter(volumeName, chapterRoot)
@@ -590,7 +591,7 @@ export class OutlineView extends ItemView {
     class PickVolume extends FuzzySuggestModal<string> {
       constructor(app: App, private names: string[], private onPick: (n: string) => void) {
         super(app)
-        this.setPlaceholder('选择要放入的卷…')
+        this.setPlaceholder(t('v.outline.pickVolume'))
       }
       getItems(): string[] { return this.names }
       getItemText(n: string): string { return n }
@@ -605,19 +606,19 @@ export class OutlineView extends ItemView {
       .map((e) => e.file.basename)
     const suggestNum = nextOrder(existing)
     new TextPromptModal(this.app, {
-      title: '新建章节',
-      label: '章节名',
-      placeholder: '例如：雨夜（序号与章号会自动生成）',
-      defaultValue: '新章节',
-      submitText: '创建',
+      title: t('ct.newChapter'),
+      label: t('v.outline.chapterName'),
+      placeholder: t('v.outline.chapterNamePh'),
+      defaultValue: t('ct.newChapter.default'),
+      submitText: t('common.create'),
       validate: (v) => {
-        if (!v.trim()) return '请输入章节名'
+        if (!v.trim()) return t('ct.newChapter.validate')
         return null
       },
       onSubmit: (titleInput) => {
-        const name = formatChapterName(suggestNum, titleInput.trim() || '新章节')
+        const name = formatChapterName(suggestNum, titleInput.trim() || t('ct.newChapter.default'))
         if (existing.includes(name)) {
-          new Notice('该卷下已有同名章节')
+          new Notice(t('v.outline.duplicateChapter'))
           return
         }
         void (async () => {
@@ -625,18 +626,18 @@ export class OutlineView extends ItemView {
             const folder = this.app.vault.getAbstractFileByPath(
               `${chapterRoot.replace(/\/$/, '')}/${volumeName}`
             )
-            if (!(folder instanceof TFolder)) throw new Error('找不到卷目录')
+            if (!(folder instanceof TFolder)) throw new Error(t('v.outline.volumeDirMissing'))
             const path = `${folder.path}/${name}.md`
             // 正文只放标题与正文，设定一律进本卷「大纲.md」
             const content = `# ${chapterTitle(name)}\n\n`
             const file = await this.app.vault.create(path, content)
             await syncVolumeChapters(this.app, folder.path, [name])
             await ensureOutlineLink(this.app, file)
-            new Notice('已创建章节')
+            new Notice(t('ct.chapter.created'))
             await this.scanAndRender()
             await this.app.workspace.getLeaf(false).openFile(file)
           } catch (err) {
-            new Notice(`创建失败：${(err as Error).message}`)
+            new Notice(t('v.common.errCreate', { msg: (err as Error).message }))
           }
         })()
       }
@@ -646,12 +647,12 @@ export class OutlineView extends ItemView {
   private renameChapter(entry: OutlineEntry): void {
     const parsed = parseName(entry.file.basename)
     new TextPromptModal(this.app, {
-      title: '重命名章节',
-      label: '章节名（只填标题，序号不变）',
+      title: t('ct.rename.chapter'),
+      label: t('ct.rename.chapterLabel'),
       defaultValue: parsed.title || entry.file.basename,
-      submitText: '重命名',
+      submitText: t('common.rename'),
       validate: (v) => {
-        if (!v.trim()) return '请输入名称'
+        if (!v.trim()) return t('v.common.nameRequired')
         return null
       },
       onSubmit: (input) => {
@@ -659,7 +660,7 @@ export class OutlineView extends ItemView {
         const newName = normalizeChapterName(parseName(input.trim()).title, order)
         if (!input.trim() || newName === entry.file.basename) return
         if (this.entries.some((e) => e.file.basename === newName && e.file.path !== entry.file.path)) {
-          new Notice('已有同名章节')
+          new Notice(t('v.outline.duplicateShort'))
           return
         }
         void (async () => {
@@ -672,10 +673,10 @@ export class OutlineView extends ItemView {
             if (parentPath) {
               await renameChapterInVolume(this.app, parentPath, oldBasename, newName)
             }
-            new Notice('已重命名章节')
+            new Notice(t('v.outline.chapterRenamed'))
             await this.scanAndRender()
           } catch (err) {
-            new Notice(`重命名失败：${(err as Error).message}`)
+            new Notice(t('v.common.errRename', { msg: (err as Error).message }))
           }
         })()
       }
@@ -686,16 +687,16 @@ export class OutlineView extends ItemView {
 
   private async deleteChapter(entry: OutlineEntry): Promise<void> {
     const ok = confirm(
-      `确定删除章节「${entry.file.basename}」吗？\n\n它会先移到插件回收站，需要时可恢复。`
+      t('v.outline.confirmDelete', { name: entry.file.basename })
     )
     if (!ok) return
     try {
       await removeChapterFromVolume(this.app, entry.file)
       await this.plugin.recycleBinStore!.moveToBin(entry.file)
-      new Notice('章节已移入回收站，本卷大纲里的对应段落已移除')
+      new Notice(t('v.outline.chapterTrashed'))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`删除失败：${(err as Error).message}`)
+      new Notice(t('v.common.errDelete', { msg: (err as Error).message }))
     }
   }
 
@@ -738,10 +739,10 @@ export class OutlineView extends ItemView {
     const oldVolumeName = sourceFolder.name
     const parsed = parseName(sourceFolder.name)
     new TextPromptModal(this.app, {
-      title: '重命名卷',
-      label: '卷名（只填标题，序号不变）',
+      title: t('ct.vol.rename'),
+      label: t('ct.rename.volumeLabel'),
       defaultValue: parsed.title || sourceFolder.name,
-      submitText: '重命名',
+      submitText: t('common.rename'),
       onSubmit: (input) => {
         const order = parsed.order || 1
         const newName = normalizeVolumeName(parseName(input.trim()).title, order)
@@ -750,7 +751,7 @@ export class OutlineView extends ItemView {
           try {
             const newPath = `${sourceFolder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, '')
             if (this.app.vault.getAbstractFileByPath(newPath)) {
-              new Notice('重命名失败：目标卷已存在')
+              new Notice(t('ct.rename.volumeExists'))
               return
             }
             await this.app.vault.rename(sourceFolder, newPath)
@@ -760,10 +761,10 @@ export class OutlineView extends ItemView {
             } catch (err) {
               console.warn('[outline] 同步大纲卷目录名失败', err)
             }
-            new Notice('已重命名卷')
+            new Notice(t('v.outline.volumeRenamed'))
             await this.scanAndRender()
           } catch (err) {
-            new Notice(`重命名失败：${(err as Error).message}`)
+            new Notice(t('v.common.errRename', { msg: (err as Error).message }))
           }
         })()
       }
@@ -819,10 +820,10 @@ export class OutlineView extends ItemView {
       }
       // 按映射整篇重建卷大纲段落，内容用重排前的数据，标题改成新名
       if (volPath) await reorderVolumeOutline(this.app, volPath, pairs, preloaded)
-      new Notice('顺序已更新')
+      new Notice(t('v.common.orderUpdated'))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`排序失败：${(err as Error).message}`)
+      new Notice(t('v.outline.sortFailed', { msg: (err as Error).message }))
       await this.scanAndRender()
     }
   }
@@ -860,7 +861,7 @@ export class OutlineView extends ItemView {
 
     // 历史版本
     const historyItem = menu.createDiv()
-    historyItem.textContent = '⏱ 历史版本'
+    historyItem.textContent = t('v.outline.history')
     historyItem.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer' })
     historyItem.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
     historyItem.addEventListener('mouseenter', () => { historyItem.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
@@ -877,7 +878,7 @@ export class OutlineView extends ItemView {
 
     // 移到回收站
     const binItem = menu.createDiv()
-    binItem.textContent = '🗑 移到回收站'
+    binItem.textContent = t('v.outline.moveToBin')
     binItem.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-error)', '--mazi-cursor': 'pointer' })
     binItem.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
     binItem.addEventListener('mouseenter', () => { binItem.setCssProps({ '--mazi-background': 'var(--interactive-hover)' })
@@ -916,10 +917,10 @@ export class OutlineView extends ItemView {
         ...current,
         status: newStatus
       })
-      new Notice(`已标记为「${newStatus}」`)
+      new Notice(t('v.outline.statusSet', { status: newStatus }))
       await this.scanAndRender()
     } catch (err) {
-      new Notice(`更新失败：${(err as Error).message}`)
+      new Notice(t('v.outline.updateFailed', { msg: (err as Error).message }))
     }
   }
 
@@ -949,18 +950,18 @@ export class OutlineView extends ItemView {
   private updateAiExtractButton(active?: boolean): void {
     if (!this.aiExtractBtn) return
     if (typeof active === 'boolean') this.aiExtracting = active
-    this.aiExtractBtn.textContent = this.aiExtracting ? '■ 停止提取' : '✦ AI 提取大纲'
+    this.aiExtractBtn.textContent = this.aiExtracting ? t('v.outline.stopExtract') : t('v.outline.aiExtract')
   }
 
   private describeAiProgress(p: OutlineExtractProgress): string {
     const map: Record<OutlineExtractProgress['stage'], string> = {
-      reading: '读取正文',
-      requesting: '请求模型',
-      parsing: '解析结果',
-      done: '完成',
-      failed: '失败'
+      reading: t('v.outline.stageRead'),
+      requesting: t('v.outline.stageRequest'),
+      parsing: t('v.outline.stageParse'),
+      done: t('common.done'),
+      failed: t('ui.aiCand.failedStatus')
     }
-    let text = `AI 提取大纲 · ${p.index}/${p.total} · ${p.chapter} · ${map[p.stage]}`
+    let text = t('v.outline.progress', { index: p.index, total: p.total, chapter: p.chapter, stage: map[p.stage] })
     if (p.stage === 'failed' && p.error) text += `（${p.error.slice(0, 60)}）`
     return text
   }
@@ -973,16 +974,16 @@ export class OutlineView extends ItemView {
     }
     const s = this.plugin.data.settings
     if (!s.aiEnabled) {
-      new Notice('请先在设置里启用 AI 接入并配置好模型')
+      new Notice(t('v.ai.enableFirst'))
       return
     }
     if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) {
-      new Notice('请先填写 AI 接口地址与模型名')
+      new Notice(t('v.ai.endpointFirst'))
       return
     }
     const key = this.app.secretStorage.getSecret(s.aiSecretName || 'mazi-ai-key') ?? ''
     if (!key) {
-      new Notice('请先填写 AI API Key')
+      new Notice(t('v.ai.keyFirst'))
       return
     }
     if (this.aiChapters.length === 0) {
@@ -993,7 +994,7 @@ export class OutlineView extends ItemView {
     if (!startPath) startPath = (await resolveCurrentChapter(this.plugin))?.file.path ?? ''
     const chapters: ChapterMeta[] = sliceChapters(this.aiChapters, startPath, this.aiStep)
     if (chapters.length === 0) {
-      new Notice('没有可提取的正文章节：请先选一章或打开一个正文章节')
+      new Notice(t('v.outline.noExtractable'))
       return
     }
 
@@ -1006,7 +1007,7 @@ export class OutlineView extends ItemView {
     const controller = new AbortController()
     this.aiExtractAbort = controller
     this.updateAiExtractButton(true)
-    this.setAiProgress(`准备提取 ${chapters.length} 章…`, true)
+    this.setAiProgress(t('v.outline.preparing', { n: chapters.length }), true)
 
     try {
       let results
@@ -1025,24 +1026,24 @@ export class OutlineView extends ItemView {
       }
       const ok = results.filter((r) => r.extracted).length
       const fail = results.length - ok
-      const parts = [`提取完成：${ok}/${results.length} 章`]
-      if (fail) parts.push(`${fail} 章失败已跳过`)
+      const parts = [t('v.outline.extractDone', { ok, total: results.length })]
+      if (fail) parts.push(t('v.outline.failedSkipped', { n: fail }))
       this.setAiProgress(parts.join(' · '), false)
       if (ok === 0) {
-        new Notice('未提取到可用的大纲三段')
+        new Notice(t('v.outline.noTriplet'))
         return
       }
       const scope = results.length === 1
         ? results[0].chapter.chapter
-        : `${results[0].chapter.chapter} 起 ${results.length} 章`
+        : t('v.outline.range', { start: results[0].chapter.chapter, n: results.length })
       new ChapterOutlineExtractModal(this.plugin, results, scope).open()
     } catch (err) {
       if (err instanceof AiRequestAbortedError) {
-        this.setAiProgress('已停止 AI 大纲提取', false)
-        new Notice('已停止 AI 大纲提取')
+        this.setAiProgress(t('v.outline.extractStopped'), false)
+        new Notice(t('v.outline.extractStopped'))
       } else {
         this.setAiProgress('', false)
-        new Notice(`AI 大纲提取失败：${err instanceof Error ? err.message : String(err)}`)
+        new Notice(t('v.outline.aiFailed', { msg: err instanceof Error ? err.message : String(err) }))
       }
     } finally {
       this.aiExtractAbort = null

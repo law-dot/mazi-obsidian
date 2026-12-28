@@ -1,4 +1,5 @@
 import { ItemView, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { SnowflakeBoard, SnowflakeCard } from '../snowflakeBoardStore'
 import { typeColor, typeMeta } from '../utils/snowflakeCardTypes'
@@ -28,11 +29,11 @@ export class CardEditModal extends Modal {
 
   onOpen(): void {
     const { contentEl, titleEl } = this
-    titleEl.setText(this.isNew ? '新建卡片' : '编辑卡片')
+    titleEl.setText(this.isNew ? t('v.snow.newCardModal') : t('v.snow.editCard'))
 
-    new Setting(contentEl).setName('标题').setClass('mazi-wide-setting').addText((text) => {
+    new Setting(contentEl).setName(t('v.common.title')).setClass('mazi-wide-setting').addText((text) => {
       text
-        .setPlaceholder('一个想法 / 一句话')
+        .setPlaceholder(t('v.snow.titlePh'))
         .setValue(this.title)
         .onChange((v) => (this.title = v))
       text.inputEl.select()
@@ -43,19 +44,19 @@ export class CardEditModal extends Modal {
     })
 
     new Setting(contentEl)
-      .setName('内容')
-      .setDesc('可选。卡片正文，写在同一个块里')
+      .setName(t('v.snow.content'))
+      .setDesc(t('v.snow.contentHint'))
       .setClass('mazi-wide-setting')
       .addTextArea((area) => {
         area.inputEl.addClass('mazi-auto-grow')
         this.attachAutoGrow(area.inputEl)
-        area.setPlaceholder('补充这个想法的细节…').setValue(this.body).onChange((v) => (this.body = v))
+        area.setPlaceholder(t('v.snow.contentPh')).setValue(this.body).onChange((v) => (this.body = v))
       })
 
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    footer.createEl('button', { text: '取消' }).addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '保存' })
+    footer.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close())
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('common.save') })
     save.addEventListener('click', () => this.submit())
   }
 
@@ -72,7 +73,7 @@ export class CardEditModal extends Modal {
 
   private submit(): void {
     const title = this.title.trim()
-    if (!title) { new Notice('请输入卡片标题'); return }
+    if (!title) { new Notice(t('v.snow.titleRequired')); return }
     // 卡片是单个 md 块：正文里不能有空行，否则会被解析成两个块，
     // 空行之前的内容会从卡片里丢失（P1 parseBoardText 的段落边界）。
     const body = this.body.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim().length > 0).join('\n')
@@ -108,7 +109,7 @@ export class SnowflakeBoardView extends ItemView {
   private get store() { return this.plugin.snowflakeBoardStore }
 
   getViewType(): string { return VIEW_TYPE_SNOWFLAKE_BOARD }
-  getDisplayText(): string { return '雪花软木板' }
+  getDisplayText(): string { return t('v.label.snowflakeBoard') }
   getIcon(): string { return 'layout-dashboard' }
 
   async onOpen(): Promise<void> {
@@ -135,28 +136,28 @@ export class SnowflakeBoardView extends ItemView {
     root.addClass('mazi-cork-view')
 
     const top = root.createDiv({ cls: 'mazi-cork-top' })
-    top.createEl('div', { cls: 'mazi-cork-title', text: '雪花软木板' })
+    top.createEl('div', { cls: 'mazi-cork-title', text: t('v.label.snowflakeBoard') })
 
     const actions = top.createDiv({ cls: 'mazi-cork-actions' })
-    const add = actions.createEl('button', { cls: 'mod-cta', text: '+ 新卡片' })
+    const add = actions.createEl('button', { cls: 'mod-cta', text: t('v.snow.plusNewCard') })
     add.addEventListener('click', () => this.createCardAtCenter())
-    const skeleton = actions.createEl('button', { text: '十步骨架' })
-    skeleton.setAttribute('aria-label', '一键生成十步法骨架空卡（已有卡片时先询问）')
+    const skeleton = actions.createEl('button', { text: t('v.snow.tenStep') })
+    skeleton.setAttribute('aria-label', t('v.snow.tenStepDesc'))
     skeleton.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
-    this.linkBtn = actions.createEl('button', { text: '关联模式' })
+    this.linkBtn = actions.createEl('button', { text: t('v.snow.linkMode') })
     this.linkBtn.addEventListener('click', () => {
       this.linkMode = !this.linkMode
       this.linkSource = null
       this.syncToolbar()
       this.renderCards()
     })
-    const arrange = actions.createEl('button', { text: '整理排列' })
+    const arrange = actions.createEl('button', { text: t('v.snow.tidy') })
     arrange.addEventListener('click', () => void this.arrange())
-    const openFile = actions.createEl('button', { text: '打开雪花.md' })
+    const openFile = actions.createEl('button', { text: t('v.snow.openMd') })
     openFile.addEventListener('click', () => void this.openSource())
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '从文件刷新')
+    refresh.setAttribute('aria-label', t('v.snow.reload'))
     refresh.addEventListener('click', () => void this.reload())
 
     this.linkHint = top.createEl('span', { cls: 'mazi-cork-linkhint' })
@@ -172,12 +173,12 @@ export class SnowflakeBoardView extends ItemView {
     this.linkBtn?.toggleClass('mod-cta', this.linkMode)
     if (!this.linkHint) return
     if (!this.linkMode) {
-      this.linkHint.textContent = '拖动卡片摆放 · 单击置顶 · 双击编辑'
+      this.linkHint.textContent = t('v.snow.boardHint')
     } else if (!this.linkSource) {
-      this.linkHint.textContent = '点第一张卡作为起点'
+      this.linkHint.textContent = t('v.snow.pickFirst')
     } else {
       const src = this.state.cards.find((c) => c.id === this.linkSource)
-      this.linkHint.textContent = `已选「${src?.title ?? '?'}」· 点第二张卡建立/取消关联，再点一次取消选择`
+      this.linkHint.textContent = t('v.snow.linkPickFirstBoard', { title: src?.title ?? '?' })
     }
   }
 
@@ -195,18 +196,18 @@ export class SnowflakeBoardView extends ItemView {
     if (n === 0) { this.orphanBar.hide(); return }
     this.orphanBar.show()
     this.orphanBar.empty()
-    this.orphanBar.createSpan({ text: `检测到 ${n} 张卡片的块 ID 丢失（可能在 Obsidian 里手改过）。` })
-    const fix = this.orphanBar.createEl('button', { text: '按标题回填' })
+    this.orphanBar.createSpan({ text: t('v.snow.idsLostBoard', { n }) })
+    const fix = this.orphanBar.createEl('button', { text: t('v.snow.reattach') })
     fix.addEventListener('click', () => void this.repair())
   }
 
   private async repair(): Promise<void> {
     try {
       const r = await this.store.repairOrphans()
-      new Notice(`已回填 ${r.reattached} 张，清理 ${r.dropped} 条失联记录`)
+      new Notice(t('v.snow.reattachDone', { reattached: r.reattached, dropped: r.dropped }))
       this.suppressModifyUntil = Date.now() + 2000
       await this.reload()
-    } catch (err) { new Notice(`修复失败：${(err as Error).message}`) }
+    } catch (err) { new Notice(t('v.common.errFix', { msg: (err as Error).message })) }
   }
 
   // ---------- 渲染 ----------
@@ -218,10 +219,10 @@ export class SnowflakeBoardView extends ItemView {
 
     if (this.state.cards.length === 0) {
       const empty = board.createDiv({ cls: 'mazi-cork-empty' })
-      empty.createEl('div', { text: '软木板还是空的 · 点上方「+ 新卡片」开始' })
-      const gen = empty.createEl('button', { cls: 'mod-cta', text: '一键生成十步骨架' })
+      empty.createEl('div', { text: t('v.snow.boardEmpty') })
+      const gen = empty.createEl('button', { cls: 'mod-cta', text: t('v.snow.genTenStep') })
       gen.addEventListener('click', () => void this.plugin.generateSnowflakeSkeleton())
-      empty.createEl('div', { cls: 'mazi-cork-empty-sub', text: '卡片内容保存在雪花.md 的块里，可直接用 Obsidian 编辑' })
+      empty.createEl('div', { cls: 'mazi-cork-empty-sub', text: t('v.snow.boardFoot') })
       return
     }
 
@@ -267,7 +268,7 @@ export class SnowflakeBoardView extends ItemView {
 
     const fold = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(fold, node.board.collapsed ? 'chevron-down' : 'chevron-up')
-    fold.setAttribute('aria-label', node.board.collapsed ? '展开' : '折叠')
+    fold.setAttribute('aria-label', node.board.collapsed ? t('v.common.expand') : t('v.common.collapse'))
     fold.addEventListener('pointerdown', (e) => e.stopPropagation())
     fold.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -276,13 +277,13 @@ export class SnowflakeBoardView extends ItemView {
 
     const edit = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(edit, 'pencil')
-    edit.setAttribute('aria-label', '编辑')
+    edit.setAttribute('aria-label', t('v.common.edit'))
     edit.addEventListener('pointerdown', (e) => e.stopPropagation())
     edit.addEventListener('click', (e) => { e.stopPropagation(); this.openEdit(card) })
 
     const del = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(del, 'trash-2')
-    del.setAttribute('aria-label', '删除卡片')
+    del.setAttribute('aria-label', t('v.snow.deleteCard'))
     del.addEventListener('pointerdown', (e) => e.stopPropagation())
     del.addEventListener('click', (e) => { e.stopPropagation(); void this.deleteCard(card.id) })
 
@@ -328,7 +329,7 @@ export class SnowflakeBoardView extends ItemView {
         if (moved) {
           this.suppressModifyUntil = Date.now() + 2000
           void this.store.setBoardPos(id, node.board.x, node.board.y).catch((err) =>
-            new Notice(`保存位置失败：${(err as Error).message}`)
+            new Notice(t('v.snow.posSaveFailed', { msg: (err as Error).message }))
           )
           return
         }
@@ -361,8 +362,8 @@ export class SnowflakeBoardView extends ItemView {
         this.suppressModifyUntil = Date.now() + 2000
         await this.store.setLink(from, id, !linked)
         await this.reload()
-        new Notice(linked ? '已取消关联' : '已建立关联')
-      } catch (err) { new Notice(`关联失败：${(err as Error).message}`) }
+        new Notice(linked ? t('v.snow.unlinked') : t('v.snow.linked'))
+      } catch (err) { new Notice(t('v.common.errLink', { msg: (err as Error).message })) }
       return
     }
 
@@ -407,7 +408,7 @@ export class SnowflakeBoardView extends ItemView {
     const cx = this.boardEl.scrollLeft + this.boardEl.clientWidth / 2 - CARD_W / 2
     const cy = this.boardEl.scrollTop + this.boardEl.clientHeight / 2 - CARD_H / 2
     const stagger = (this.state.cards.length % 5) * 18
-    new CardEditModal(this.app, { title: '新卡片', body: '' }, true, async (title, body) => {
+    new CardEditModal(this.app, { title: t('v.snow.newCardShort'), body: '' }, true, async (title, body) => {
       try {
         const maxZ = Math.max(0, ...Object.values(this.state.nodes).map((n) => n.board.z))
         this.suppressModifyUntil = Date.now() + 2000
@@ -415,7 +416,7 @@ export class SnowflakeBoardView extends ItemView {
           board: { x: Math.max(0, Math.round(cx + stagger)), y: Math.max(0, Math.round(cy + stagger)), z: maxZ + 1, collapsed: false }
         })
         await this.reload()
-      } catch (err) { new Notice(`创建失败：${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errCreate', { msg: (err as Error).message })) }
     }).open()
   }
 
@@ -425,7 +426,7 @@ export class SnowflakeBoardView extends ItemView {
         this.suppressModifyUntil = Date.now() + 2000
         await this.store.updateCardText(card.id, title, body)
         await this.reload()
-      } catch (err) { new Notice(`保存失败：${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errSave', { msg: (err as Error).message })) }
     }).open()
   }
 
@@ -434,8 +435,8 @@ export class SnowflakeBoardView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.deleteCard(id)
       await this.reload()
-      new Notice('卡片已删除（同时从 md 中移除该块）')
-    } catch (err) { new Notice(`删除失败：${(err as Error).message}`) }
+      new Notice(t('v.snow.cardDeleted'))
+    } catch (err) { new Notice(t('v.common.errDelete', { msg: (err as Error).message })) }
   }
 
   private async setCollapsed(id: string, collapsed: boolean): Promise<void> {
@@ -443,7 +444,7 @@ export class SnowflakeBoardView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.setCollapsed(id, collapsed, 'board')
       await this.reload()
-    } catch (err) { new Notice(`操作失败：${(err as Error).message}`) }
+    } catch (err) { new Notice(t('v.common.errOp', { msg: (err as Error).message })) }
   }
 
   /** 按当前卡片顺序网格重排（只改 board.x/y，不动父子/关联） */
@@ -463,13 +464,13 @@ export class SnowflakeBoardView extends ItemView {
       this.suppressModifyUntil = Date.now() + 2000
       await this.store.saveBoard(this.state)
       await this.reload()
-      new Notice('已按网格整理卡片位置')
-    } catch (err) { new Notice(`整理失败：${(err as Error).message}`) }
+      new Notice(t('v.snow.tidied'))
+    } catch (err) { new Notice(t('v.common.errTidy', { msg: (err as Error).message })) }
   }
 
   private async openSource(): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(this.store.resolvePath())
     if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file)
-    else new Notice('雪花.md 还不存在，新建一张卡片后会自动生成')
+    else new Notice(t('v.snow.mdMissing'))
   }
 }

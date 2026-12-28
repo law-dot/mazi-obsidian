@@ -1,4 +1,5 @@
 import { ItemView, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian'
+import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import {
@@ -25,14 +26,14 @@ class NewNodeModal extends Modal {
   constructor(
     app: NewNodeModal['app'],
     private onSubmit: (name: string) => void,
-    private defaultName = '新卡片'
+    private defaultName = t('v.snow.newCardShort')
   ) { super(app) }
 
   onOpen(): void {
     const { contentEl, titleEl } = this
     contentEl.addClass('mazi-new-node-modal')
-    titleEl.setText('新卡片')
-    new Setting(contentEl).setName('卡片标题').addText((text) => {
+    titleEl.setText(t('v.snow.newCardShort'))
+    new Setting(contentEl).setName(t('v.snow.cardTitle')).addText((text) => {
       text.setPlaceholder(this.defaultName).setValue(this.defaultName).onChange((v) => (this.title = v))
       text.inputEl.select()
       text.inputEl.focus()
@@ -42,14 +43,14 @@ class NewNodeModal extends Modal {
     })
     const footer = contentEl.createDiv({ cls: 'mazi-modal-footer' })
     footer.createDiv({ cls: 'mazi-footer-spacer' })
-    const cancel = footer.createEl('button', { text: '取消' })
+    const cancel = footer.createEl('button', { text: t('common.cancel') })
     cancel.addEventListener('click', () => this.close())
-    const save = footer.createEl('button', { cls: 'mod-cta', text: '创建' })
+    const save = footer.createEl('button', { cls: 'mod-cta', text: t('common.create') })
     save.addEventListener('click', () => this.submit())
   }
   private submit(): void {
     const name = (this.title || this.defaultName).trim()
-    if (!name) { new Notice('请输入卡片标题'); return }
+    if (!name) { new Notice(t('v.snow.titleRequired')); return }
     this.onSubmit(name)
     this.close()
   }
@@ -72,7 +73,7 @@ export class SnowflakeView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_SNOWFLAKE }
-  getDisplayText(): string { return '雪花写作' }
+  getDisplayText(): string { return t('ui.menu.snowflake') }
   getIcon(): string { return 'sparkles' }
 
   async onOpen(): Promise<void> {
@@ -90,26 +91,26 @@ export class SnowflakeView extends ItemView {
     root.addClass('mazi-gingko-view')
 
     const top = root.createDiv({ cls: 'mazi-gingko-top' })
-    top.createEl('div', { cls: 'mazi-gingko-title', text: '雪花写作' })
+    top.createEl('div', { cls: 'mazi-gingko-title', text: t('ui.menu.snowflake') })
     const actions = top.createDiv({ cls: 'mazi-gingko-actions' })
 
-    const addRoot = actions.createEl('button', { cls: 'mod-cta', text: '+ 根卡片' })
+    const addRoot = actions.createEl('button', { cls: 'mod-cta', text: t('v.snow.plusRoot') })
     addRoot.addEventListener('click', () => this.createRoot())
 
-    const expandAll = actions.createEl('button', { text: '全部展开' })
+    const expandAll = actions.createEl('button', { text: t('v.common.expandAll') })
     expandAll.addEventListener('click', () => { this.collapsed.clear(); this.render() })
-    const collapseAll = actions.createEl('button', { text: '全部折叠' })
+    const collapseAll = actions.createEl('button', { text: t('v.common.collapseAll') })
     collapseAll.addEventListener('click', () => {
       for (const n of this.nodes) if (this.hasChildren(n.id)) this.collapsed.add(n.id)
       this.render()
     })
 
-    const openCanvas = actions.createEl('button', { text: '打开 Canvas' })
+    const openCanvas = actions.createEl('button', { text: t('v.snow.openCanvas') })
     openCanvas.addEventListener('click', () => this.openNativeCanvas())
 
     const refresh = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(refresh, 'refresh-cw')
-    refresh.setAttribute('aria-label', '从文件刷新')
+    refresh.setAttribute('aria-label', t('v.snow.reload'))
     refresh.addEventListener('click', () => this.reload())
 
     this.board = root.createDiv({ cls: 'mazi-gingko-board' })
@@ -128,7 +129,7 @@ export class SnowflakeView extends ItemView {
       const empty = this.board.createDiv({ cls: 'mazi-empty-state' })
       empty.setCssProps({ '--mazi-margin': '60px' })
       empty.addClass('mazi-v-margin')
-      empty.createEl('div', { text: '从一张卡片开始 → 点上方「+ 根卡片」' })
+      empty.createEl('div', { text: t('v.snow.startHint') })
       return
     }
 
@@ -278,29 +279,29 @@ export class SnowflakeView extends ItemView {
     if (file) {
       void this.app.vault.read(file).then((text) => {
         const firstNonHeader = text.split('\n').find((l) => l.trim().length > 0 && !l.startsWith('#'))
-        subtitle.textContent = (firstNonHeader ?? '（空）').slice(0, 60)
+        subtitle.textContent = (firstNonHeader ?? t('ui.outlineExtract.emptySection')).slice(0, 60)
       })
     }
 
     const actions = card.createDiv({ cls: 'mazi-gingko-card-actions' })
     const addChild = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addChild, 'plus')
-    addChild.setAttribute('aria-label', '子节点')
+    addChild.setAttribute('aria-label', t('v.snow.childNode'))
     addChild.addEventListener('click', (e) => { e.stopPropagation(); this.createChild(node) })
 
     const addSibling = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(addSibling, 'square-plus')
-    addSibling.setAttribute('aria-label', '同级节点')
+    addSibling.setAttribute('aria-label', t('v.snow.siblingNode'))
     addSibling.addEventListener('click', (e) => { e.stopPropagation(); this.createSibling(node) })
 
     const rename = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(rename, 'pencil')
-    rename.setAttribute('aria-label', '重命名')
+    rename.setAttribute('aria-label', t('common.rename'))
     rename.addEventListener('click', (e) => { e.stopPropagation(); this.renameNode(node) })
 
     const del = actions.createEl('button', { cls: 'mazi-icon-button' })
     setIcon(del, 'trash-2')
-    del.setAttribute('aria-label', '删除')
+    del.setAttribute('aria-label', t('common.delete'))
     del.addEventListener('click', (e) => { e.stopPropagation(); this.deleteNode(node.id) })
 
     card.addEventListener('click', () => { if (file) void this.app.workspace.getLeaf(false).openFile(file) })
@@ -319,8 +320,8 @@ export class SnowflakeView extends ItemView {
         await this.store.save(this.nodes)
         this.render()
         void this.app.workspace.getLeaf(false).openFile(file)
-      } catch (err) { new Notice(`创建失败: ${(err as Error).message}`) }
-    }, '新卡片').open()
+      } catch (err) { new Notice(t('v.common.errCreateColon', { msg: (err as Error).message })) }
+    }, t('v.snow.newCardShort')).open()
   }
 
   async createChild(parent: SnowflakeNode): Promise<void> {
@@ -334,8 +335,8 @@ export class SnowflakeView extends ItemView {
         await this.store.save(this.nodes)
         this.render()
         void this.app.workspace.getLeaf(false).openFile(file)
-      } catch (err) { new Notice(`创建失败: ${(err as Error).message}`) }
-    }, `${pName} · 子节点`).open()
+      } catch (err) { new Notice(t('v.common.errCreateColon', { msg: (err as Error).message })) }
+    }, t('v.snow.childSuffix', { name: pName })).open()
   }
 
   async createSibling(node: SnowflakeNode): Promise<void> {
@@ -348,17 +349,17 @@ export class SnowflakeView extends ItemView {
         await this.store.save(this.nodes)
         this.render()
         void this.app.workspace.getLeaf(false).openFile(file)
-      } catch (err) { new Notice(`创建失败: ${(err as Error).message}`) }
+      } catch (err) { new Notice(t('v.common.errCreateColon', { msg: (err as Error).message })) }
     }).open()
   }
 
   async renameNode(node: SnowflakeNode): Promise<void> {
     const oldName = node.filePath.split('/').pop()?.replace(/\.md$/, '') || '卡片'
     new TextPromptModal(this.app, {
-      title: '重命名卡片',
-      label: '卡片名',
+      title: t('v.snow.renameCard'),
+      label: t('v.snow.cardName'),
       defaultValue: oldName,
-      submitText: '重命名',
+      submitText: t('common.rename'),
       onSubmit: (input) => {
         const trimmed = input.trim()
         if (!trimmed || trimmed === oldName) return
@@ -375,7 +376,7 @@ export class SnowflakeView extends ItemView {
               await this.store.save(this.nodes)
               this.render()
             })
-            .catch((err) => new Notice(`重命名失败: ${(err as Error).message}`))
+            .catch((err) => new Notice(t('v.common.errRenameColon', { msg: (err as Error).message })))
         }
       }
     }).open()
@@ -401,13 +402,13 @@ export class SnowflakeView extends ItemView {
   // ---------- Canvas ----------
 
   private async openNativeCanvas(): Promise<void> {
-    if (this.nodes.length === 0) { new Notice('还没有卡片。'); return }
+    if (this.nodes.length === 0) { new Notice(t('v.snow.noCards')); return }
     // 先 render 算坐标，再 save（同步 canvas）
     this.render()
     await this.store.save(this.nodes)
     let canvas = this.app.vault.getAbstractFileByPath(this.store.resolveCanvasPath()) as TFile | null
     if (canvas) await this.app.workspace.getLeaf(false).openFile(canvas)
-    else new Notice('无法打开画布文件')
+    else new Notice(t('v.snow.canvasOpenFailed'))
   }
 
   async reload(): Promise<void> {
