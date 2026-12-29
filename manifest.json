@@ -1,7 +1,7 @@
 {
   "id": "mazi-novel",
   "name": "Mazi Novel",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "minAppVersion": "1.11.4",
   "description": "Long-form novel writing assistant: chapter tree, outlines, character cards, relationship graphs, foreshadowing, timelines, org charts, dictionary entries, events, scenes, items, character state timelines, and chapter metadata analysis.",
   "author": "law-dot",
