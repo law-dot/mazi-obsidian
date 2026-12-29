@@ -33,6 +33,17 @@ import {
   currentOwner, currentState, transferChain, buildTimelineBlock, upsertTimelineBlock
 } from '../src/utils/itemTimeline'
 import { setLanguage, getLanguage, resolveLanguagePreference, t, tableKeys, TABLES } from '../src/i18n'
+import {
+  aiText, AI_CHAT_LANGUAGE_RULE_ZH, AI_COMPRESS_SYSTEM_PROMPT_EN,
+  AI_SCOPE_LABELS_EN, AI_SUGGESTION_SYSTEM_PROMPT_EN,
+  characterExtractPromptEn, chapterOutlineExtractPromptEn,
+  consistencySystemPromptEn, itemChangeSystemPromptEn
+} from '../src/i18n/aiPrompts'
+import {
+  buildProjectPaths, DEFAULT_SYSTEM_DIR, PROJECT_FOLDER_KEYS, SYSTEM_FILE_KEYS
+} from '../src/project'
+import { AI_DATA_LEAF } from '../src/utils/aiPaths'
+import { VOLUME_OUTLINE_FILENAME } from '../src/utils/volumeOutline'
 
 let pass = 0
 let fail = 0
@@ -211,10 +222,48 @@ ok('第 7 批模板插值英文无中文残留', !/[\u4e00-\u9fff]/.test(
   t('v.outline.progress', { index: 1, total: 3, chapter: 'Ch1', stage: 'Reading manuscript' }) +
   t('v.snow.reattachDone', { reattached: 2, dropped: 1 })
 ))
-ok('AI 契约与真实路径默认值不随界面语言切换', ['aiChatView.ts', 'chapterTreeView.ts', 'snowflakeView.ts'].every((f) => {
-  const src = readFileSync(`src/views/${f}`, 'utf8')
-  return /请用中文回答|小说\/导出|小说\/雪花|fm\['章节'\]/.test(src)
-}))
+ok('AI 契约与真实路径默认值不随界面语言切换',
+  AI_CHAT_LANGUAGE_RULE_ZH.includes('请用中文回答') &&
+  readFileSync('src/views/aiChatView.ts', 'utf8').includes('aiText(AI_CHAT_LANGUAGE_RULE_ZH') &&
+  ['chapterTreeView.ts', 'snowflakeView.ts'].every((f) => {
+    const src = readFileSync(`src/views/${f}`, 'utf8')
+    return /小说\/导出|小说\/雪花|fm\['章节'\]/.test(src)
+  })
+)
+
+// ---------- 12. 正文标题、新项目英文文件夹与英文 AI 提示词契约 ----------
+console.log('正文标题 / 英文项目目录 / 英文 AI 提示词')
+setLanguage('zh')
+ok('正文小标题默认中文', t('s.bodyHeading.default') === '生平')
+setLanguage('en')
+ok('正文小标题默认英文', t('s.bodyHeading.default') === 'Biography')
+
+const zhPaths = buildProjectPaths('小说')
+const enPaths = buildProjectPaths('小说', DEFAULT_SYSTEM_DIR, 'en')
+ok('中文路径模板保持原样', zhPaths.chapterRoot === '小说/05-正文' && zhPaths.systemRoot === '小说/11-系统数据' && zhPaths.foreshadowingFile === '小说/11-系统数据/伏笔.md')
+ok('英文路径模板覆盖全部 14 目录 + 10 系统文件',
+  PROJECT_FOLDER_KEYS.every((k) => typeof enPaths[k] === 'string' && enPaths[k]!.startsWith('小说/')) &&
+  SYSTEM_FILE_KEYS.every((k) => typeof enPaths[k] === 'string' && enPaths[k]!.startsWith('小说/11-System Data/')) &&
+  enPaths.projectRoot === '小说' && enPaths.chapterRoot === '小说/05-Chapters' &&
+  enPaths.systemRoot === '小说/11-System Data' && enPaths.snowflakeFile === '小说/11-System Data/Snowflake.md'
+)
+ok('固定数据契约不随语言模板变化', AI_DATA_LEAF === 'AI数据' && VOLUME_OUTLINE_FILENAME === '大纲.md')
+ok('英文范围标签与 aiText 切换生效', aiText('中文', 'English') === 'English' && AI_SCOPE_LABELS_EN.document === 'Current document')
+
+const boundary = '[Data boundary]'
+const enChar = characterExtractPromptEn({ maxCandidates: 10, inferableFields: 'gender, age', dataBoundaryRules: boundary })
+const enOutline = chapterOutlineExtractPromptEn({ dataBoundaryRules: boundary })
+const enCons = consistencySystemPromptEn({ dataBoundaryRules: boundary })
+const enItem = itemChangeSystemPromptEn({ dataBoundaryRules: boundary })
+ok('英文提示词保持 JSON 字段与枚举契约',
+  enChar.includes('"inferred"') && enChar.includes('"role"') && enChar.includes(boundary) &&
+  enOutline.includes('"summary"') && enOutline.includes('"plot"') && enOutline.includes('"- "') &&
+  enCons.includes('"error|warning|info"') && enItem.includes('"transfer|state"')
+)
+ok('英文记忆提示词强制中文四分区标题',
+  ['作者偏好', '文风与禁忌', '既定设定', '已否决方案'].every((s) => AI_SUGGESTION_SYSTEM_PROMPT_EN.includes(s) && AI_COMPRESS_SYSTEM_PROMPT_EN.includes(s)) &&
+  AI_SUGGESTION_SYSTEM_PROMPT_EN.includes('"section":"作者偏好"')
+)
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)

@@ -446,7 +446,7 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc(t("s.bodyHeading.desc"))
       .addText((text) =>
         text
-          .setPlaceholder('生平')
+          .setPlaceholder(t('s.bodyHeading.default'))
           .setValue(this.plugin.data.settings.bodyHeading)
           .onChange(async (value) => {
             this.plugin.data.settings.bodyHeading = value.trim() || '生平'

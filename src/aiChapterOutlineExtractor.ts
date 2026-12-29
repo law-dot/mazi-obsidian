@@ -14,7 +14,8 @@ import type { ChapterMeta } from './chapterMetaStore'
 import type { ChapterOutlineData } from './utils/chapterOutlineBlock'
 import type { AiClientConfig, ChatMessage } from './aiClient'
 import { chatComplete, AiRequestAbortedError } from './aiClient'
-import { DATA_BOUNDARY_RULES, wrapDataBlock } from './aiSkills'
+import { DATA_BOUNDARY_RULES, dataBoundaryRules, wrapDataBlock } from './aiSkills'
+import { aiText, chapterOutlineExtractPromptEn } from './i18n/aiPrompts'
 import { stripFrontmatter } from './consistencyChecker'
 import { readChapterOutlineFromVolume } from './utils/volumeOutline'
 import {
@@ -47,6 +48,14 @@ export const CHAPTER_OUTLINE_EXTRACT_PROMPT = `你是一位严谨的长篇小说
 
 【资料边界】
 ${DATA_BOUNDARY_RULES}`
+
+/** 按当前界面语言取章节大纲提取提示词 */
+export function getChapterOutlineExtractPrompt(): string {
+  return aiText(
+    CHAPTER_OUTLINE_EXTRACT_PROMPT,
+    chapterOutlineExtractPromptEn({ dataBoundaryRules: dataBoundaryRules() })
+  )
+}
 
 /** 单章提取结果：同时带上原文已有大纲，供弹窗并排显示 */
 export interface ChapterOutlineExtractResult {
@@ -112,10 +121,13 @@ export async function extractOutlineFromChapter(
     text
   ].join('\n')
   const messages: ChatMessage[] = [
-    { role: 'system', content: CHAPTER_OUTLINE_EXTRACT_PROMPT },
+    { role: 'system', content: getChapterOutlineExtractPrompt() },
     {
       role: 'user',
-      content: `${wrapDataBlock(data)}\n\n请从上述资料里的【本章正文】提取大纲三段，严格按系统规则输出 JSON 对象。`
+      content: `${wrapDataBlock(data)}\n\n${aiText(
+        '请从上述资料里的【本章正文】提取大纲三段，严格按系统规则输出 JSON 对象。',
+        'Extract the three outline sections from 【本章正文】 in the data above and output a JSON object strictly following the system rules.'
+      )}`
     }
   ]
   options.onStage?.('requesting')

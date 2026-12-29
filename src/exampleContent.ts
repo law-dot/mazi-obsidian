@@ -9,6 +9,7 @@ import {
   VOLUME_OUTLINE_FILENAME
 } from './utils/volumeOutline'
 import { normalizeVaultPath } from './project'
+import { t } from './i18n'
 
 /**
  * 初始化向导自动铺入的一整套「演示示例」——虚构作品《青岚记》。
@@ -1388,7 +1389,7 @@ export async function generateExampleContent(
       lines.push(`    type: "${r.type}"`)
       if (r.note) lines.push(`    note: "${r.note}"`)
     }
-    await write(ctx, `${characterFolder}/${c.name}.md`, fm(lines) + `## 生平\n\n${c.bio}\n`)
+    await write(ctx, `${characterFolder}/${c.name}.md`, fm(lines) + `## ${t('s.bodyHeading.default')}\n\n${c.bio}\n`)
   }
 
   // ---------- 设定词条 ----------

@@ -3,6 +3,7 @@ import type { Character, CharacterDraft, Relation } from './types'
 import type { MaziSettings } from './settings'
 import { SerialQueue } from './utils/serialQueue'
 import { listFilesUnder } from './utils/vaultScope'
+import { t } from './i18n'
 
 const TYPE_KEY = 'mazi-type'
 const TYPE_VALUE = 'character'
@@ -95,10 +96,14 @@ export class CharacterStore {
       index += 1
     }
 
-    // 正文开头：头像嵌入（如果有） + 生平标题
+    // 正文开头：头像嵌入（如果有） + 正文小标题
+    // 默认「生平」视为未自定义，按界面语言写；自定义值始终保留。
+    // 角色字段全在 frontmatter，读取不依赖该标题，天然兼容「生平」与「Biography」。
     const avatarRaw = draft.avatar.trim()
     const avatarEmbed = avatarRaw ? buildAvatarEmbed(avatarRaw) + '\n\n' : ''
-    const body = `${avatarEmbed}## ${this.getSettings().bodyHeading || '生平'}\n\n`
+    const configured = (this.getSettings().bodyHeading || '').trim()
+    const heading = !configured || configured === '生平' ? t('s.bodyHeading.default') : configured
+    const body = `${avatarEmbed}## ${heading}\n\n`
     const file = await this.app.vault.create(path, body)
     await this.writeFrontmatter(file, draft)
     return file

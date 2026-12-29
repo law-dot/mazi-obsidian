@@ -3,6 +3,7 @@ import type MaziPlugin from './main'
 import {
   buildProjectPaths,
   DEFAULT_PROJECT_ROOT,
+  DEFAULT_SYSTEM_DIR,
   isSafeProjectRoot,
   normalizeVaultPath,
   resetTargetPaths,
@@ -19,6 +20,7 @@ import {
 import { VIEW_TYPE_HOME } from './views/homeView'
 import { generateExampleContent, guideIntroContent } from './exampleContent'
 import { listFilesUnder } from './utils/vaultScope'
+import { getLanguage } from './i18n'
 
 export interface WizardValues {
   projectName: string
@@ -120,7 +122,8 @@ export class ProjectService {
 
     const settings = this.plugin.data.settings
     const isFirst = settings.projectInitialized !== true
-    const paths = buildProjectPaths(root)
+    // 仅首次初始化用当前界面语言生成目录模板；二次初始化下方会剔除所有路径键，不改写既有目录
+    const paths = buildProjectPaths(root, DEFAULT_SYSTEM_DIR, getLanguage())
 
     // 已初始化过的项目再次运行向导：只更新规划信息并补齐缺失目录，
     // 绝不改写路径设置，避免用户自定义目录或已有笔记与新配置脱节。
@@ -247,7 +250,7 @@ export class ProjectService {
             markdownOnly: true
           }).some((f) => /雨夜来客/.test(f.name))
     const guideIntro = hasExample ? guideIntroContent(settings) : ''
-    const content = systemReadmeContent(version, guideIntro)
+    const content = systemReadmeContent(version, guideIntro, getLanguage())
     const existing = this.app.vault.getAbstractFileByPath(path)
 
     if (existing instanceof TFile) {

@@ -14,8 +14,9 @@ import {
   buildSkillsText, buildGlobalIndex, buildScopeRules,
   buildDocumentContext, buildRetrievalContext,
   buildSessionRecallContext, buildVaultHistoryContext, isRecallRequest,
-  SCOPE_LABELS, type AiScope
+  scopeLabels, type AiScope
 } from '../aiSkills'
+import { aiText, AI_CHAT_LANGUAGE_RULE_EN, AI_CHAT_LANGUAGE_RULE_ZH } from '../i18n/aiPrompts'
 import {
   searchWeb, buildSearchContext, buildSourcesList, hasCitedSource,
   providerLabel, type SearchHit
@@ -143,7 +144,7 @@ export class AiChatView extends ItemView {
     this.scopeBarEl.createSpan({ cls: 'mazi-ai-scope-label', text: t('v.ai.scopeLabel') })
     for (const key of ['document', 'vault', 'web'] as AiScope[]) {
       const btn = this.scopeBarEl.createEl('button', {
-        cls: 'mazi-ai-scope-btn', text: SCOPE_LABELS[key]
+        cls: 'mazi-ai-scope-btn', text: scopeLabels()[key]
       })
       btn.dataset.scope = key
       btn.addEventListener('click', () => this.setScope(key))
@@ -311,7 +312,7 @@ export class AiChatView extends ItemView {
         6000
       )
     } else {
-      new Notice(t('v.ai.scopeSwitched', { scope: SCOPE_LABELS[scope] }))
+      new Notice(t('v.ai.scopeSwitched', { scope: scopeLabels()[scope] }))
     }
   }
 
@@ -979,7 +980,7 @@ export class AiChatView extends ItemView {
       }
       const memorySection = buildMemorySection(memoryText)
       const summarySection = summaryText
-        ? `【本话题早期对话摘要（供接续）】\n${summaryText}`
+        ? `${aiText('【本话题早期对话摘要（供接续）】', '[Early conversation summary for continuity]')}\n${summaryText}`
         : ''
       const combinedData = [
         memorySection, summarySection, sessionRecall, vaultHistory, dataBlock
@@ -990,7 +991,7 @@ export class AiChatView extends ItemView {
         buildScopeRules(scope, lockedName, webEnabled),
         dataSection,
         matchedSkills,
-        '请用中文回答。篇幅按作者要求：要完整成品文本（润色/改写/草稿）就完整给出，不要擅自压缩成要点；日常提问可简短。不确定就说不知道，不要臆造情节。',
+        aiText(AI_CHAT_LANGUAGE_RULE_ZH, AI_CHAT_LANGUAGE_RULE_EN),
         // 输出准则放最末尾：长资料夹在中间会稀释它，末尾权重最高（v1.4.1 防回退约束仍然常驻）
         buildOutputRules()
       ].filter(Boolean).join('\n\n')

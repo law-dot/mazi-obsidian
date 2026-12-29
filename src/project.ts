@@ -7,6 +7,7 @@
  * projectRoot 只作为「生成模板」和「重置边界」使用，不在读取时做拼接。
  */
 import type { MaziSettings } from './settings'
+import type { Language } from './i18n'
 
 export type ProjectMode = 'trial' | 'formal'
 
@@ -17,7 +18,7 @@ export const DEFAULT_SYSTEM_DIR = '11-系统数据'
 /** 使用说明文档名：与示例导览合并后，唯一的用户文档放在项目根目录 */
 export const SYSTEM_README_NAME = '示例导览.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 13
+export const SYSTEM_README_VERSION = 14
 
 /**
  * 使用说明里统一使用的假想示例项目。
@@ -143,16 +144,67 @@ export function isSafeProjectRoot(path: string): boolean {
 }
 
 /**
+ * 新项目英文目录模板：只对「首次初始化」生效，结果写入 settings 后固定下来。
+ * 已建项目的路径设置不会被改写（切换界面语言也不会触发目录重命名）。
+ * 固定契约名（AI数据、大纲.md、示例导览.md、mazi-* 块标识）不随语言变化。
+ */
+const EN_FOLDER_SUFFIXES: Record<ProjectFolderKey, string> = {
+  outlineRoot: '01-Outline',
+  dictionaryRoot: '02-Settings',
+  characterFolder: '03-Characters',
+  assetFolder: '04-Assets',
+  chapterRoot: '05-Chapters',
+  sceneRoot: '06-Scenes',
+  itemRoot: '07-Items',
+  eventRoot: '08-Events',
+  mapRoot: '09-Maps',
+  snowflakeFolder: '10-Snowflake',
+  systemRoot: '11-System Data',
+  exportRoot: '12-Export',
+  snapshotRoot: '13-Snapshots',
+  recycleBinRoot: '14-Recycle Bin'
+}
+
+const EN_SYSTEM_FILE_NAMES: Record<SystemFileKey, string> = {
+  timelineFile: 'Timeline.md',
+  foreshadowingFile: 'Foreshadowing.md',
+  snowflakeFile: 'Snowflake.md',
+  snowflakeCanvasFile: 'Snowflake.canvas',
+  characterStateFile: 'CharacterState.md',
+  writingStatsFile: 'WritingStats.md',
+  inspirationFile: 'Inspiration.md',
+  todoFile: 'Todo.md',
+  beatSheetFile: 'BeatSheet.md',
+  snippetFile: 'Snippets.md'
+}
+
+/**
  * 按项目根目录生成整套路径设置（仅初始化 / 重置时调用）。
  * 目录名带两位数字前缀，按写作流程排序，使文件管理器里自然按序显示；
  * 只影响新项目，旧项目的既有路径设置不会被改写。
+ * lang='en' 时生成英文子目录与系统文件名，用于英文界面的新项目初始化。
  */
 export function buildProjectPaths(
   root: string,
-  systemDir: string = DEFAULT_SYSTEM_DIR
+  systemDir: string = DEFAULT_SYSTEM_DIR,
+  lang: Language = 'zh'
 ): Partial<MaziSettings> {
   const r = normalizeVaultPath(root) || DEFAULT_PROJECT_ROOT
-  const sys = `${r}/${normalizeVaultPath(systemDir) || DEFAULT_SYSTEM_DIR}`
+  const effectiveSystemDir = lang === 'en' && systemDir === DEFAULT_SYSTEM_DIR
+    ? EN_FOLDER_SUFFIXES.systemRoot
+    : normalizeVaultPath(systemDir) || DEFAULT_SYSTEM_DIR
+  const sys = `${r}/${effectiveSystemDir}`
+  if (lang === 'en') {
+    const paths: Record<string, string> = { projectRoot: r, systemRoot: sys }
+    for (const key of PROJECT_FOLDER_KEYS) {
+      if (key === 'systemRoot') continue
+      paths[key] = `${r}/${EN_FOLDER_SUFFIXES[key]}`
+    }
+    for (const key of SYSTEM_FILE_KEYS) {
+      paths[key] = `${sys}/${EN_SYSTEM_FILE_NAMES[key]}`
+    }
+    return paths as Partial<MaziSettings>
+  }
   return {
     projectRoot: r,
     outlineRoot: `${r}/01-大纲`,
@@ -267,10 +319,12 @@ export function isGeneratedReadme(content: string): boolean {
  */
 export function systemReadmeContent(
   pluginVersion = '',
-  guideIntro = ''
+  guideIntro = '',
+  lang: Language = 'zh'
 ): string {
-  // 固定用默认目录结构做示例，不读 settings，避免带入用户自定义的私有路径
-  const defaults = buildProjectPaths(DEFAULT_PROJECT_ROOT) as unknown as Record<string, string>
+  // 固定用默认目录结构做示例，不读 settings，避免带入用户自定义的私有路径；
+  // 英文界面下用英文目录模板，使手册里的路径与新建项目一致。
+  const defaults = buildProjectPaths(DEFAULT_PROJECT_ROOT, DEFAULT_SYSTEM_DIR, lang) as unknown as Record<string, string>
   const pathOf = (key: ProjectFolderKey | SystemFileKey): string =>
     normalizeVaultPath(defaults[key] || '')
   const q = (s: string): string => '`' + s + '`'

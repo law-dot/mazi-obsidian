@@ -17,7 +17,8 @@ import {
   scanItemNameMismatchEvidence, type ItemNameMismatchEvidence
 } from './consistencyChecker'
 import { chatComplete, type AiClientConfig } from './aiClient'
-import { buildGlobalIndex, buildRetrievalContext, DATA_BOUNDARY_RULES, escapeDataDelimiter } from './aiSkills'
+import { buildGlobalIndex, buildRetrievalContext, DATA_BOUNDARY_RULES, dataBoundaryRules, escapeDataDelimiter } from './aiSkills'
+import { aiText, consistencySystemPromptEn, itemChangeSystemPromptEn } from './i18n/aiPrompts'
 import {
   parseItemChangeClaims,
   filterUnrecordedChanges,
@@ -64,6 +65,14 @@ const SYSTEM_PROMPT = `你是一位严谨的长篇小说一致性审校助手。
 
 【资料边界】
 ${DATA_BOUNDARY_RULES}`
+
+/** 按当前界面语言取一致性审校系统提示词 */
+export function getConsistencySystemPrompt(): string {
+  return aiText(
+    SYSTEM_PROMPT,
+    consistencySystemPromptEn({ dataBoundaryRules: dataBoundaryRules() })
+  )
+}
 
 /** 把模型返回文本解析成 Issue[]（纯函数，便于自测；过滤编造路径由调用方按真实文件集合做） */
 export function parseSemanticIssues(text: string): Issue[] {
@@ -130,6 +139,14 @@ const ITEM_CHANGE_SYSTEM_PROMPT = `你在做「物品改变扫描」，只干这
 
 【资料边界】
 ${DATA_BOUNDARY_RULES}`
+
+/** 按当前界面语言取物品改变扫描提示词 */
+export function getItemChangeSystemPrompt(): string {
+  return aiText(
+    ITEM_CHANGE_SYSTEM_PROMPT,
+    itemChangeSystemPromptEn({ dataBoundaryRules: dataBoundaryRules() })
+  )
+}
 
 /**
  * v1.20.0：扫描物品改变的上下文构造。
@@ -326,7 +343,7 @@ export async function analyzeConsistency(
     { ...config, temperature: 0.1, maxOutputTokens: 1600 },
     apiKey,
     [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: getConsistencySystemPrompt() },
       { role: 'user', content: userContent }
     ],
     { signal }
@@ -370,8 +387,8 @@ export async function analyzeConsistency(
         { ...config, temperature: 0.1, maxOutputTokens: 1200 },
         apiKey,
         [
-          { role: 'system', content: ITEM_CHANGE_SYSTEM_PROMPT },
-          { role: 'user', content: section + '\n\n请只输出 JSON 数组。' }
+          { role: 'system', content: getItemChangeSystemPrompt() },
+          { role: 'user', content: section + '\n\n' + aiText('请只输出 JSON 数组。', 'Output ONLY a JSON array.') }
         ],
         { signal }
       )

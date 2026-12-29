@@ -15,7 +15,8 @@ import type { ChapterMeta } from './chapterMetaStore'
 import type { Character, CharacterDraft, Relation } from './types'
 import { EMPTY_DRAFT } from './types'
 import { chatComplete, AiRequestAbortedError, type AiClientConfig, type ChatMessage } from './aiClient'
-import { DATA_BOUNDARY_RULES, wrapDataBlock } from './aiSkills'
+import { DATA_BOUNDARY_RULES, dataBoundaryRules, wrapDataBlock } from './aiSkills'
+import { aiText, characterExtractPromptEn } from './i18n/aiPrompts'
 import { findSimilarNames } from './utils/nameSimilarity'
 
 /** 单章正文送入模型的上限；超出后在段落边界尽量截断 */
@@ -212,6 +213,18 @@ export const CHARACTER_EXTRACT_SYSTEM_PROMPT = `你是一位严谨的长篇小�
 
 【资料边界】
 ${DATA_BOUNDARY_RULES}`
+
+/** 按当前界面语言取角色提取系统提示词（英文契约仍输出原 JSON 字段名与枚举） */
+export function getCharacterExtractSystemPrompt(): string {
+  return aiText(
+    CHARACTER_EXTRACT_SYSTEM_PROMPT,
+    characterExtractPromptEn({
+      maxCandidates: MAX_CANDIDATES,
+      inferableFields: INFERABLE_FIELDS.join(', '),
+      dataBoundaryRules: dataBoundaryRules()
+    })
+  )
+}
 
 function cleanString(value: unknown, max = 200): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -598,10 +611,13 @@ export async function extractCharactersFromChapter(
   ].join('\n')
 
   const messages: ChatMessage[] = [
-    { role: 'system', content: CHARACTER_EXTRACT_SYSTEM_PROMPT },
+    { role: 'system', content: getCharacterExtractSystemPrompt() },
     {
       role: 'user',
-      content: `${wrapDataBlock(data)}\n\n请从上述资料里的【本章正文】提取角色，严格按系统规则输出 JSON 数组。`
+      content: `${wrapDataBlock(data)}\n\n${aiText(
+        '请从上述资料里的【本章正文】提取角色，严格按系统规则输出 JSON 数组。',
+        'Extract characters from 【本章正文】 in the data above and output a JSON array strictly following the system rules.'
+      )}`
     }
   ]
   options.onStage?.('requesting')
