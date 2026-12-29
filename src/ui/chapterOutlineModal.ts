@@ -44,7 +44,7 @@ export class ChapterOutlineModal extends Modal {
     const data = await readChapterOutlineFromVolume(this.app, this.file)
     if (data) this.draft = { ...data }
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
-    this.wordCount = Number(fm[t('common.words')] ?? fm.wordCount ?? 0) || 0
+    this.wordCount = Number(fm['字数'] ?? fm.wordCount ?? 0) || 0
 
     // 顶部说明：让用户明白数据存在哪
     const tip = contentEl.createDiv()

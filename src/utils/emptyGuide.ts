@@ -8,6 +8,8 @@
  * - 正式写作：精简占位——图标 + 标题 + 一行说明 + 按钮，去掉教学味的「第一步」。
  *   通过 setEmptyGuideCompactProvider 注入模式判断，面板无需关心当前模式。
  */
+import { t } from '../i18n'
+
 export interface EmptyGuideConfig {
   /** 大图标（emoji 或文字符号） */
   icon: string
@@ -46,7 +48,7 @@ export function renderEmptyGuide(
   } else {
     card.createDiv({ cls: 'mazi-empty-guide-desc', text: config.desc })
     const step = card.createDiv({ cls: 'mazi-empty-guide-step' })
-    step.createEl('span', { cls: 'mazi-empty-guide-step-tag', text: '第一步' })
+    step.createEl('span', { cls: 'mazi-empty-guide-step-tag', text: t('m.guide.firstStep') })
     step.createEl('span', { text: config.firstStep })
   }
 

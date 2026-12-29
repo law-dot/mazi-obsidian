@@ -9,7 +9,7 @@ import { isAiChatPath } from './utils/aiChatPath'
 import { aiChatFolder } from './utils/aiPaths'
 import { listFilesUnder } from './utils/vaultScope'
 import { getLanguage } from './i18n'
-import { aiText, AI_ABILITY_SKILLS_EN, AI_DATA_BOUNDARY_RULES_EN, AI_OUTPUT_RULES_EN, AI_SCOPE_LABELS_EN, AI_SYSTEM_RULES_EN, aiScopeRulesEn } from './i18n/aiPrompts'
+import { aiCtx, aiCtxKind, aiText, AI_ABILITY_SKILLS_EN, AI_DATA_BOUNDARY_RULES_EN, AI_OUTPUT_RULES_EN, AI_SCOPE_LABELS_EN, AI_SYSTEM_RULES_EN, aiScopeRulesEn } from './i18n/aiPrompts'
 
 /**
  * 内置 Skill 机制（v1.3.0，第一步「能读」）
@@ -284,11 +284,11 @@ export function buildSessionRecallContext(
     .slice(0, 6)
   if (!scored.length) return ''
   const lines = scored.map(({ m, i }) => {
-    const who = m.role === 'user' ? '我' : 'AI'
+    const who = m.role === 'user' ? aiCtx('whoAuthor') : 'AI'
     const body = (m.content || '').replace(/\s+/g, ' ').slice(0, 320)
-    return `[消息${i + 1}·${who}] ${body}`
+    return aiCtx('earlyRecallMsg', { n: i + 1, who }) + body
   })
-  const text = `【早期对话回查（当前话题，按关键词命中）】\n${lines.join('\n')}`
+  const text = aiCtx('earlyRecallHeader') + '\n' + lines.join('\n')
   return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 
@@ -323,7 +323,7 @@ export async function buildVaultHistoryContext(
       if (score > 0) {
         scored.push({
           title: session.title || file.basename,
-          body: `${m.role === 'user' ? '我' : 'AI'}：${body.replace(/\s+/g, ' ').slice(0, 260)}`,
+          body: `${m.role === 'user' ? aiCtx('whoAuthor') : 'AI'}：${body.replace(/\s+/g, ' ').slice(0, 260)}`,
           score
         })
       }
@@ -332,7 +332,7 @@ export async function buildVaultHistoryContext(
   if (!scored.length) return ''
   scored.sort((a, b) => b.score - a.score)
   const lines = scored.slice(0, 5).map((x) => `【${x.title}】${x.body}`)
-  const text = `【历史话题检索（AI数据/AI对话/*.md）】\n${lines.join('\n')}`
+  const text = aiCtx('vaultRecallHeader') + '\n' + lines.join('\n')
   return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 
@@ -350,15 +350,12 @@ async function buildSettingsIndex(plugin: MaziPlugin, limit = 60): Promise<strin
     seen.add(label)
     groups[it.kind].push(label)
   }
-  const nameOf: Record<CompletionKind, string> = {
-    character: '角色', scene: '场景', item: '物品', dictionary: '词条', snippet: '常用语'
-  }
   const lines: string[] = []
   for (const kind of ['character', 'scene', 'item', 'dictionary'] as CompletionKind[]) {
     const arr = groups[kind]
     if (!arr.length) continue
     const shown = arr.slice(0, limit)
-    lines.push(`- ${nameOf[kind]}（${arr.length}）：${shown.join('、')}${arr.length > shown.length ? '…' : ''}`)
+    lines.push(aiCtx('indexSettingsLine', { kind: aiCtxKind(kind), n: arr.length, names: shown.join('、'), more: arr.length > shown.length ? '…' : '' }))
   }
   return lines.join('\n')
 }
@@ -368,13 +365,13 @@ async function buildChapterIndex(plugin: MaziPlugin): Promise<string> {
   const metas = await plugin.chapterMetaStore.scan()
   const outlineRoot = configuredOutlineRootPath()
   const volumes = listVolumes(plugin.app, plugin.chapterRootPath())
-  const lines: string[] = [`大纲目录：${outlineRoot}`]
+  const lines: string[] = [aiCtx('indexOutlineRoot') + outlineRoot]
 
   for (const vol of volumes) {
-    lines.push(`\n卷：${vol.name}`)
+    lines.push('\n' + aiCtx('indexVolume') + vol.name)
     const inVol = metas.filter((m) => m.volume === vol.name)
     if (!inVol.length) {
-      lines.push('  （暂无章节）')
+      lines.push(aiCtx('indexNoChapters'))
       continue
     }
     let outlineMap: Awaited<ReturnType<typeof readVolumeOutlineMap>> | null = null
@@ -389,10 +386,10 @@ async function buildChapterIndex(plugin: MaziPlugin): Promise<string> {
       const brief = data?.summary
         ? ` — ${data.summary.replace(/\s+/g, ' ').slice(0, 40)}`
         : ''
-      lines.push(`  - ${base}（${m.wordCount || '?'} 字${m.pov ? `，视角：${m.pov}` : ''}）${brief}`)
+      lines.push(aiCtx('indexChapterLine', { name: base, words: m.wordCount || '?', pov: m.pov ? aiCtx('indexPov', { pov: m.pov }) : '', brief }))
     }
   }
-  if (!volumes.length) lines.push('（库中暂无卷目录）')
+  if (!volumes.length) lines.push(aiCtx('indexNoVolumes'))
   return lines.join('\n')
 }
 
@@ -406,20 +403,20 @@ export async function buildGlobalIndex(plugin: MaziPlugin): Promise<string> {
   try {
     parts.push(await buildChapterIndex(plugin))
   } catch (e) {
-    parts.push('（章节清单读取失败：' + (e as Error).message + '）')
+    parts.push(aiCtx('indexChapterFail', { msg: (e as Error).message }))
   }
   try {
     const s = await buildSettingsIndex(plugin)
-    if (s) parts.push('\n设定清单：\n' + s)
+    if (s) parts.push(aiCtx('indexSettingsHeader') + s)
   } catch (e) {
-    parts.push('（设定清单读取失败：' + (e as Error).message + '）')
+    parts.push(aiCtx('indexSettingsFail', { msg: (e as Error).message }))
   }
-  const text = `=== 全局索引（库的当前结构快照）===\n${parts.join('\n')}`
+  const text = aiCtx('indexGlobalHeader') + parts.join('\n')
   // 体量闸门：索引整体封顶，防止章节暴涨时撑爆上下文。
   // 截断保留结构开头（卷/前几章最有用），并明确告知 AI 索引被截断。
   const MAX = 12000
   if (text.length > MAX) {
-    return `${text.slice(0, MAX)}\n…（索引过长已截断，后面章节请用检索或点名方式获取）`
+    return text.slice(0, MAX) + aiCtx('indexTruncated')
   }
   return text
 }
@@ -579,11 +576,11 @@ export async function buildRetrievalContext(
   const chosen = hits.slice(0, top)
   if (!chosen.length) return ''
   let text = chosen
-    .map((h) => `- 《${h.name}》：…${h.excerpt}…`)
+    .map((h) => aiCtx('retrievalLine', { name: h.name, excerpt: h.excerpt }))
     .join('\n')
-  const header = '=== 全库检索片段（按本轮问题匹配，仅节选）===\n'
+  const header = aiCtx('retrievalHeader')
   if (header.length + text.length > maxChars) {
     text = text.slice(0, maxChars - header.length)
   }
-  return `${header}${text}\n（片段仅取命中处前后若干字，非整章全文）`
+  return `${header}${text}` + aiCtx('retrievalFoot')
 }

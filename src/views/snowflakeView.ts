@@ -267,7 +267,7 @@ export class SnowflakeView extends ItemView {
     })
 
     const title = card.createEl('div', { cls: 'mazi-gingko-card-title' })
-    title.textContent = file?.basename ?? sanitizeFileName(node.filePath.split('/').pop() ?? '未命名')
+    title.textContent = file?.basename ?? sanitizeFileName(node.filePath.split('/').pop() ?? t('m.snow.unnamed'))
     title.title = node.filePath
     title.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -325,7 +325,7 @@ export class SnowflakeView extends ItemView {
   }
 
   async createChild(parent: SnowflakeNode): Promise<void> {
-    const pName = parent.filePath.split('/').pop()?.replace(/\.md$/, '') || '卡片'
+    const pName = parent.filePath.split('/').pop()?.replace(/\.md$/, '') || t('m.snow.cardFallback')
     new NewNodeModal(this.app, async (name) => {
       try {
         const folder = this.plugin.data.settings.snowflakeFolder || '小说/雪花'
@@ -354,7 +354,7 @@ export class SnowflakeView extends ItemView {
   }
 
   async renameNode(node: SnowflakeNode): Promise<void> {
-    const oldName = node.filePath.split('/').pop()?.replace(/\.md$/, '') || '卡片'
+    const oldName = node.filePath.split('/').pop()?.replace(/\.md$/, '') || t('m.snow.cardFallback')
     new TextPromptModal(this.app, {
       title: t('v.snow.renameCard'),
       label: t('v.snow.cardName'),

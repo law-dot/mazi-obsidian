@@ -33,6 +33,7 @@ import {
   currentOwner, currentState, transferChain, buildTimelineBlock, upsertTimelineBlock
 } from '../src/utils/itemTimeline'
 import { setLanguage, getLanguage, resolveLanguagePreference, t, tableKeys, TABLES } from '../src/i18n'
+import { aiCtx } from '../src/i18n/aiPrompts'
 import {
   aiText, AI_CHAT_LANGUAGE_RULE_ZH, AI_COMPRESS_SYSTEM_PROMPT_EN,
   AI_SCOPE_LABELS_EN, AI_SUGGESTION_SYSTEM_PROMPT_EN,
@@ -263,6 +264,28 @@ ok('英文提示词保持 JSON 字段与枚举契约',
 ok('英文记忆提示词强制中文四分区标题',
   ['作者偏好', '文风与禁忌', '既定设定', '已否决方案'].every((s) => AI_SUGGESTION_SYSTEM_PROMPT_EN.includes(s) && AI_COMPRESS_SYSTEM_PROMPT_EN.includes(s)) &&
   AI_SUGGESTION_SYSTEM_PROMPT_EN.includes('"section":"作者偏好"')
+)
+
+// v2.0.12 收官：main.ts 命令/提示双语 + frontmatter 键不随语言漂移
+ok('英文命令名与提示切到英文',
+  t('m.cmd.openHome') === 'Open writing home' &&
+  t('m.msg.snapshotSaved') === 'Snapshot saved' &&
+  t('m.ctx.idle').startsWith('✍️ Open a chapter') &&
+  t('m.filter.all') === 'All' && t('m.status.notStarted') === 'Not started' &&
+  t('m.export.ok', { vol: 'V1', chapters: 3, words: 1200 }) === 'Export complete: V1 · 3 chapters · 1200 words'
+)
+ok('英文 AI 上下文注入保留真实文件名与来源契约',
+  aiCtx('indexGlobalHeader').includes('Global index') &&
+  aiCtx('indexOutlineRoot') === 'Outline folder: ' &&
+  aiCtx('vaultRecallHeader').includes('AI数据/AI对话/*.md') &&
+  aiCtx('searchHeader', { provider: 'Sogou (free)' }).includes('Web search results') &&
+  aiCtx('searchSnippet') === '\nSnippet: ' &&
+  WEB_SOURCES_HEADING === '**联网参考来源**'
+)
+ok('frontmatter 字段名不随界面语言切换',
+  !/fm\[t\(|wordCountField\s*\|\|\s*t\(/.test(readFileSync('src/views/chapterTreeView.ts', 'utf8')) &&
+  !/fm\[t\(/.test(readFileSync('src/ui/chapterMetaModal.ts', 'utf8')) &&
+  !/fm\[t\(/.test(readFileSync('src/ui/chapterOutlineModal.ts', 'utf8'))
 )
 setLanguage('zh')
 

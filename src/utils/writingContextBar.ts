@@ -1,5 +1,6 @@
 import { Notice, TFile } from 'obsidian'
 import type MaziPlugin from '../main'
+import { t } from '../i18n'
 import { isVolumeOutlinePath } from './volumeOutline'
 
 /**
@@ -87,7 +88,7 @@ export class WritingContextBar {
     this.el.removeClass('mazi-v-display')
     this.el.createSpan({
       cls: 'mazi-context-idle',
-      text: '✍️ 打开一章正文，这里会显示本章相关设定'
+      text: t('m.ctx.idle')
     })
   }
 
@@ -102,7 +103,7 @@ export class WritingContextBar {
   ): void {
     this.el.empty()
     this.el.removeClass('mazi-v-display')
-    this.el.createSpan({ cls: 'mazi-context-label', text: '本章' })
+    this.el.createSpan({ cls: 'mazi-context-label', text: t('m.ctx.label') })
 
     const any =
       data.characters.length ||
@@ -112,7 +113,7 @@ export class WritingContextBar {
     if (!any) {
       this.el.createSpan({
         cls: 'mazi-context-empty',
-        text: `${chapterName} · 未登记设定（右键章节可编辑元数据）`
+        text: t('m.ctx.empty', { name: chapterName })
       })
       return
     }
@@ -134,7 +135,7 @@ export class WritingContextBar {
     })
     chip.createSpan({ cls: 'mazi-context-chip-icon', text: icon })
     chip.createSpan({ text: name })
-    chip.title = `打开「${name}」的笔记`
+    chip.title = t('m.ctx.openNote', { name })
     chip.addEventListener('click', (ev) => {
       ev.preventDefault()
       void this.openEntity(name, kind)
@@ -168,7 +169,7 @@ export class WritingContextBar {
         return
       }
     }
-    new Notice(`找不到「${name}」的笔记（请先在对应面板登记）`)
+    new Notice(t('m.ctx.notFound', { name }))
   }
 
   destroy(): void {

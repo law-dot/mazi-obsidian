@@ -1,4 +1,5 @@
 import { requestUrl } from 'obsidian'
+import { aiCtx } from './i18n/aiPrompts'
 
 /**
  * AI 接入层（1.1.0 最小闭环 → 1.5.0 联网搜索 + 可中断）
@@ -52,7 +53,7 @@ export interface AiChatSession {
 /** 本轮请求被用户手动中断。视图层据此跳过「请求失败」提示、丢弃回复、不写 md */
 export class AiRequestAbortedError extends Error {
   constructor() {
-    super('已中断')
+    super(aiCtx('aborted'))
     this.name = 'AiRequestAbortedError'
   }
 }
@@ -101,7 +102,7 @@ function extractContent(resp: unknown): string {
   const content = pick(msg?.content)
   if (content) return content
   const reasoning = pick(msg?.reasoning_content)
-  if (reasoning) return `（模型本次只返回了思考内容，未给出正式回答）\n\n${reasoning}`
+  if (reasoning) return aiCtx('reasoningOnly') + reasoning
   return ''
 }
 
@@ -154,10 +155,10 @@ export async function chatComplete(
   options: AiRequestOptions = {}
 ): Promise<string> {
   const url = normalizeChatUrl(config.apiBaseUrl)
-  if (!url) throw new Error('请先填写 API 地址')
-  if (!config.model.trim()) throw new Error('请先填写模型名称')
+  if (!url) throw new Error(aiCtx('apiUrlEmpty'))
+  if (!config.model.trim()) throw new Error(aiCtx('modelEmpty'))
   if (!apiKey && !isLocalEndpoint(config.apiBaseUrl)) {
-    throw new Error('请先设置 API Key（本地端点可留空）')
+    throw new Error(aiCtx('keyEmpty'))
   }
 
   const headers: Record<string, string> = {}
@@ -187,14 +188,14 @@ export async function chatComplete(
   try {
     data = resp.json
   } catch {
-    throw new Error(`模型接口返回了无法解析的内容（HTTP ${resp.status}）`)
+    throw new Error(aiCtx('httpParseFail', { status: resp.status }))
   }
   if (resp.status >= 400) {
     const errMsg = (data as { error?: { message?: string } })?.error?.message
-    throw new Error(errMsg || `模型接口请求失败（HTTP ${resp.status}）`)
+    throw new Error(errMsg || aiCtx('httpFail', { status: resp.status }))
   }
   const text = extractContent(data)
-  if (!text) throw new Error('模型返回了空回答，请检查模型名或端点是否正确')
+  if (!text) throw new Error(aiCtx('emptyReply'))
   return text
 }
 
@@ -257,9 +258,9 @@ async function fetchStream(
     } catch {
       // 非 JSON 错误体，用状态码兜底
     }
-    throw new StreamHttpError(errMsg || `模型接口请求失败（HTTP ${resp.status}）`)
+    throw new StreamHttpError(errMsg || aiCtx('httpFail', { status: resp.status }))
   }
-  if (!resp.body) throw new Error('模型接口未返回可流式读取的内容')
+  if (!resp.body) throw new Error(aiCtx('streamNoBody'))
 
   const reader = resp.body.getReader()
   const decoder = new TextDecoder('utf-8')
@@ -301,9 +302,9 @@ async function fetchStream(
   }
   if (options.signal?.aborted) throw new AiRequestAbortedError()
   if (!full && reasoning) {
-    emit(`（模型本次只返回了思考内容，未给出正式回答）\n\n${reasoning}`)
+    emit(aiCtx('reasoningOnly') + reasoning)
   }
-  if (!full) throw new Error('模型返回了空回答，请检查模型名或端点是否正确')
+  if (!full) throw new Error(aiCtx('emptyReply'))
   return full
 }
 
@@ -343,10 +344,10 @@ export async function chatCompleteStream(
   options: AiStreamOptions = {}
 ): Promise<string> {
   const url = normalizeChatUrl(config.apiBaseUrl)
-  if (!url) throw new Error('请先填写 API 地址')
-  if (!config.model.trim()) throw new Error('请先填写模型名称')
+  if (!url) throw new Error(aiCtx('apiUrlEmpty'))
+  if (!config.model.trim()) throw new Error(aiCtx('modelEmpty'))
   if (!apiKey && !isLocalEndpoint(config.apiBaseUrl)) {
-    throw new Error('请先设置 API Key（本地端点可留空）')
+    throw new Error(aiCtx('keyEmpty'))
   }
   if (options.signal?.aborted) throw new AiRequestAbortedError()
 

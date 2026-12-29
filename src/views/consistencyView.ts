@@ -1,5 +1,6 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
+import { aiCtx } from '../i18n/aiPrompts'
 import type MaziPlugin from '../main'
 import type { Issue, Severity } from '../consistencyChecker'
 import {
@@ -204,14 +205,14 @@ export class ConsistencyView extends ItemView {
         `issue-count: ${issues.length}`,
         '---',
         '',
-        `# 一致性分析报告 · ${now.toLocaleString('zh-CN')}`,
+        `# ${aiCtx('reportTitle', { time: now.toLocaleString('zh-CN') })}`,
         '',
-        '> 本报告由 AI 语义分析生成，结论为推测性判断，需人工核对。',
-        `> 模型：${s.aiModel || '未记录'} · 上下文字数：约 ${contextChars}`,
+        aiCtx('reportDisclaimer'),
+        aiCtx('reportModel', { model: s.aiModel || aiCtx('reportUnrecorded'), chars: contextChars }),
         ''
       ]
       if (!issues.length) {
-        lines.push('未发现明显的语义层问题。', '')
+        lines.push(aiCtx('reportNoIssues'), '')
       } else {
         const byType = new Map<string, Issue[]>()
         for (const issue of issues) {
@@ -219,11 +220,11 @@ export class ConsistencyView extends ItemView {
           byType.get(issue.type)!.push(issue)
         }
         for (const [type, group] of byType) {
-          lines.push(`## ${type}（${group.length} 项）`, '')
+          lines.push(aiCtx('reportIssueGroup', { type, n: group.length }), '')
           for (const issue of group) {
             lines.push(`- **[${SEVERITY_LABEL[issue.severity]}]** ${issue.message}`)
-            if (issue.filePath) lines.push(`  - 位置：${issue.filePath}`)
-            if (issue.detail) lines.push(`  - 依据：${issue.detail}`)
+            if (issue.filePath) lines.push(aiCtx('reportLocation') + issue.filePath)
+            if (issue.detail) lines.push(aiCtx('reportEvidence') + issue.detail)
           }
           lines.push('')
         }

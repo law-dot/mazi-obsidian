@@ -2,6 +2,7 @@ import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
 import { t, type LanguagePreference } from './i18n'
+import { aiText } from './i18n/aiPrompts'
 import { chatComplete, isLocalEndpoint } from './aiClient'
 import { ensureMemoryFile } from './aiMemoryStore'
 import { ProjectWizardModal } from './ui/projectWizardModal'
@@ -1049,8 +1050,8 @@ export class MaziSettingTab extends PluginSettingTab {
               },
               key,
               [
-                { role: 'system', content: '只回答 OK。' },
-                { role: 'user', content: '连接测试' }
+                { role: 'system', content: aiText('只回答 OK。', 'Reply OK only.') },
+                { role: 'user', content: aiText('连接测试', 'Connection test') }
               ]
             )
             new Notice(t('s.ai.test.ok', { reply: reply.slice(0, 60) }))

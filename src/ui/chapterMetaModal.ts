@@ -42,10 +42,10 @@ export class ChapterMetaModal extends Modal {
 
     // 读现有 frontmatter（同时兼容中文 / 英文字段）
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
-    this.characters = asArr(fm[t('ui.chapterMeta.characters')] ?? fm.characters)
-    this.scenes = asArr(fm[t('ui.chapterMeta.scenes')] ?? fm.scenes)
-    this.items = asArr(fm[t('ui.chapterMeta.items')] ?? fm.items)
-    this.pov = String(fm[t('ui.chapterMeta.pov')] ?? fm.pov ?? '')
+    this.characters = asArr(fm['出场角色'] ?? fm.characters)
+    this.scenes = asArr(fm['涉及场景'] ?? fm.scenes)
+    this.items = asArr(fm['涉及物品'] ?? fm.items)
+    this.pov = String(fm['视角'] ?? fm.pov ?? '')
 
     // 候选列表
     const allCharacters = this.plugin.store?.list().map((c) => c.name) || []

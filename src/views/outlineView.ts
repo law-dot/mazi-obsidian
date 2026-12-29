@@ -56,6 +56,14 @@ import { VIEW_TYPE_OUTLINE_NOTE } from './outlineNoteView'
 
 export const VIEW_TYPE_OUTLINE = 'mazi-outline'
 
+/** 状态值落库固定中文，仅显示层随界面语言切换 */
+const STATUS_DISPLAY_KEYS: Record<string, string> = {
+  '未开始': 'm.status.notStarted',
+  '写中': 'm.status.writing',
+  '已完成': 'm.status.done'
+}
+const statusLabel = (s: string): string => t(STATUS_DISPLAY_KEYS[s] ?? s)
+
 /**
  * 章节大纲看板 = 章节正文的看板。
  * 每张卡对应一个正文文件；概要/情节/伏笔/状态集中存在该卷的「大纲.md」里，
@@ -271,7 +279,7 @@ export class OutlineView extends ItemView {
     stepSel.title = t('v.outline.chaptersPerRun')
     stepSel.setCssProps({ '--mazi-padding': '5px 6px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '4px', '--mazi-background': 'var(--interactive-normal)', '--mazi-color': 'var(--text-normal)', '--mazi-font-size': '12px' })
     stepSel.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-color', 'mazi-v-font-size')
-    for (const [value, text] of [['1', t('v.outline.chapters1')], ['5', t('v.outline.chapters5')], ['10', t('v.outline.chapters10')], ['all', '全部']]) {
+    for (const [value, text] of [['1', t('v.outline.chapters1')], ['5', t('v.outline.chapters5')], ['10', t('v.outline.chapters10')], ['all', t('m.filter.all')]]) {
       stepSel.createEl('option', { value, text })
     }
     stepSel.value = String(this.aiStep)
@@ -295,7 +303,7 @@ export class OutlineView extends ItemView {
     filterRow.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '4px', '--mazi-margin-left': 'auto' })
     filterRow.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-margin-left')
     for (const f of filters) {
-      const btn = filterRow.createEl('button', { text: f })
+      const btn = filterRow.createEl('button', { text: statusLabel(f) })
       btn.style.cssText = `padding:5px 10px;border:1px solid var(--background-modifier-border);border-radius:4px;background:${this.filterStatus === f ? 'var(--background-modifier-border-hover)' : 'var(--interactive-normal)'};color:var(--text-normal);cursor:pointer;font-size:13px;`
       btn.addEventListener('click', () => {
         this.filterStatus = f
@@ -487,7 +495,7 @@ export class OutlineView extends ItemView {
       '已完成': '#4a4'
     }
     const statusBadge = titleRow.createEl('span')
-    statusBadge.textContent = entry.status
+    statusBadge.textContent = statusLabel(entry.status)
     statusBadge.style.cssText = `font-size:11px;padding:2px 8px;border-radius:10px;background:${statusColor[entry.status] || 'var(--text-faint)'};color:var(--text-normal);flex-shrink:0;`
 
     const renameBtn = titleRow.createEl('button')
@@ -835,7 +843,7 @@ export class OutlineView extends ItemView {
 
     for (const s of OUTLINE_STATUSES) {
       const item = menu.createDiv()
-      item.textContent = s
+      item.textContent = statusLabel(s)
       item.setCssProps({ '--mazi-padding': '6px 16px', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-cursor': 'pointer' })
       item.addClass('mazi-v-padding', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-cursor')
       if (s === entry.status) {

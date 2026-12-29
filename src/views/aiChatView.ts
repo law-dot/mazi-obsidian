@@ -841,7 +841,7 @@ export class AiChatView extends ItemView {
     // 乐观显示：先加进内存，请求失败再撤回；md 只在成功后一次写入
     session.messages.push({ role: 'user', content: text })
     const newTitle =
-      session.title === '新对话' || session.title === '新话题'
+      session.title === '新对话' || session.title === '新话题' || session.title === t('v.ai.newTopic')
         ? text.replace(/\s+/g, ' ').slice(0, 18) || t('v.ai.newTopic')
         : undefined
     if (newTitle) session.title = newTitle
@@ -924,7 +924,7 @@ export class AiChatView extends ItemView {
         try {
           dataBlock = await buildDocumentContext(this.plugin, lockedPath)
         } catch {
-          dataBlock = '=== 当前文档 ===\n（读取失败，请点「换文档」重试。）'
+          dataBlock = t('m.ai.docReadFail')
         }
       } else if (scope === 'web') {
         // 互联网：全局索引只作对照背景，外部资料由插件检索后注入

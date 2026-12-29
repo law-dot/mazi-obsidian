@@ -1,4 +1,5 @@
 import { App, Plugin, TAbstractFile } from 'obsidian'
+import { t } from './i18n'
 import type {
   ChapterStatsService,
   ChapterStatsSnapshot
@@ -49,7 +50,7 @@ function isElementLike(value: unknown): value is HTMLElement {
 }
 
 function formatWords(words: number): string {
-  return `${words.toLocaleString()} 字`
+  return t('m.badge.words', { n: words.toLocaleString() })
 }
 
 export class ExplorerWordCountBadge {
@@ -343,9 +344,15 @@ export class ExplorerWordCountBadge {
         } else {
           const stat = snapshot.folders.get(target.path)
           if (!stat || stat.chapters === 0) continue
-          label = `${stat.chapters} 章 · ${formatWords(stat.words)}`
+          label = t('m.badge.chaptersWords', {
+            chapters: stat.chapters,
+            words: formatWords(stat.words)
+          })
           if (target.path === root) {
-            label = `共 ${stat.chapters} 章 · ${formatWords(stat.words)}`
+            label = t('m.badge.totalChaptersWords', {
+              chapters: stat.chapters,
+              words: formatWords(stat.words)
+            })
           }
         }
         target.el.setAttribute(ATTR, label)

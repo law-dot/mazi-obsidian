@@ -14,6 +14,13 @@ const STATUS_COLORS: Record<string, string> = {
   进行中: '#F6BD16',
   未开始: '#E8684A'
 }
+/** 状态值落库固定中文，仅显示层随界面语言切换 */
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  已发生: 'ui.event.status.happened',
+  进行中: 'ui.event.status.ongoing',
+  未开始: 'ui.event.status.notStarted'
+}
+const statusLabel = (s: string): string => t(STATUS_LABEL_KEYS[s] ?? s)
 
 export class EventView extends ItemView {
   plugin: MaziPlugin
@@ -101,7 +108,7 @@ export class EventView extends ItemView {
     const counts = { '已发生': 0, '进行中': 0, '未开始': 0 }
     for (const e of this.entries) counts[e.status]++
     for (const [s, c] of Object.entries(counts)) {
-      this.statusFilter.createEl('option', { value: s, text: `${s} (${c})` })
+      this.statusFilter.createEl('option', { value: s, text: `${statusLabel(s)} (${c})` })
     }
     this.statusFilter.addEventListener('change', () => this.renderEntries())
 
@@ -248,7 +255,7 @@ export class EventView extends ItemView {
     const name = head.createEl('strong', { text: entry.name })
     name.setCssProps({ '--mazi-font-size': '14px' })
     name.addClass('mazi-v-font-size')
-    const statusTag = head.createEl('span', { text: entry.status })
+    const statusTag = head.createEl('span', { text: statusLabel(entry.status) })
     statusTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;`
     const spacer = head.createDiv()
     spacer.setCssProps({ '--mazi-flex': '1' })
@@ -335,7 +342,7 @@ export class EventView extends ItemView {
     dateBar.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     dateBar.createDiv().style.cssText = `width:8px;height:8px;border-radius:50%;background:${color};`
     dateBar.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: entry.date || t('v.common.unmarked') }).setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-faint)' })
-    dateBar.createEl('span', { text: entry.status }).style.cssText = `font-size:11px;color:${color};margin-left:auto;`
+    dateBar.createEl('span', { text: statusLabel(entry.status) }).style.cssText = `font-size:11px;color:${color};margin-left:auto;`
 
     card.createEl('strong', { cls: 'mazi-v-font-size', text: entry.name }).setCssProps({ '--mazi-font-size': '14px' })
     if (entry.summary) {

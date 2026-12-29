@@ -806,7 +806,7 @@ export class ChapterTreeView extends ItemView {
 
     // 字数
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-    const field = this.plugin.data.settings.wordCountField || t('common.words')
+    const field = this.plugin.data.settings.wordCountField || '字数'
     const storedWc = fm?.[field] as number | undefined
 
     const wcEl = row.createDiv()
@@ -1201,9 +1201,9 @@ export class ChapterTreeView extends ItemView {
           await this.app.fileManager.processFrontMatter(file, (fm) => {
             // 「章节」字段与批量转章节 / 示例数据统一，导出时优先取纯标题
             fm['章节'] = strippedTitle
-            fm[t('common.characters')] = draft.characters
-            fm[t('common.scenes')] = draft.scenes
-            fm[t('common.items')] = draft.items
+            fm['出场角色'] = draft.characters
+            fm['涉及场景'] = draft.scenes
+            fm['涉及物品'] = draft.items
             fm['视角'] = draft.pov
           })
         } catch (fmErr) {

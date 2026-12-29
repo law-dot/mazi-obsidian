@@ -1,4 +1,4 @@
-import { getLanguage as getObsidianLanguage, Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
+import { getLanguage as getObsidianLanguage, Menu, Notice, Plugin, setTooltip, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { getLanguage as getUiLanguage, resolveLanguagePreference, setLanguage, t } from './i18n'
 import { AiChatStore } from './aiChatStore'
@@ -142,6 +142,54 @@ const VIEW_LABELS: Record<string, string> = {
 }
 const viewLabel = (type: string): string => t(VIEW_LABELS[type] ?? type)
 
+/** 命令 id → 文案 key：切语言时同步命令面板已注册命令的显示名 */
+const COMMAND_NAME_KEYS: Record<string, string> = {
+  'record-writing-snapshot': 'm.cmd.recordSnapshot',
+  'clean-orphan-snapshots': 'm.cmd.cleanOrphanSnapshots',
+  'open-inspiration': 'm.cmd.openInspiration',
+  'quick-inspiration': 'm.cmd.quickInspiration',
+  'view-chapter-snapshots': 'm.cmd.viewChapterSnapshots',
+  'manual-chapter-snapshot': 'm.cmd.manualChapterSnapshot',
+  'open-snippets': 'm.cmd.manageSnippets',
+  'scan-links': 'm.cmd.scanLinks',
+  'open-consistency': 'm.cmd.openConsistency',
+  'open-beat-sheet': 'm.cmd.openBeatSheet',
+  'open-recycle-bin': 'm.cmd.openRecycleBin',
+  'open-ai-chat': 'm.cmd.openAiChat',
+  'open-ai-memory': 'm.cmd.openAiMemory',
+  'export-current-volume': 'm.cmd.exportVolume',
+  'export-whole-book': 'm.cmd.exportBook',
+  'open-map-view': 'm.cmd.openMap',
+  'open-home': 'm.cmd.openHome',
+  'nav-back': 'm.cmd.navBack',
+  'nav-forward': 'm.cmd.navForward',
+  'new-character': 'm.cmd.newCharacter',
+  'open-character-cards': 'm.cmd.openCards',
+  'open-relationship-graph': 'm.cmd.openGraph',
+  'open-timeline': 'm.cmd.openTimeline',
+  'open-foreshadowing': 'm.cmd.openForeshadowing',
+  'open-snowflake-tree': 'm.cmd.openSnowflakeTree',
+  'generate-snowflake-skeleton': 'm.cmd.generateSnowflakeSkeleton',
+  'open-chapter-tree': 'm.cmd.openChapterTree',
+  'open-outline': 'm.cmd.openOutline',
+  'open-outline-note': 'm.cmd.openOutlineNote',
+  'migrate-to-volume-outlines': 'm.cmd.migrateVolumeOutlines',
+  'migrate-snowflake-board': 'm.cmd.migrateSnowflakeBoard',
+  'repair-snowflake-block-ids': 'm.cmd.repairSnowflakeIds',
+  'open-dictionary': 'm.cmd.openDictionary',
+  'open-org-chart': 'm.cmd.openOrgChart',
+  'open-event': 'm.cmd.openEvent',
+  'open-scene': 'm.cmd.openScene',
+  'open-item': 'm.cmd.openItem',
+  'open-character-state': 'm.cmd.openCharacterState',
+  'open-chapter-meta': 'm.cmd.openChapterMeta',
+  'edit-current-chapter-meta': 'm.cmd.editChapterMeta',
+  'open-system-readme': 'm.cmd.openSystemReadme',
+  'refresh-system-readme': 'm.cmd.refreshSystemReadme',
+  'init-project': 'm.cmd.initProject',
+  'reset-project': 'm.cmd.resetProject'
+}
+
 /** 这些设置项都是 vault 内路径，读写时统一规范化，避免尾部斜杠导致匹配失效 */
 const PATH_SETTING_KEYS = [
   'characterFolder', 'timelineFile', 'foreshadowingFile', 'snowflakeFile',
@@ -200,6 +248,7 @@ export interface PluginData {
 }
 
 export default class MaziPlugin extends Plugin {
+  private ribbonEl: HTMLElement | null = null
   data: PluginData = {
     settings: { ...DEFAULT_SETTINGS },
     positions: {},
@@ -500,7 +549,7 @@ export default class MaziPlugin extends Plugin {
         if (this.warnedSystemFiles.has(file.path)) return
         this.warnedSystemFiles.add(file.path)
         new Notice(
-          '这是码字助手的系统数据文件，内部含 JSON 数据块，请勿手动编辑。请通过插件面板修改。',
+          t('m.msg.systemFile'),
           8000
         )
       })
@@ -690,11 +739,11 @@ export default class MaziPlugin extends Plugin {
     // 手动命令：立即记录码字快照
     this.addCommand({
       id: 'record-writing-snapshot',
-      name: '立即记录码字快照',
+      name: t('m.cmd.recordSnapshot'),
       callback: () => {
         void (async () => {
           await this.recordSnapshot()
-          new Notice('快照已记录')
+          new Notice(t('m.msg.snapshotRecorded'))
         })()
       }
     })
@@ -702,14 +751,14 @@ export default class MaziPlugin extends Plugin {
     // 清理孤儿快照目录：只列出并确认，绝不自动删用户的历史版本
     this.addCommand({
       id: 'clean-orphan-snapshots',
-      name: '清理孤儿快照文件夹',
+      name: t('m.cmd.cleanOrphanSnapshots'),
       callback: () => void this.cleanOrphanSnapshots()
     })
 
     // 灵感速记：打开面板
     this.addCommand({
       id: 'open-inspiration',
-      name: '打开灵感速记',
+      name: t('m.cmd.openInspiration'),
       // 走统一的 activateView：已有同面板则激活复用，不重复开新标签
       callback: () => void this.activateView(VIEW_TYPE_INSPIRATION, 'right')
     })
@@ -717,11 +766,11 @@ export default class MaziPlugin extends Plugin {
     // 灵感速记：快速记录（弹窗，可绑全局快捷键）
     this.addCommand({
       id: 'quick-inspiration',
-      name: '记录灵感',
+      name: t('m.cmd.quickInspiration'),
       callback: () => {
         new InspirationModal(this.app, null, ({ content, tags }) => {
           void this.inspirationStore!.add(content, tags).then(() => {
-            new Notice('灵感已记录')
+            new Notice(t('m.msg.inspirationRecorded'))
           })
         }).open()
       }
@@ -730,16 +779,16 @@ export default class MaziPlugin extends Plugin {
     // 章节版本快照：查看当前章节历史
     this.addCommand({
       id: 'view-chapter-snapshots',
-      name: '查看当前章节历史版本',
+      name: t('m.cmd.viewChapterSnapshots'),
       callback: () => {
         const file = this.app.workspace.getActiveFile()
         if (!file) {
-          new Notice('没有打开的文件')
+          new Notice(t('m.msg.noActiveFile'))
           return
         }
         const root = this.chapterRootPath()
         if (!file.path.startsWith(root + '/')) {
-          new Notice('当前文件不在正文章节目录下')
+          new Notice(t('m.msg.notInChapterRoot'))
           return
         }
         new SnapshotModal(this.app, this, file).open()
@@ -749,18 +798,18 @@ export default class MaziPlugin extends Plugin {
     // 章节版本快照：手动给当前章节打一次快照
     this.addCommand({
       id: 'manual-chapter-snapshot',
-      name: '手动保存当前章节快照',
+      name: t('m.cmd.manualChapterSnapshot'),
       callback: () => {
         void (async () => {
           const file = this.app.workspace.getActiveFile()
           if (!file) return
           const root = this.chapterRootPath()
           if (!file.path.startsWith(root + '/')) {
-            new Notice('当前文件不在正文章节目录下')
+            new Notice(t('m.msg.notInChapterRoot'))
             return
           }
           const ok = await this.snapshotStore!.snapshot(file)
-          new Notice(ok ? '快照已保存' : '内容与最新快照相同，已跳过')
+          new Notice(ok ? t('m.msg.snapshotSaved') : t('m.msg.snapshotUnchanged'))
         })()
       }
     })
@@ -777,12 +826,12 @@ export default class MaziPlugin extends Plugin {
         if (selected) {
           menu.addItem((item) => {
             item
-              .setTitle('加入补全')
+              .setTitle(t('m.msg.addToSnippets'))
               .setIcon('sparkles')
               .onClick(() => {
                 void (async () => {
                   const added = await this.snippetStore.add(selected)
-                  new Notice(added ? '已加入补全' : '这条常用语已存在')
+                  new Notice(added ? t('m.msg.snippetAdded') : t('m.msg.snippetExists'))
                   this.refreshCompletionIndex()
                 })()
               })
@@ -791,7 +840,7 @@ export default class MaziPlugin extends Plugin {
 
         menu.addItem((item) => {
           item
-            .setTitle('查看历史版本')
+            .setTitle(t('m.msg.viewHistory'))
             .setIcon('history')
             .onClick(() => {
               new SnapshotModal(this.app, this, file).open()
@@ -799,11 +848,11 @@ export default class MaziPlugin extends Plugin {
         })
         menu.addItem((item) => {
           item
-            .setTitle('保存版本快照')
+            .setTitle(t('m.msg.saveSnapshot'))
             .setIcon('save')
             .onClick(() => {
               void this.snapshotStore!.snapshot(file).then((ok) => {
-                new Notice(ok ? '快照已保存' : '内容与最新快照相同，已跳过')
+                new Notice(ok ? t('m.msg.snapshotSaved') : t('m.msg.snapshotUnchanged'))
               })
             })
         })
@@ -813,7 +862,7 @@ export default class MaziPlugin extends Plugin {
     // 常用语补全库：管理入口
     this.addCommand({
       id: 'open-snippets',
-      name: '管理常用语补全',
+      name: t('m.cmd.manageSnippets'),
       callback: () => {
         new SnippetManagerModal(this.app, this).open()
       }
@@ -822,7 +871,7 @@ export default class MaziPlugin extends Plugin {
     // 把正文中已登记的角色/场景/物品名转成链接
     this.addCommand({
       id: 'scan-links',
-      name: '扫描正文并转成链接',
+      name: t('m.cmd.scanLinks'),
       callback: () => {
         new LinkScanModal(this.app, this).open()
       }
@@ -831,40 +880,40 @@ export default class MaziPlugin extends Plugin {
     // 一致性检查：打开面板
     this.addCommand({
       id: 'open-consistency',
-      name: '打开一致性检查',
+      name: t('m.cmd.openConsistency'),
       callback: () => void this.activateView(VIEW_TYPE_CONSISTENCY, 'right')
     })
 
     // 故事节拍表：打开面板
     this.addCommand({
       id: 'open-beat-sheet',
-      name: '打开故事节拍表',
+      name: t('m.cmd.openBeatSheet'),
       callback: () => void this.activateView(VIEW_TYPE_BEAT_SHEET, 'right')
     })
 
     // 章节回收站：打开面板
     this.addCommand({
       id: 'open-recycle-bin',
-      name: '打开章节回收站',
+      name: t('m.cmd.openRecycleBin'),
       callback: () => void this.activateView(VIEW_TYPE_RECYCLE_BIN, 'right')
     })
 
     // AI 助手（1.1.0 接入验证）：打开纯对话面板
     this.addCommand({
       id: 'open-ai-chat',
-      name: '打开 AI 助手',
+      name: t('m.cmd.openAiChat'),
       callback: () => void this.activateView(VIEW_TYPE_AI_CHAT, 'right')
     })
 
     // v1.6.0：打开（必要时创建）项目记忆文件
     this.addCommand({
       id: 'open-ai-memory',
-      name: '打开 AI 记忆文件',
+      name: t('m.cmd.openAiMemory'),
       callback: () => {
         void (async () => {
           const file = await ensureMemoryFile(this)
           if (!file) {
-            new Notice('记忆文件创建失败，请检查设置里的路径')
+            new Notice(t('m.msg.memoryFail'))
             return
           }
           await this.app.workspace.getLeaf(false).openFile(file)
@@ -875,7 +924,7 @@ export default class MaziPlugin extends Plugin {
     // 导出当前卷（基于当前激活的章节文件所在卷）
     this.addCommand({
       id: 'export-current-volume',
-      name: '导出当前卷',
+      name: t('m.cmd.exportVolume'),
       callback: () => {
         void (async () => {
           const active = this.app.workspace.getActiveFile()
@@ -895,14 +944,14 @@ export default class MaziPlugin extends Plugin {
                 )
                 this.notifyExportDone(
                   output,
-                  `导出成功：${vol} · ${r.chapterCount} 章 · ${r.wordCount} 字`
+                  t('m.export.ok', { vol, chapters: r.chapterCount, words: r.wordCount })
                 )
               } catch (err) {
-                new Notice(`导出失败：${(err as Error).message}`)
+                new Notice(t('m.export.fail', { msg: (err as Error).message }))
               }
             }
           } else {
-            new Notice('请先打开某卷下的章节文件，或用章节树右键导出')
+            new Notice(t('m.export.noActiveChapter'))
           }
         })()
       }
@@ -911,14 +960,14 @@ export default class MaziPlugin extends Plugin {
     // 导出全书
     this.addCommand({
       id: 'export-whole-book',
-      name: '导出全书为单个 txt',
+      name: t('m.cmd.exportBook'),
       callback: () => void this.exportWholeBook()
     })
 
     // 打开地图面板
     this.addCommand({
       id: 'open-map-view',
-      name: '打开地图面板',
+      name: t('m.cmd.openMap'),
       callback: () => {
         void this.activateView(VIEW_TYPE_MAP, 'right')
       }
@@ -928,19 +977,19 @@ export default class MaziPlugin extends Plugin {
     this.later(() => void this.refreshAllWordCounts(), 3000)
 
     // 左侧羽毛图标：直接打开写作首页（首页里有「全部功能」进入菜单）
-    this.addRibbonIcon('feather', '码字助手 · 写作首页', () => {
+    this.ribbonEl = this.addRibbonIcon('feather', t('m.ribbon.home'), () => {
       void this.activateView(VIEW_TYPE_HOME)
     })
 
     this.addCommand({
       id: 'open-home',
-      name: '打开写作首页',
+      name: t('m.cmd.openHome'),
       callback: () => void this.activateView(VIEW_TYPE_HOME)
     })
 
     this.addCommand({
       id: 'nav-back',
-      name: '返回上一处面板',
+      name: t('m.cmd.navBack'),
       checkCallback: (checking) => {
         const can = this.navHistory.canBack()
         if (!checking && can) void this.goBack()
@@ -949,7 +998,7 @@ export default class MaziPlugin extends Plugin {
     })
     this.addCommand({
       id: 'nav-forward',
-      name: '前进到下一处面板',
+      name: t('m.cmd.navForward'),
       checkCallback: (checking) => {
         const can = this.navHistory.canForward()
         if (!checking && can) void this.goForward()
@@ -959,57 +1008,57 @@ export default class MaziPlugin extends Plugin {
 
     this.addCommand({
       id: 'new-character',
-      name: '新建角色',
+      name: t('m.cmd.newCharacter'),
       callback: () => this.openCharacter(null)
     })
     this.addCommand({
       id: 'open-character-cards',
-      name: '打开角色卡片',
+      name: t('m.cmd.openCards'),
       callback: () => void this.activateView(VIEW_TYPE_CARDS)
     })
     this.addCommand({
       id: 'open-relationship-graph',
-      name: '打开关系图谱',
+      name: t('m.cmd.openGraph'),
       callback: () => void this.activateView(VIEW_TYPE_GRAPH)
     })
     this.addCommand({
       id: 'open-timeline',
-      name: '打开时间线',
+      name: t('m.cmd.openTimeline'),
       callback: () => void this.activateView(VIEW_TYPE_TIMELINE)
     })
     this.addCommand({
       id: 'open-foreshadowing',
-      name: '打开伏笔面板',
+      name: t('m.cmd.openForeshadowing'),
       callback: () => void this.activateView(VIEW_TYPE_FORESHADOWING, 'right')
     })
     this.addCommand({
       id: 'open-snowflake-tree',
-      name: '打开雪花写作（四向树）',
+      name: t('m.cmd.openSnowflakeTree'),
       callback: () => void this.activateView(VIEW_TYPE_SNOWFLAKE_TREE)
     })
     this.addCommand({
       id: 'generate-snowflake-skeleton',
-      name: '生成雪花十步骨架',
+      name: t('m.cmd.generateSnowflakeSkeleton'),
       callback: () => void this.generateSnowflakeSkeleton()
     })
     this.addCommand({
       id: 'open-chapter-tree',
-      name: '打开章节树',
+      name: t('m.cmd.openChapterTree'),
       callback: () => void this.activateView(VIEW_TYPE_CHAPTER_TREE)
     })
     this.addCommand({
       id: 'open-outline',
-      name: '打开章节大纲',
+      name: t('m.cmd.openOutline'),
       callback: () => void this.activateView(VIEW_TYPE_OUTLINE)
     })
     this.addCommand({
       id: 'open-outline-note',
-      name: '打开大纲笔记（幕布式）',
+      name: t('m.cmd.openOutlineNote'),
       callback: () => void this.activateView(VIEW_TYPE_OUTLINE_NOTE)
     })
     this.addCommand({
       id: 'migrate-to-volume-outlines',
-      name: '把设定从正文搬到各卷「大纲.md」（一次性）',
+      name: t('m.cmd.migrateVolumeOutlines'),
       callback: () => {
         void (async () => {
           const outlineRoot = this.data.settings.outlineRoot || '小说/01-大纲'
@@ -1024,15 +1073,13 @@ export default class MaziPlugin extends Plugin {
           if (!(await hasAnythingToMigrate(this.app, chapterRoot, outlineRoot))) {
             new Notice(
               moved.moved > 0
-                ? `已把 ${moved.moved} 份卷大纲搬到「大纲目录」；没有需要迁移的正文设定`
-                : '没有需要迁移的大纲内容'
+                ? t('m.outline.relocatedNone', { n: moved.moved })
+                : t('m.outline.nothingToMigrate')
             )
             return
           }
           const ok = confirm(
-            '将把每章正文里的「章节设定」搬到「大纲目录」下各卷的「大纲.md」，正文里只保留正文与一条卷大纲入口；' +
-            '旧版独立大纲文件也会一并并入后删除。\n\n' +
-            '卷大纲已有内容的章节会跳过并保留正文区块，找不到正文的旧文件也会保留。建议先备份，是否继续？'
+            t('m.outline.migrateConfirm')
           )
           if (!ok) return
           const result = await migrateToVolumeOutlines(this.app, chapterRoot, outlineRoot)
@@ -1046,13 +1093,11 @@ export default class MaziPlugin extends Plugin {
     })
     this.addCommand({
       id: 'migrate-snowflake-board',
-      name: '迁移雪花数据到单文件块结构（一次性）',
+      name: t('m.cmd.migrateSnowflakeBoard'),
       callback: () => {
         void (async () => {
           const ok = confirm(
-            '将把旧雪花节点（每个节点一个 md 手稿）复制到单文件块结构：' +
-            '每张卡成为「雪花.md」里的一个块，保留父子关系与画布坐标。\n\n' +
-            '旧手稿与 .canvas 都不会删除，确认后可自行清理。是否继续？'
+            t('m.snow.migrateConfirm')
           )
           if (ok) await this.migrateSnowflakeBoardV2(true)
         })()
@@ -1060,65 +1105,65 @@ export default class MaziPlugin extends Plugin {
     })
     this.addCommand({
       id: 'repair-snowflake-block-ids',
-      name: '修复雪花块 ID（手动删改块后）',
+      name: t('m.cmd.repairSnowflakeIds'),
       callback: () => {
         void (async () => {
           const result = await this.snowflakeBoardStore.repairOrphans()
           new Notice(
             result.reattached + result.dropped === 0
-              ? '没有需要修复的雪花块 ID'
-              : `雪花块 ID 修复完成：回填 ${result.reattached} 个，清理失联记录 ${result.dropped} 个`
+              ? t('m.snow.noIdsToRepair')
+              : t('m.snow.repairDone', { reattached: result.reattached, dropped: result.dropped })
           )
         })()
       }
     })
     this.addCommand({
       id: 'open-dictionary',
-      name: '打开设定/词条',
+      name: t('m.cmd.openDictionary'),
       callback: () => void this.activateView(VIEW_TYPE_DICTIONARY)
     })
     this.addCommand({
       id: 'open-org-chart',
-      name: '打开组织架构看板',
+      name: t('m.cmd.openOrgChart'),
       callback: () => void this.activateView(VIEW_TYPE_ORG_CHART)
     })
     this.addCommand({
       id: 'open-event',
-      name: '打开事件面板',
+      name: t('m.cmd.openEvent'),
       callback: () => void this.activateView(VIEW_TYPE_EVENT)
     })
     this.addCommand({
       id: 'open-scene',
-      name: '打开场景面板',
+      name: t('m.cmd.openScene'),
       callback: () => void this.activateView(VIEW_TYPE_SCENE)
     })
     this.addCommand({
       id: 'open-item',
-      name: '打开物品面板',
+      name: t('m.cmd.openItem'),
       callback: () => void this.activateView(VIEW_TYPE_ITEM)
     })
     this.addCommand({
       id: 'open-character-state',
-      name: '打开角色状态时间线',
+      name: t('m.cmd.openCharacterState'),
       callback: () => void this.activateView(VIEW_TYPE_CHARACTER_STATE)
     })
     this.addCommand({
       id: 'open-chapter-meta',
-      name: '打开章节元数据总览',
+      name: t('m.cmd.openChapterMeta'),
       callback: () => void this.activateView(VIEW_TYPE_CHAPTER_META)
     })
     this.addCommand({
       id: 'edit-current-chapter-meta',
-      name: '编辑当前章节元数据',
+      name: t('m.cmd.editChapterMeta'),
       callback: () => {
         const file = this.app.workspace.getActiveFile()
         if (!file) {
-          new Notice('当前没有打开的文件')
+          new Notice(t('m.msg.noActiveFile'))
           return
         }
         const root = this.chapterRootPath()
         if (!file.path.startsWith(root + '/')) {
-          new Notice(`当前文件不在章节目录（${root}）下`)
+          new Notice(t('m.msg.notInChapterDir', { root }))
           return
         }
         new ChapterMetaModal(this.app, this, file).open()
@@ -1127,19 +1172,19 @@ export default class MaziPlugin extends Plugin {
 
     this.addCommand({
       id: 'open-system-readme',
-      name: '打开使用说明',
+      name: t('m.cmd.openSystemReadme'),
       callback: () => void this.projectService.openSystemReadme()
     })
 
     this.addCommand({
       id: 'refresh-system-readme',
-      name: '重新生成使用说明',
+      name: t('m.cmd.refreshSystemReadme'),
       callback: () => {
         void this.projectService.writeSystemReadme(true).then((r) => {
           new Notice(
             r === 'skipped'
-              ? '未生成使用说明：请先运行初始化向导'
-              : '使用说明已更新为最新版',
+              ? t('m.msg.readmeNotGenerated')
+              : t('m.msg.readmeUpdated'),
             5000
           )
         })
@@ -1148,13 +1193,13 @@ export default class MaziPlugin extends Plugin {
 
     this.addCommand({
       id: 'init-project',
-      name: '初始化 / 修改写作项目',
+      name: t('m.cmd.initProject'),
       callback: () => new ProjectWizardModal(this.app, this).open()
     })
 
     this.addCommand({
       id: 'reset-project',
-      name: '清空项目并重新初始化',
+      name: t('m.cmd.resetProject'),
       callback: () => new ResetProjectModal(this.app, this).open()
     })
 
@@ -1176,9 +1221,29 @@ export default class MaziPlugin extends Plugin {
     if (changed && redrawOnChange) {
       this.refreshViews()
       this.refreshHeaderNav()
+      this.writingContextBar?.schedule()
+      this.syncCommandNames()
       this.settingTab?.display()
     }
     return changed
+  }
+
+  /** Obsidian 不会自动重绘命令名与功能图标提示，切语言时手动同步 */
+  private syncCommandNames(): void {
+    const appCommands = (this.app as unknown as { commands?: unknown }).commands
+    if (appCommands && typeof appCommands === 'object') {
+      const registry = (appCommands as { commands?: unknown }).commands
+      if (registry && typeof registry === 'object') {
+        const map = registry as Record<string, unknown>
+        for (const [id, key] of Object.entries(COMMAND_NAME_KEYS)) {
+          const cmd = map[`${this.manifest.id}:${id}`]
+          if (cmd && typeof cmd === 'object' && 'name' in cmd) {
+            ;(cmd as { name: unknown }).name = t(key)
+          }
+        }
+      }
+    }
+    if (this.ribbonEl) setTooltip(this.ribbonEl, t('m.ribbon.home'), { placement: 'right' })
   }
 
   /** 基线代数：重建期间若结构变化，丢弃这次结果重新来过 */
@@ -1278,7 +1343,7 @@ export default class MaziPlugin extends Plugin {
     }).filter((f) => this.isChapterPath(f.path))
     const orphans = await this.snapshotStore.findOrphanDirs(files)
     if (orphans.length === 0) {
-      new Notice('没有发现孤儿快照文件夹')
+      new Notice(t('m.snap.noOrphans'))
       return
     }
     const preview = orphans
@@ -1286,9 +1351,7 @@ export default class MaziPlugin extends Plugin {
       .map((p) => p.split('/').pop())
       .join('\n')
     const ok = confirm(
-      `发现 ${orphans.length} 个孤儿快照文件夹（对应章节已删除或改名）：\n${preview}${
-        orphans.length > 8 ? '\n…' : ''
-      }\n\n里面是旧版本备份，删除后无法恢复。确定清理吗？`
+      t('m.snap.orphanConfirm', { n: orphans.length, preview, more: orphans.length > 8 ? '\n…' : '' })
     )
     if (!ok) return
     let removed = 0
@@ -1296,7 +1359,7 @@ export default class MaziPlugin extends Plugin {
       await this.snapshotStore.removeSnapshotDir(dir)
       removed++
     }
-    new Notice(`已清理 ${removed} 个孤儿快照文件夹`)
+    new Notice(t('m.snap.orphanCleaned', { n: removed }))
   }
 
   /** 编辑器实时快照：当前章用 editor.getValue()，其余章复用字数基线，只读当前章 */
@@ -1356,9 +1419,7 @@ export default class MaziPlugin extends Plugin {
     const projectName = this.data.settings.projectName?.trim() || ''
     if (!projectName || projectName === '示例项目') {
       const ok = confirm(
-        '当前书名仍是默认的「示例项目」，导出的书名会直接用它。\n' +
-          '想换书名请先在插件设置里修改「项目名」，再重新导出。\n\n' +
-          '仍要继续导出吗？'
+        t('m.export.defaultConfirm')
       )
       if (!ok) return
     }
@@ -1372,12 +1433,12 @@ export default class MaziPlugin extends Plugin {
       this.notifyExportDone(
         output,
         r.chapterCount === 0
-          ? `导出完成，但没有找到章节：${chapterRoot}`
-          : `全书导出成功：${r.volumeCount} 卷 · ${r.chapterCount} 章 · ${r.wordCount} 字`,
+          ? t('m.export.noChapters', { root: chapterRoot })
+          : t('m.export.bookOk', { volumes: r.volumeCount, chapters: r.chapterCount, words: r.wordCount }),
         r.chapterCount === 0
       )
     } catch (err) {
-      new Notice(`导出失败：${(err as Error).message}`, 8000)
+      new Notice(t('m.export.fail', { msg: (err as Error).message }), 8000)
     }
   }
 
@@ -1606,7 +1667,7 @@ export default class MaziPlugin extends Plugin {
       leaf = this.app.workspace.getLeaf('tab')
     }
     if (!leaf) {
-      new Notice('无法创建面板')
+      new Notice(t('m.msg.cannotCreateLeaf'))
       return
     }
     await leaf.setViewState({ type, active: true })
@@ -1685,14 +1746,14 @@ export default class MaziPlugin extends Plugin {
         nav.createEl('span', { cls: 'mazi-nav-crumb', text: crumb })
         if (prev) {
           back.disabled = false
-          back.title = `返回：${prev.label}\n路径：${crumb}`
+          back.title = t('m.nav.backTooltip', { label: prev.label, crumb })
           back.addEventListener('click', (ev) => {
             ev.stopPropagation()
             void this.goBackFrom(type)
           })
         } else {
           back.disabled = true
-          back.title = '已经是最早的面板'
+          back.title = t('m.nav.earliest')
         }
       }
     }
@@ -1750,10 +1811,10 @@ export default class MaziPlugin extends Plugin {
       const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
       if (this.app.vault.getAbstractFileByPath(newPath)) return // 重名则跳过，不打断写作
       await this.app.vault.rename(file, newPath)
-      new Notice(`标题已同步到章节名：${newName}`)
+      new Notice(t('m.msg.titleSynced', { name: newName }))
     } catch (err) {
       // 联动失败不打断写作，仅提示
-      new Notice(`标题联动失败：${(err as Error).message}`)
+      new Notice(t('m.msg.titleSyncFail', { msg: (err as Error).message }))
     }
   }
 
@@ -1798,7 +1859,7 @@ export default class MaziPlugin extends Plugin {
     if (this.warnedSystemFiles.has(key)) return
     this.warnedSystemFiles.add(key)
     new Notice(
-      '这是码字助手的系统数据目录，里面的文件由插件自动维护（含 JSON 数据块），请勿手动改动。请通过对应插件面板管理数据。',
+      t('m.msg.systemFolder'),
       8000
     )
   }
@@ -1836,7 +1897,7 @@ export default class MaziPlugin extends Plugin {
       this,
       file,
       undefined,
-      '这一章还没有填写基本信息。写正文前先补一下出场角色、场景和视角，底部状态栏就能随时看到本章上下文，后续做一致性检查也更准。现在填，之后随时可在章节树的「📋」里修改。'
+      t('m.msg.metaHint')
     ).open()
   }
 
@@ -1931,7 +1992,7 @@ export default class MaziPlugin extends Plugin {
 
         menu.addItem((item) => {
           item
-            .setTitle('移到回收站（码字助手）')
+            .setTitle(t('m.menu.moveToBin'))
             .setIcon('trash')
             .setSection('danger')
             .onClick(() => void this.moveChapterToBin(file))
@@ -1947,7 +2008,7 @@ export default class MaziPlugin extends Plugin {
    */
   async moveChapterToBin(file: TFile): Promise<void> {
     const ok = confirm(
-      `确定把章节「${file.basename}」移到回收站吗？\n文件会永久保留在回收站，随时可以恢复。`
+      t('m.confirm.moveToBin', { name: file.basename })
     )
     if (!ok) return
     try {
@@ -1957,10 +2018,10 @@ export default class MaziPlugin extends Plugin {
         console.warn('[mazi] 移除卷大纲段落失败（不影响移入回收站）', outlineErr)
       }
       await this.recycleBinStore!.moveToBin(file)
-      new Notice('已移入回收站（本卷大纲里的对应段落已移除）')
+      new Notice(t('m.msg.movedToBin'))
       this.refreshViews()
     } catch (err) {
-      new Notice(`移入回收站失败：${(err as Error).message}`)
+      new Notice(t('m.msg.moveToBinFail', { msg: (err as Error).message }))
     }
   }
 
@@ -1978,7 +2039,7 @@ export default class MaziPlugin extends Plugin {
       if (!(await hasSnowflakeToMigrate(this.app, structureFile, this.snowflakeBoardStore))) {
         if (!force) this.data.snowflakeBoardMigrated = true
         await this.savePluginData()
-        if (force) new Notice('没有需要迁移的雪花旧数据（新结构已有卡片或旧块不存在）')
+        if (force) new Notice(t('m.snow.noLegacyData'))
         return
       }
       const oldStore = new SnowflakeStore(
@@ -1988,20 +2049,18 @@ export default class MaziPlugin extends Plugin {
       )
       const result = await migrateSnowflakeBoard(this.app, oldStore, this.snowflakeBoardStore)
       if (result.skipped) {
-        if (force) new Notice('旧雪花结构里没有节点，已跳过迁移')
+        if (force) new Notice(t('m.snow.noLegacyNodes'))
         return
       }
       this.data.snowflakeBoardMigrated = true
       await this.savePluginData()
       new Notice(
-        `码字助手：已把 ${result.cards} 张雪花卡片搬到单文件块结构` +
-          (result.fallbackTitle > 0 ? `（${result.fallbackTitle} 张用文件名兜底标题）` : '') +
-          '，旧手稿与画布均保留未删除',
+        t('m.snow.migrated', { cards: result.cards, fallback: result.fallbackTitle > 0 ? t('m.snow.migratedFallback', { n: result.fallbackTitle }) : '' }),
         8000
       )
     } catch (err) {
       console.error('[mazi] 雪花 v2 迁移失败', err)
-      if (force) new Notice(`雪花迁移失败：${(err as Error).message}`)
+      if (force) new Notice(t('m.snow.migrateFail', { msg: (err as Error).message }))
     }
   }
 
@@ -2032,7 +2091,7 @@ export default class MaziPlugin extends Plugin {
       await this.savePluginData()
       if (created > 0) {
         new Notice(
-          `码字助手：已把 ${created} 段 AI 历史对话保存为库内 md，可直接搜索查看`,
+          t('m.ai.chatMigrated', { n: created }),
           8000
         )
       }
@@ -2133,7 +2192,7 @@ export default class MaziPlugin extends Plugin {
             if (content.length > back.length) {
               await this.app.vault.modify(existing, content)
               const verify = await this.app.vault.read(existing)
-              if (verify !== content) throw new Error(`覆写校验失败：${target}`)
+              if (verify !== content) throw new Error(t('m.ai.verifyOverwriteFail', { target }))
             }
           }
         } else {
@@ -2141,7 +2200,7 @@ export default class MaziPlugin extends Plugin {
           await ensureFolder(this.app, parent)
           const created = await this.app.vault.create(target, content)
           const back = await this.app.vault.read(created)
-          if (back !== content) throw new Error(`复制校验失败：${target}`)
+          if (back !== content) throw new Error(t('m.ai.verifyCopyFail', { target }))
         }
         moved.push(file)
       }
@@ -2163,12 +2222,12 @@ export default class MaziPlugin extends Plugin {
       await this.savePluginData()
 
       if (moved.length > 0) {
-        new Notice(`码字助手：已把 ${moved.length} 个 AI 产物迁入「${normalizeVaultPath(newRoot)}」，原文件已移入回收站（可恢复）`, 8000)
+        new Notice(t('m.ai.dataMigrated', { n: moved.length, root: normalizeVaultPath(newRoot) }), 8000)
       }
     } catch (err) {
       // 失败不写 marker：旧文件仍在，下次启动重试；新文件保留（幂等跳过，不会重复）
       console.error('[mazi] AI 数据目录迁移失败', err)
-      new Notice(`码字助手：AI 数据迁移未完成，原文件保持不变，下次启动重试（${(err as Error).message}）`, 8000)
+      new Notice(t('m.ai.dataMigrateFail', { msg: (err as Error).message }), 8000)
     }
   }
 
@@ -2182,19 +2241,19 @@ export default class MaziPlugin extends Plugin {
       const board = await this.snowflakeBoardStore.load()
       if (board.cards.length > 0) {
         const ok = confirm(
-          `当前已有 ${board.cards.length} 张卡片。\n一键骨架会在其后追加 16 张十步法空卡（不覆盖已有内容）。是否继续？`
+          t('m.snow.skeletonConfirm', { n: board.cards.length })
         )
         if (!ok) return
       }
       const result = await appendSnowflakeSkeleton(this.snowflakeBoardStore)
       new Notice(
-        `已生成 ${result.added} 张十步骨架卡：一句话 → 一段式 → 人物 → 大纲 → 章节 → 场景 → 悬念。可在四向树里逐层展开填写。`,
+        t('m.snow.skeletonDone', { n: result.added }),
         6000
       )
       await this.activateView(VIEW_TYPE_SNOWFLAKE_TREE)
     } catch (err) {
       console.error('[mazi] 雪花骨架生成失败', err)
-      new Notice(`骨架生成失败：${(err as Error).message}`)
+      new Notice(t('m.snow.skeletonFail', { msg: (err as Error).message }))
     }
   }
 
@@ -2207,7 +2266,7 @@ export default class MaziPlugin extends Plugin {
       await this.savePluginData()
       if (copied > 0) {
         new Notice(
-          `码字助手：已把 ${copied} 个历史快照迁移到「${this.data.settings.snapshotRoot || '小说/快照'}」，旧文件保留未删除，确认后可自行清理`,
+          t('m.snap.legacyMigrated', { n: copied, dir: this.data.settings.snapshotRoot || '小说/快照' }),
           8000
         )
       }
@@ -2233,9 +2292,9 @@ export default class MaziPlugin extends Plugin {
         await this.savePluginData()
       }
       if (r.moved > 0 || r.failed > 0) {
-        const bits = [`码字助手：已把 ${r.moved} 份卷大纲从正文目录搬到「大纲目录」`]
-        if (r.skipped) bits.push(`${r.skipped} 卷因目标已存在已保留`)
-        if (r.failed) bits.push(`${r.failed} 项失败，下次启动重试`)
+        const bits = [t('m.outline.relocated', { n: r.moved })]
+        if (r.skipped) bits.push(t('m.outline.relocatedSkipped', { n: r.skipped }))
+        if (r.failed) bits.push(t('m.outline.relocatedFailed', { n: r.failed }))
         new Notice(bits.join('；'), 10000)
       }
     } catch (err) {
@@ -2266,10 +2325,10 @@ export default class MaziPlugin extends Plugin {
         await this.savePluginData()
       }
       if (result.migrated > 0 || result.failed > 0 || result.skippedHasContent > 0) {
-        const bits = [`码字助手：已把 ${result.migrated} 章设定搬进各卷「大纲.md」`]
-        if (result.legacyMigrated) bits.push(`并入并删除 ${result.legacyMigrated} 个旧大纲文件`)
-        if (result.skippedHasContent) bits.push(`${result.skippedHasContent} 章因卷大纲已有内容已保留`)
-        if (result.failed) bits.push(`${result.failed} 项失败，下次启动自动重试`)
+        const bits = [t('m.outline.migrated', { n: result.migrated })]
+        if (result.legacyMigrated) bits.push(t('m.outline.mergedLegacy', { n: result.legacyMigrated }))
+        if (result.skippedHasContent) bits.push(t('m.outline.skippedHasContent', { n: result.skippedHasContent }))
+        if (result.failed) bits.push(t('m.outline.migrateFailed', { n: result.failed }))
         new Notice(bits.join('；'), 12000)
       }
     } catch (err) {

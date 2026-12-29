@@ -1,6 +1,7 @@
 import { requestUrl } from 'obsidian'
 import { AiRequestAbortedError, WEB_SOURCES_HEADING } from './aiClient'
 import { escapeDataDelimiter } from './aiSkills'
+import { aiCtx } from './i18n/aiPrompts'
 
 /**
  * 网页检索层（v1.5.3）
@@ -38,16 +39,17 @@ export interface SearchKeys {
   bocha?: string
 }
 
-export const SEARCH_PROVIDER_LABELS: Record<SearchProvider, string> = {
-  sogou: '搜狗（免费）',
-  so: '360 搜索（免费）',
-  duckduckgo: 'DuckDuckGo（免费）',
-  tavily: 'Tavily（需 Key）',
-  bocha: '博查（需 Key）'
-}
+const PROVIDER_CTX_KEYS = {
+  sogou: 'searchProviderSogou',
+  so: 'searchProviderSo',
+  duckduckgo: 'searchProviderDuckduckgo',
+  tavily: 'searchProviderTavily',
+  bocha: 'searchProviderBocha'
+} as const
 
 export function providerLabel(provider: string): string {
-  return SEARCH_PROVIDER_LABELS[provider as SearchProvider] ?? SEARCH_PROVIDER_LABELS.sogou
+  const key = PROVIDER_CTX_KEYS[provider as SearchProvider] ?? 'searchProviderSogou'
+  return aiCtx(key)
 }
 
 const DEFAULT_LIMIT = 6
@@ -76,7 +78,7 @@ function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
 /** 被墙端点可能长时间无响应，超时后给出可读错误而不是一直转圈 */
 function withTimeout<T>(promise: Promise<T>, ms = TIMEOUT_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('检索超时（15 秒）')), ms)
+    const timer = window.setTimeout(() => reject(new Error(aiCtx('searchTimeout'))), ms)
     promise.then(
       (value) => {
         window.clearTimeout(timer)
@@ -117,10 +119,10 @@ async function searchSogou(query: string, limit: number, signal?: AbortSignal): 
       signal
     )
   )
-  if (resp.status >= 400) throw new Error(`搜狗返回 HTTP ${resp.status}`)
+  if (resp.status >= 400) throw new Error(aiCtx('searchHttpFail', { provider: providerLabel('sogou'), status: resp.status }))
   // 搜狗限流时会直接返回验证码页（200），此时必须报错而不是当成「0 条结果」
   if (/anticaptcha|anti-captcha|verify\.css/i.test(resp.text)) {
-    throw new Error('触发了搜狗验证码')
+    throw new Error(aiCtx('searchCaptcha'))
   }
   const doc = new DOMParser().parseFromString(resp.text, 'text/html')
   const hits: SearchHit[] = []
@@ -188,7 +190,7 @@ async function searchSo(query: string, limit: number, signal?: AbortSignal): Pro
       signal
     )
   )
-  if (resp.status >= 400) throw new Error(`360 搜索返回 HTTP ${resp.status}`)
+  if (resp.status >= 400) throw new Error(aiCtx('searchHttpFail', { provider: providerLabel('so'), status: resp.status }))
   const doc = new DOMParser().parseFromString(resp.text, 'text/html')
   const hits: SearchHit[] = []
   for (const item of Array.from(doc.querySelectorAll('li.res-list'))) {
@@ -237,7 +239,7 @@ async function searchDuckDuckGo(query: string, limit: number, signal?: AbortSign
       signal
     )
   )
-  if (resp.status >= 400) throw new Error(`DuckDuckGo 返回 HTTP ${resp.status}`)
+  if (resp.status >= 400) throw new Error(aiCtx('searchHttpFail', { provider: providerLabel('duckduckgo'), status: resp.status }))
   const doc = new DOMParser().parseFromString(resp.text, 'text/html')
   const hits: SearchHit[] = []
   for (const result of Array.from(doc.querySelectorAll('.result'))) {
@@ -258,7 +260,7 @@ async function searchDuckDuckGo(query: string, limit: number, signal?: AbortSign
 async function searchTavily(
   query: string, limit: number, key: string, signal?: AbortSignal
 ): Promise<SearchHit[]> {
-  if (!key) throw new Error('请先在设置里保存 Tavily API Key')
+  if (!key) throw new Error(aiCtx('searchKeyMissing', { provider: 'Tavily' }))
   const resp = await withTimeout(
     raceAbort(
       requestUrl({
@@ -279,7 +281,7 @@ async function searchTavily(
   )
   if (resp.status >= 400) {
     const msg = (resp.json as { detail?: { error?: string } })?.detail?.error
-    throw new Error(`Tavily 返回 HTTP ${resp.status}${msg ? `：${msg}` : ''}`)
+    throw new Error(aiCtx('searchHttpFail', { provider: 'Tavily', status: resp.status }) + (msg ? `：${msg}` : ''))
   }
   const results = (resp.json as { results?: Record<string, unknown>[] })?.results ?? []
   return results
@@ -295,7 +297,7 @@ async function searchTavily(
 async function searchBocha(
   query: string, limit: number, key: string, signal?: AbortSignal
 ): Promise<SearchHit[]> {
-  if (!key) throw new Error('请先在设置里保存博查 API Key')
+  if (!key) throw new Error(aiCtx('searchKeyMissing', { provider: providerLabel('bocha') }))
   const resp = await withTimeout(
     raceAbort(
       requestUrl({
@@ -309,7 +311,7 @@ async function searchBocha(
       signal
     )
   )
-  if (resp.status >= 400) throw new Error(`博查返回 HTTP ${resp.status}`)
+  if (resp.status >= 400) throw new Error(aiCtx('searchHttpFail', { provider: providerLabel('bocha'), status: resp.status }))
   const data = resp.json as {
     data?: { webPages?: { value?: Record<string, unknown>[] } }
     webPages?: { value?: Record<string, unknown>[] }
@@ -317,7 +319,7 @@ async function searchBocha(
     msg?: string
   }
   const list = data?.data?.webPages?.value ?? data?.webPages?.value ?? []
-  if (!list.length && data?.msg) throw new Error(`博查：${data.msg}`)
+  if (!list.length && data?.msg) throw new Error(aiCtx('searchProviderMsg', { provider: providerLabel('bocha'), msg: String(data.msg) }))
   return list
     .filter((r) => toText(r.url))
     .slice(0, limit)
@@ -359,7 +361,7 @@ export async function searchWeb(
   try {
     const hits = await run(asked)
     // 搜狗有时返回验证页但特征不明显，空结果同样视为不可用，改走 360
-    if (asked === 'sogou' && !hits.length) throw new Error('没有返回可用结果')
+    if (asked === 'sogou' && !hits.length) throw new Error(aiCtx('searchNoResults'))
     return { hits, provider: asked }
   } catch (err) {
     if (err instanceof AiRequestAbortedError) throw err
@@ -371,7 +373,7 @@ export async function searchWeb(
         // 回退也失败时，保留搜狗的原始错误更有诊断价值
       }
     }
-    throw new Error(`${providerLabel(asked)}检索失败：${(err as Error).message}`)
+    throw new Error(aiCtx('searchFail', { provider: providerLabel(asked), msg: (err as Error).message }))
   }
 }
 
@@ -379,18 +381,18 @@ export async function searchWeb(
 export function buildSearchContext(
   hits: SearchHit[], provider: string, error = ''
 ): string {
-  const head = `=== 联网检索结果（引擎：${providerLabel(provider)}；插件实时检索）===`
+  const head = aiCtx('searchHeader', { provider: providerLabel(provider) })
   if (error) {
-    return `${head}\n（${escapeDataDelimiter(error)}。本轮没有拿到外部资料，请如实说明，不要凭记忆编造来源、报告名或数据。）`
+    return `${head}\n` + aiCtx('searchErrorNote', { msg: escapeDataDelimiter(error) })
   }
   if (!hits.length) {
-    return `${head}\n（本轮没有检索到网页结果。请如实说明，不要编造来源。）`
+    return `${head}\n` + aiCtx('searchEmptyNote')
   }
   const lines = hits.map((hit, i) => {
     const title = escapeDataDelimiter(hit.title.slice(0, 200))
     const url = escapeDataDelimiter(hit.url.slice(0, 500))
     const snippet = hit.snippet
-      ? `\n摘要：${escapeDataDelimiter(hit.snippet.slice(0, 300))}`
+      ? aiCtx('searchSnippet') + escapeDataDelimiter(hit.snippet.slice(0, 300))
       : ''
     return `[ref_${i + 1}] ${title}\nURL：${url}${snippet}`
   })
@@ -417,6 +419,6 @@ export function buildSourcesList(hits: SearchHit[], cited = true): string {
   )
   const heading = cited
     ? WEB_SOURCES_HEADING
-    : `${WEB_SOURCES_HEADING}（回答未显式引用，供核对）`
+    : WEB_SOURCES_HEADING + aiCtx('sourcesUncitedNote')
   return `\n\n---\n${heading}\n${lines.join('\n')}`
 }
