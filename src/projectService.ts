@@ -20,7 +20,7 @@ import {
 import { VIEW_TYPE_HOME } from './views/homeView'
 import { generateExampleContent, guideIntroContent } from './exampleContent'
 import { listFilesUnder } from './utils/vaultScope'
-import { getLanguage } from './i18n'
+import { getLanguage, t } from './i18n'
 
 export interface WizardValues {
   projectName: string
@@ -116,7 +116,7 @@ export class ProjectService {
   async initialize(values: WizardValues): Promise<void> {
     const root = normalizeVaultPath(values.projectRoot) || DEFAULT_PROJECT_ROOT
     if (!isSafeProjectRoot(root)) {
-      new Notice('项目根目录不合法：不能是库根目录、隐藏目录或配置目录')
+      new Notice(t('m.ps.invalidRoot'))
       return
     }
 
@@ -175,11 +175,11 @@ export class ProjectService {
         // 示例创建 / 删除了章节文件，统计缓存需要重算
         this.plugin.chapterStats.invalidate()
         if (result.created > 0) {
-          exampleNote = `，已生成演示示例 ${result.created} 个文件（${result.chapters} 章 ${result.words} 字）`
+          exampleNote = t('m.ps.exampleGenerated', { created: result.created, chapters: result.chapters, words: result.words })
         }
       } catch (err) {
         console.warn('[mazi] 生成演示示例失败', err)
-        new Notice('演示示例生成失败，不影响项目使用', 6000)
+        new Notice(t('m.ps.exampleFailed'), 6000)
       }
     }
 
@@ -194,8 +194,8 @@ export class ProjectService {
     this.plugin.refreshWritingStatsViews()
     await this.plugin.activateView(VIEW_TYPE_HOME)
 
-    const extra = moved > 0 ? `，已把 ${moved} 个系统数据文件收进「${sysRoot}」` : ''
-    new Notice(`项目「${settings.projectName}」已就绪${extra}${exampleNote}`, 6000)
+    const extra = moved > 0 ? t('m.ps.movedSystem', { moved, sysRoot }) : ''
+    new Notice(t('m.ps.ready', { name: settings.projectName, extra, exampleNote }), 6000)
   }
 
   /** 手动整理：把分散在系统目录之外的系统数据文件收拢到 systemRoot */
@@ -203,7 +203,7 @@ export class ProjectService {
     const settings = this.plugin.data.settings
     const sysRoot = normalizeVaultPath(settings.systemRoot || '')
     if (!sysRoot) {
-      new Notice('没有配置系统数据目录')
+      new Notice(t('m.ps.noSystemRoot'))
       return 0
     }
     await this.ensureFolder(sysRoot)
@@ -235,7 +235,7 @@ export class ProjectService {
     const settings = this.plugin.data.settings
     const path = systemReadmePath(settings)
     if (!path) {
-      new Notice('尚未配置项目根目录，请先运行初始化向导')
+      new Notice(t('m.ps.noProjectRoot'))
       return 'skipped'
     }
     await this.ensureFolder(path.slice(0, path.lastIndexOf('/')))
@@ -249,7 +249,7 @@ export class ProjectService {
         : listFilesUnder(this.app, this.plugin.chapterRootPath(), {
             markdownOnly: true
           }).some((f) => /雨夜来客/.test(f.name))
-    const guideIntro = hasExample ? guideIntroContent(settings) : ''
+    const guideIntro = hasExample ? guideIntroContent(settings, getLanguage()) : ''
     const content = systemReadmeContent(version, guideIntro, getLanguage())
     const existing = this.app.vault.getAbstractFileByPath(path)
 
@@ -322,7 +322,7 @@ export class ProjectService {
     const path = systemReadmePath(this.plugin.data.settings)
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null
     if (!(file instanceof TFile)) {
-      new Notice('使用说明尚未生成，请先在设置页运行初始化向导')
+      new Notice(t('m.ps.readmeMissing'))
       return
     }
     await this.app.workspace.getLeaf(false).openFile(file)
@@ -379,10 +379,10 @@ export class ProjectService {
     const settings = this.plugin.data.settings
     const root = normalizeVaultPath(settings.projectRoot || DEFAULT_PROJECT_ROOT)
     if (!isSafeProjectRoot(root)) {
-      throw new Error('项目根目录不合法，已中止清空')
+      throw new Error(t('m.ps.resetInvalidRoot'))
     }
     const targets = resetTargetPaths(settings)
-    if (!targets.length) throw new Error('没有可清空的项目路径，已中止')
+    if (!targets.length) throw new Error(t('m.ps.resetNoTargets'))
 
     const removed: string[] = []
     await this.plugin.withDeleteBypass(async () => {
@@ -400,7 +400,7 @@ export class ProjectService {
     this.plugin.data.positions = {}
     settings.projectInitialized = false
     settings.projectMode = 'trial'
-    settings.projectName = '示例项目'
+    settings.projectName = t('s.ph.projectName')
     await this.plugin.savePluginData()
 
     this.plugin.chapterStats.invalidate()
@@ -408,7 +408,7 @@ export class ProjectService {
     this.plugin.refreshWritingStatsViews()
 
     new Notice(
-      `已清空 ${removed.length} 个项目路径（可在系统回收站找回），请完成初始化向导`,
+      t('m.ps.resetDone', { n: removed.length }),
       8000
     )
   }

@@ -1832,5 +1832,20 @@ export const zh: Record<string, string> = {
   "m.guide.firstStep": "第一步",
   "m.snow.unnamed": "未命名",
   "m.snow.cardFallback": "卡片",
-  "m.ai.docReadFail": "=== 当前文档 ===\n（读取失败，请点「换文档」重试。）"
+  "m.ai.docReadFail": "=== 当前文档 ===\n（读取失败，请点「换文档」重试。）",
+  "m.ps.invalidRoot": "项目根目录不合法：不能是库根目录、隐藏目录或配置目录",
+  "m.ps.exampleGenerated": "，已生成演示示例 {created} 个文件（{chapters} 章 {words} 字）",
+  "m.ps.exampleFailed": "演示示例生成失败，不影响项目使用",
+  "m.ps.movedSystem": "，已把 {moved} 个系统数据文件收进「{sysRoot}」",
+  "m.ps.ready": "项目「{name}」已就绪{extra}{exampleNote}",
+  "m.ps.noSystemRoot": "没有配置系统数据目录",
+  "m.ps.noProjectRoot": "尚未配置项目根目录，请先运行初始化向导",
+  "m.ps.readmeMissing": "使用说明尚未生成，请先在设置页运行初始化向导",
+  "m.ps.resetInvalidRoot": "项目根目录不合法，已中止清空",
+  "m.ps.resetNoTargets": "没有可清空的项目路径，已中止",
+  "m.ps.resetDone": "已清空 {n} 个项目路径（可在系统回收站找回），请完成初始化向导",
+  "m.exp.noChapters": "卷目录下没有章节：{path}",
+  "m.exp.noChapterRoot": "找不到正文章节根目录：{path}",
+  "m.exp.noVolume": "找不到卷目录：{path}",
+  "m.ai.memoryHint": "用户要求记住：{hint}"
 }

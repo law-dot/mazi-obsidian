@@ -1830,5 +1830,20 @@ export const en: Record<string, string> = {
   "m.guide.firstStep": "First step",
   "m.snow.unnamed": "Untitled",
   "m.snow.cardFallback": "Card",
-  "m.ai.docReadFail": "=== Current document ===\n(Failed to read; click \"Switch document\" and retry.)"
+  "m.ai.docReadFail": "=== Current document ===\n(Failed to read; click \"Switch document\" and retry.)",
+  "m.ps.invalidRoot": "Invalid project root: cannot be the vault root, a hidden folder, or a config folder",
+  "m.ps.exampleGenerated": ", generated {created} sample file(s) ({chapters} chapters, {words} words)",
+  "m.ps.exampleFailed": "Failed to generate the sample content; the project is still usable",
+  "m.ps.movedSystem": ", moved {moved} system data file(s) into \"{sysRoot}\"",
+  "m.ps.ready": "Project \"{name}\" is ready{extra}{exampleNote}",
+  "m.ps.noSystemRoot": "No system data folder is configured",
+  "m.ps.noProjectRoot": "Project root is not configured; run the initialization wizard first",
+  "m.ps.readmeMissing": "The user guide has not been generated yet; run the initialization wizard in settings first",
+  "m.ps.resetInvalidRoot": "Invalid project root; reset aborted",
+  "m.ps.resetNoTargets": "No project paths to clear; reset aborted",
+  "m.ps.resetDone": "Cleared {n} project path(s) (recoverable from the system trash); complete the initialization wizard",
+  "m.exp.noChapters": "No chapters in volume folder: {path}",
+  "m.exp.noChapterRoot": "Prose chapter root not found: {path}",
+  "m.exp.noVolume": "Volume folder not found: {path}",
+  "m.ai.memoryHint": "Remember: {hint}"
 }

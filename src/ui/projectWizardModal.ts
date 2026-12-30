@@ -47,10 +47,10 @@ export class ProjectWizardModal extends Modal {
       // 体验模式 / 修改规划：预填示例项目名；正式模式：留空让用户填自己的项目名。
       // 已初始化项目走「修改规划」，无论什么模式都保留当前名字。
       projectName: initialized
-        ? s.projectName || '示例项目'
+        ? s.projectName || t('s.ph.projectName')
         : formal
           ? ''
-          : '示例项目',
+          : t('s.ph.projectName'),
       projectRoot: normalizeVaultPath(s.projectRoot || '') || DEFAULT_PROJECT_ROOT,
       totalWordGoal: Math.max(0, num(String(s.totalWordGoal ?? 300000), 300000)),
       plannedChapters: Math.max(0, num(String(s.plannedChapters ?? 100), 100)),
@@ -168,7 +168,7 @@ export class ProjectWizardModal extends Modal {
             // 切换模式时联动：正式→清空项目名+关示例；体验→填示例项目+开示例。
             // 用户手动改过的字段不覆盖；「修改规划」时保留已有项目名，不清空。
             if (!this.nameTouched && this.nameInput && !isModify) {
-              const nextName = formal ? '' : '示例项目'
+              const nextName = formal ? '' : t('s.ph.projectName')
               this.values.projectName = nextName
               this.nameInput.setValue(nextName)
             }

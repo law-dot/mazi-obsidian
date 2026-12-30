@@ -8,6 +8,7 @@
  */
 import type { MaziSettings } from './settings'
 import type { Language } from './i18n'
+import { systemReadmeContentEn } from './i18n/readmeEn'
 
 export type ProjectMode = 'trial' | 'formal'
 
@@ -18,7 +19,7 @@ export const DEFAULT_SYSTEM_DIR = '11-系统数据'
 /** 使用说明文档名：与示例导览合并后，唯一的用户文档放在项目根目录 */
 export const SYSTEM_README_NAME = '示例导览.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 14
+export const SYSTEM_README_VERSION = 15
 
 /**
  * 使用说明里统一使用的假想示例项目。
@@ -322,6 +323,7 @@ export function systemReadmeContent(
   guideIntro = '',
   lang: Language = 'zh'
 ): string {
+  if (lang === 'en') return systemReadmeContentEn(pluginVersion, guideIntro)
   // 固定用默认目录结构做示例，不读 settings，避免带入用户自定义的私有路径；
   // 英文界面下用英文目录模板，使手册里的路径与新建项目一致。
   const defaults = buildProjectPaths(DEFAULT_PROJECT_ROOT, DEFAULT_SYSTEM_DIR, lang) as unknown as Record<string, string>

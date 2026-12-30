@@ -1417,7 +1417,7 @@ export default class MaziPlugin extends Plugin {
     const chapterRoot = this.chapterRootPath()
     // 书名取自项目名，仍是默认值时先提醒确认，避免导出成品书名是《示例项目》
     const projectName = this.data.settings.projectName?.trim() || ''
-    if (!projectName || projectName === '示例项目') {
+    if (!projectName || projectName === '示例项目' || projectName === t('s.ph.projectName')) {
       const ok = confirm(
         t('m.export.defaultConfirm')
       )

@@ -9,7 +9,8 @@ import {
   VOLUME_OUTLINE_FILENAME
 } from './utils/volumeOutline'
 import { normalizeVaultPath } from './project'
-import { t } from './i18n'
+import { t, type Language } from './i18n'
+import { guideIntroContentEn } from './i18n/readmeEn'
 
 /**
  * 初始化向导自动铺入的一整套「演示示例」——虚构作品《青岚记》。
@@ -1178,7 +1179,8 @@ const MANUSCRIPTS = [
  * 由 ProjectService.writeSystemReadme() 统一写入，这里只负责产出导览这一段。
  * 路径全部跟随当前项目配置。
  */
-export function guideIntroContent(settings: MaziSettings): string {
+export function guideIntroContent(settings: MaziSettings, lang: Language = 'zh'): string {
+  if (lang === 'en') return guideIntroContentEn(settings)
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
   const chapterRoot = p('chapterRoot') || '小说/05-正文'
   const outlineRoot = p('outlineRoot') || '小说/01-大纲'

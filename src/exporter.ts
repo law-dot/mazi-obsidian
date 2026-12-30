@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
 import { chapterTitle } from './utils/chapterNaming'
 import {
@@ -44,7 +45,7 @@ export class Exporter {
       opts
     )
     if (chapterCount === 0) {
-      throw new Error(`卷目录下没有章节：${volumeFolder}`)
+      throw new Error(t('m.exp.noChapters', { path: volumeFolder }))
     }
     const volumeName = volumeFolder.replace(/^.*\//, '')
     await this.writeOutput(outputPath, `《${volumeName}》\n\n${body}\n`)
@@ -59,7 +60,7 @@ export class Exporter {
   ): Promise<{ volumeCount: number; chapterCount: number; wordCount: number }> {
     const root = this.app.vault.getAbstractFileByPath(chapterRoot)
     if (!root || !('children' in root)) {
-      throw new Error(`找不到正文章节根目录：${chapterRoot}`)
+      throw new Error(t('m.exp.noChapterRoot', { path: chapterRoot }))
     }
 
     const folders: string[] = []
@@ -115,7 +116,7 @@ export class Exporter {
   ): Promise<{ body: string; chapterCount: number; wordCount: number }> {
     const folder = this.app.vault.getAbstractFileByPath(volumeFolder)
     if (!folder || !('children' in folder)) {
-      throw new Error(`找不到卷目录：${volumeFolder}`)
+      throw new Error(t('m.exp.noVolume', { path: volumeFolder }))
     }
 
     const mdFiles: TFile[] = []

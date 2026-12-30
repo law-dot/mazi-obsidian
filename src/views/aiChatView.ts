@@ -720,11 +720,11 @@ export class AiChatView extends ItemView {
 
   /** v1.6.1：关键词 fallback —— 用户明确说要记住时，即使模型没返回也让用户手动触发 */
   private keywordHintForMemory(text: string): MemorySuggestion | null {
-    const match = text.match(/(?:记住|写进记忆|写入记忆|记录进记忆|记录到记忆|记进记忆|记入记忆|存进记忆|存到记忆|存入记忆|加到记忆|收进记忆|记下来|记一笔|存一下|记到\s*AI\s*记忆|保存一下|记一下|记录一下)([^，。！？,.!?；;\n]{2,40})/)
+    const match = text.match(/(?:记住|写进记忆|写入记忆|记录进记忆|记录到记忆|记进记忆|记入记忆|存进记忆|存到记忆|存入记忆|加到记忆|收进记忆|记下来|记一笔|存一下|记到\s*AI\s*记忆|保存一下|记一下|记录一下|remember(?:\s+that)?|keep\s+in\s+mind|save\s+to\s+memory|add\s+to\s+memory|note\s+that)([^，。！？,.!?；;\n]{2,40})/i)
     if (!match) return null
     const hint = match[1].trim()
     if (!hint) return null
-    return { section: '作者偏好', item: `用户要求记住：${hint}` }
+    return { section: '作者偏好', item: t('m.ai.memoryHint', { hint }) }
   }
 
   /**
@@ -1074,7 +1074,7 @@ export class AiChatView extends ItemView {
             if (fromReply) merged.push(fromReply)
           }
           // 关键词命中但模型没覆盖 → 额外加一条兜底（让用户至少能手动触发确认）
-          if (keyword && !merged.some((s) => s.item.includes(keyword.item.replace('用户要求记住：', '').slice(0, 4)))) {
+          if (keyword && !merged.some((s) => s.item.includes(keyword.item.replace(t('m.ai.memoryHint', { hint: '' }), '').slice(0, 4)))) {
             merged.push(keyword)
           }
           if (merged.length) {

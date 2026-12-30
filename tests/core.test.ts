@@ -41,8 +41,10 @@ import {
   consistencySystemPromptEn, itemChangeSystemPromptEn
 } from '../src/i18n/aiPrompts'
 import {
-  buildProjectPaths, DEFAULT_SYSTEM_DIR, PROJECT_FOLDER_KEYS, SYSTEM_FILE_KEYS
+  buildProjectPaths, DEFAULT_SYSTEM_DIR, PROJECT_FOLDER_KEYS, SYSTEM_FILE_KEYS,
+  systemReadmeContent, SYSTEM_README_NAME, SYSTEM_README_VERSION
 } from '../src/project'
+import { guideIntroContentEn } from '../src/i18n/readmeEn'
 import { AI_DATA_LEAF } from '../src/utils/aiPaths'
 import { VOLUME_OUTLINE_FILENAME } from '../src/utils/volumeOutline'
 
@@ -287,6 +289,22 @@ ok('frontmatter 字段名不随界面语言切换',
   !/fm\[t\(/.test(readFileSync('src/ui/chapterMetaModal.ts', 'utf8')) &&
   !/fm\[t\(/.test(readFileSync('src/ui/chapterOutlineModal.ts', 'utf8'))
 )
+ok('示例导览与使用手册按界面语言生成对应版本', (() => {
+  const zh = systemReadmeContent('2.0.12', '', 'zh')
+  const en = systemReadmeContent('2.0.12', '', 'en')
+  const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
+  return (
+    SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_VERSION === 15 &&
+    zh.includes('## 一、三分钟上手') && zh.includes('## 十、常见问题') &&
+    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 15') &&
+    en.includes('## 📖 User Guide (General Manual)') && en.includes('## 10. FAQ') &&
+    en.includes('11-System Data') && en.includes('mazi-doc-version: 15') &&
+    en.includes('mazi-type: system-readme') &&
+    !en.includes('## 一、三分钟上手') &&
+    introEn.includes('# 🧭 Sample Walkthrough') && introEn.includes('`Book/05-Chapters/`') &&
+    introEn.includes('`大纲.md`') && en.includes(SYSTEM_README_NAME)
+  )
+})())
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)
