@@ -16,6 +16,8 @@ import {
   SNOWFLAKE_TYPE_META,
   SnowflakeCardType
 } from './snowflakeCardTypes'
+import { getLanguage } from '../i18n'
+import { chapterOrdinalLabel } from './chapterNaming'
 
 export interface SnowflakeSkeletonOptions {
   chapterCount?: number
@@ -31,15 +33,13 @@ export interface SkeletonCard {
   body: string
 }
 
-const CN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-const cn = (n: number): string => CN_NUM[n] ?? String(n)
-
 const template = (type: SnowflakeCardType): string => SNOWFLAKE_TYPE_META[type].template
 
 /** 按「一句话 → 一段式 → 人物 → 一页大纲 → 章节 → 场景 → 悬念」产出骨架 */
 export function buildSnowflakeSkeleton(
   opts: SnowflakeSkeletonOptions = {}
 ): SkeletonCard[] {
+  const lang = getLanguage()
   const chapterCount = Math.max(1, Math.min(10, Math.floor(opts.chapterCount ?? 3)))
   const scenesPerChapter = Math.max(1, Math.min(5, Math.floor(opts.scenesPerChapter ?? 2)))
 
@@ -57,7 +57,7 @@ export function buildSnowflakeSkeleton(
     cards.push({
       key: chapterKey,
       parentKey: 'outline',
-      title: `第${cn(c)}章`,
+      title: chapterOrdinalLabel(c, lang),
       type: 'chapter',
       body: template('chapter')
     })
@@ -65,7 +65,7 @@ export function buildSnowflakeSkeleton(
       cards.push({
         key: `scene-${c}-${s}`,
         parentKey: chapterKey,
-        title: `场景 ${c}-${s}`,
+        title: lang === 'en' ? `Scene ${c}-${s}` : `场景 ${c}-${s}`,
         type: 'scene',
         body: template('scene')
       })

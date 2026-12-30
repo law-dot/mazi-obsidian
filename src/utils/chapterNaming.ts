@@ -1,16 +1,22 @@
 /**
- * 卷 / 章节文件名统一命名规则（模式三：中文序号）。
+ * 卷 / 章节文件名统一命名规则（模式三：序号前缀）。
  *
- *   卷：  001-第一卷
- *   章节：003-第三章-雨夜
+ *   中文：卷 001-第一卷       章节 003-第三章-雨夜
+ *   英文：卷 001-Volume 1     章节 003-Chapter 3-Rainy Night
  *
  * 设计要点：
  * - 开头三位数字是排序锚点，卷内从 1 开始（卷内序号）；
- * - 「第X章」由程序从该数字派生，用户不需要也不应该手填，避免两处序号打架；
- * - 重排 / 改名时统一走 formatXxx 重新生成，保证前缀与中文章号永远一致。
+ * - 「第X章 / Chapter N」由程序从该数字派生，用户不需要也不应该手填，避免两处序号打架；
+ * - 解析同时兼容中文与英文序号，老项目文件名无需迁移；
+ * - 重排 / 改名时统一走 formatXxx 重新生成，保证前缀与序号永远一致。
  */
 
+export type NamingLanguage = 'zh' | 'en'
+
 const CN_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九']
+
+/** 序号段（中文「第X章/卷」或英文「Chapter/Volume N」），供解析与兜底共用 */
+const ORDINAL_SEGMENT = /^(?:第[^\-–]{1,10}[章卷]|Chapter\s+\d{1,4}|Volume\s+\d{1,4})\s*[-–]?\s*/i
 
 /** 阿拉伯数字 → 中文数字（支持到 9999，覆盖长篇的章 / 卷数量） */
 export function numberToChinese(num: number): string {
@@ -50,17 +56,18 @@ export function pad3(n: number): string {
 export interface ParsedName {
   /** 开头的三位序号；没有前缀时为 0 */
   order: number
-  /** 去掉序号与「第X章/卷」后的纯标题 */
+  /** 去掉序号与「第X章/卷 / Chapter N / Volume N」后的纯标题 */
   title: string
 }
 
 /**
- * 解析文件名，兼容历史格式：
- *   003-第三章-雨夜 → { order: 3, title: '雨夜' }
- *   003-第3章-雨夜  → { order: 3, title: '雨夜' }
- *   003-新章节      → { order: 3, title: '新章节' }
- *   001-第一卷      → { order: 1, title: '' }
- *   雨夜            → { order: 0, title: '雨夜' }
+ * 解析文件名，兼容历史格式与英文格式：
+ *   003-第三章-雨夜                    → { order: 3, title: '雨夜' }
+ *   003-第3章-雨夜                     → { order: 3, title: '雨夜' }
+ *   003-Chapter 3-Rainy Night          → { order: 3, title: 'Rainy Night' }
+ *   003-新章节                         → { order: 3, title: '新章节' }
+ *   001-第一卷 / 001-Volume 1          → { order: 1, title: '' }
+ *   雨夜                               → { order: 0, title: '雨夜' }
  */
 export function parseName(name: string): ParsedName {
   const raw = String(name || '').trim().replace(/\.md$/i, '')
@@ -68,38 +75,64 @@ export function parseName(name: string): ParsedName {
   if (!m) return { order: 0, title: raw }
   const order = parseInt(m[1], 10)
   let rest = (m[2] || '').trim()
-  // 去掉「第X章」「第X卷」（中文或阿拉伯数字），以及其后可选的连字符
-  rest = rest.replace(/^第[^\-–]{1,10}[章卷]\s*[-–]?\s*/, '')
+  // 去掉「第X章」「第X卷」或「Chapter N」「Volume N」，以及其后可选的连字符
+  rest = rest.replace(ORDINAL_SEGMENT, '')
   rest = rest.replace(/^[-–]\s*/, '').trim()
   return { order, title: rest }
 }
 
-/** 生成章节名：003-第三章-雨夜 */
-export function formatChapterName(order: number, title: string): string {
-  const t = (title || '').trim()
-  return `${pad3(order)}-第${numberToChinese(order)}章${t ? `-${t}` : ''}`
+/** 序号显示段：中文「第三章」/ 英文「Chapter 3」 */
+export function chapterOrdinalLabel(order: number, lang: NamingLanguage = 'zh'): string {
+  return lang === 'en' ? `Chapter ${order}` : `第${numberToChinese(order)}章`
 }
 
-/** 生成卷名：001-第一卷 */
-export function formatVolumeName(order: number, title = ''): string {
+/** 卷序号显示段：中文「第一卷」/ 英文「Volume 1」 */
+export function volumeOrdinalLabel(order: number, lang: NamingLanguage = 'zh'): string {
+  return lang === 'en' ? `Volume ${order}` : `第${numberToChinese(order)}卷`
+}
+
+/** 生成章节名：中文 003-第三章-雨夜 / 英文 003-Chapter 3-Rainy Night */
+export function formatChapterName(
+  order: number,
+  title: string,
+  lang: NamingLanguage = 'zh'
+): string {
   const t = (title || '').trim()
-  return `${pad3(order)}-第${numberToChinese(order)}卷${t ? `-${t}` : ''}`
+  return `${pad3(order)}-${chapterOrdinalLabel(order, lang)}${t ? `-${t}` : ''}`
+}
+
+/** 生成卷名：中文 001-第一卷 / 英文 001-Volume 1 */
+export function formatVolumeName(
+  order: number,
+  title = '',
+  lang: NamingLanguage = 'zh'
+): string {
+  const t = (title || '').trim()
+  return `${pad3(order)}-${volumeOrdinalLabel(order, lang)}${t ? `-${t}` : ''}`
 }
 
 /**
  * 把任意历史 / 手输名字规范化为当前模式的章节名。
  * - 序号优先取名字里的数字，没有则用 fallbackOrder；
- * - 「第X章」段丢弃，由序号重新派生，避免两处序号不一致。
+ * - 序号段丢弃，由序号重新派生，避免两处序号不一致。
  */
-export function normalizeChapterName(input: string, fallbackOrder: number): string {
+export function normalizeChapterName(
+  input: string,
+  fallbackOrder: number,
+  lang: NamingLanguage = 'zh'
+): string {
   const p = parseName(input)
-  return formatChapterName(p.order > 0 ? p.order : fallbackOrder, p.title)
+  return formatChapterName(p.order > 0 ? p.order : fallbackOrder, p.title, lang)
 }
 
 /** 同上，规范化卷名 */
-export function normalizeVolumeName(input: string, fallbackOrder: number): string {
+export function normalizeVolumeName(
+  input: string,
+  fallbackOrder: number,
+  lang: NamingLanguage = 'zh'
+): string {
   const p = parseName(input)
-  return formatVolumeName(p.order > 0 ? p.order : fallbackOrder, p.title)
+  return formatVolumeName(p.order > 0 ? p.order : fallbackOrder, p.title, lang)
 }
 
 /**
@@ -128,5 +161,5 @@ export function chapterTitle(name: string): string {
   return String(name || '')
     .trim()
     .replace(/^\d{1,4}\s*[-–]\s*/, '')
-    .replace(/^第[^\-–]{1,10}[章卷]\s*[-–]?\s*/, '') || '新章节'
+    .replace(ORDINAL_SEGMENT, '') || '新章节'
 }

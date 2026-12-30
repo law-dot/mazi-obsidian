@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  parseName, nextOrder, maxOrder, formatChapterName, normalizeChapterName
+  parseName, nextOrder, maxOrder, formatChapterName, formatVolumeName, normalizeChapterName
 } from '../src/utils/chapterNaming'
 import {
   aiDataRoot, aiChatFolder, aiReportFolder, aiMemoryFilePath, isAiDataPath
@@ -42,7 +42,8 @@ import {
 } from '../src/i18n/aiPrompts'
 import {
   buildProjectPaths, DEFAULT_SYSTEM_DIR, PROJECT_FOLDER_KEYS, SYSTEM_FILE_KEYS,
-  systemReadmeContent, SYSTEM_README_NAME, SYSTEM_README_VERSION
+  systemReadmeContent, systemReadmeName, systemReadmePath,
+  SYSTEM_README_NAME, SYSTEM_README_NAME_EN, SYSTEM_README_VERSION
 } from '../src/project'
 import { guideIntroContentEn } from '../src/i18n/readmeEn'
 import {
@@ -76,6 +77,12 @@ eq('normalizeChapterName 去重复序号', normalizeChapterName('005-第2章-渡
 eq('nextOrder 跳号取最大+1', nextOrder(['001-第一章', '003-第三章', '007-第七章']), 8)
 eq('maxOrder 空数组', maxOrder([]), 0)
 eq('nextOrder 空数组', nextOrder([]), 1)
+eq('parseName 英文章序号', parseName('003-Chapter 3-Rainy Night'), { order: 3, title: 'Rainy Night' })
+eq('parseName 英文卷序号', parseName('001-Volume 1-Qinglan Awakens'), { order: 1, title: 'Qinglan Awakens' })
+eq('formatChapterName 英文', formatChapterName(3, 'Rainy Night', 'en'), '003-Chapter 3-Rainy Night')
+eq('formatVolumeName 英文', formatVolumeName(1, 'Qinglan Awakens', 'en'), '001-Volume 1-Qinglan Awakens')
+eq('normalizeChapterName 英文兼容中文旧名', normalizeChapterName('005-第2章-渡口', 9, 'en'), '005-Chapter 5-渡口')
+eq('nextOrder 兼容英文序号', nextOrder(['001-Chapter 1', '003-Chapter 3', '007-Chapter 7']), 8)
 
 // ---------- 2. AI 路径识别 ----------
 console.log('AI 路径识别')
@@ -300,15 +307,20 @@ ok('示例导览与使用手册按界面语言生成对应版本', (() => {
   const en = systemReadmeContent('2.0.12', '', 'en')
   const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
   return (
-    SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_VERSION === 16 &&
+    SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_NAME_EN === 'Sample Guide.md' &&
+    SYSTEM_README_VERSION === 17 &&
+    systemReadmeName('zh') === '示例导览.md' && systemReadmeName('en') === 'Sample Guide.md' &&
+    systemReadmePath({ projectRoot: 'Book' }, 'zh') === 'Book/示例导览.md' &&
+    systemReadmePath({ projectRoot: 'Book' }, 'en') === 'Book/Sample Guide.md' &&
     zh.includes('## 一、三分钟上手') && zh.includes('## 十、常见问题') &&
-    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 16') &&
+    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 17') &&
     en.includes('## 📖 User Guide (General Manual)') && en.includes('## 10. FAQ') &&
-    en.includes('11-System Data') && en.includes('mazi-doc-version: 16') &&
+    en.includes('11-System Data') && en.includes('mazi-doc-version: 17') &&
     en.includes('mazi-type: system-readme') &&
+    en.includes('Novel/Sample Guide.md') && !en.includes('示例导览.md') &&
     !en.includes('## 一、三分钟上手') &&
     introEn.includes('# 🧭 Sample Walkthrough') && introEn.includes('`Book/05-Chapters/`') &&
-    introEn.includes('`大纲.md`') && en.includes(SYSTEM_README_NAME)
+    introEn.includes('`大纲.md`')
   )
 })())
 // ---------- 13. 《青岚记》示例内容整体英文化 ----------
@@ -318,18 +330,18 @@ ok('英文示例数据规模与中文一致：7 卷 50 章 444 段',
   VOLUMES_EN.length === 7 && enChapters.length === 50 &&
   enChapters.reduce((n, c) => n + c.paras.length, 0) === 444
 )
-ok('英文示例卷/章保留三位排序锚点与中文 ordinal 契约',
-  VOLUMES_EN.every((v) => /^\d{3}-第[一二三四五六七]卷-/.test(v.name)) &&
-  enChapters.every((c, i) => /^\d{3}-第[一二三四五六七八九十]+章-/.test(c.file)) &&
+ok('英文示例卷/章保留三位排序锚点与英文 ordinal',
+  VOLUMES_EN.every((v) => /^\d{3}-Volume \d+-/.test(v.name)) &&
+  enChapters.every((c) => /^\d{3}-Chapter \d+-/.test(c.file)) &&
   enChapters.every((c) => ['已完成', '写中', '未开始'].includes(c.status))
 )
 ok('英文示例正文与元数据无中文残留',
   !/[\u4e00-\u9fff]/.test([
-    ...VOLUMES_EN.map((v) => v.name.replace(/^\d{3}-第[一二三四五六七]卷-/, '')),
+    ...VOLUMES_EN.map((v) => v.name.replace(/^\d{3}-Volume \d+-/, '')),
     ...enChapters.flatMap((c) => [
       c.title, c.pov, c.summary, ...c.plot, ...c.foreshadow, ...c.paras,
       ...c.characters, ...c.scenes, ...c.items,
-      c.file.replace(/^\d{3}-第[一二三四五六七八九十]+章-/, '')
+      c.file.replace(/^\d{3}-Chapter \d+-/, '')
     ]),
     ...CHARACTERS_EN.flatMap((c) => [c.name, c.gender, c.role, c.summary, c.want, c.need, c.bio, ...c.tags, ...c.aliases]),
     ...DICT_EN.flatMap((d) => [d.name, d.category, d.desc, ...d.tags, ...d.aliases]),
@@ -356,7 +368,7 @@ ok('英文示例图片名映射覆盖全部 6 张内置图',
 ok('英文示例大纲笔记保留块 ID 与章节双链',
   OUTLINE_NOTES_EN.length === 2 &&
   OUTLINE_NOTES_EN.every((n) => n.lines.some((l) => /\^o-[0-9a-f]{8}$/.test(l))) &&
-  OUTLINE_NOTES_EN[0]!.lines.some((l) => /→ \[\[001-第一章-The Rainy Night Visitor\]\]/.test(l))
+  OUTLINE_NOTES_EN[0]!.lines.some((l) => /→ \[\[001-Chapter 1-The Rainy Night Visitor\]\]/.test(l))
 )
 ok('生成逻辑按语言选用数据集并传参', (() => {
   const svc = readFileSync('src/projectService.ts', 'utf8')
@@ -373,7 +385,7 @@ ok('生成逻辑按语言选用数据集并传参', (() => {
 })())
 ok('卷大纲英文提示语本地化但四个小标题与状态保持契约', (() => {
   setLanguage('en')
-  const headEn = buildVolumeHeader('001-第一卷-Qinglan Awakens')
+  const headEn = buildVolumeHeader('001-Volume 1-Qinglan Awakens')
   const bodyEn = buildSectionBody({ summary: '', plot: '- ', foreshadow: '- ', status: '未开始' })
   const parsed = parseSectionBody(bodyEn)
   setLanguage('zh')
@@ -395,7 +407,8 @@ ok('英文导览与手册对齐英文示例作品、图片目录，不再声称�
     introEn.includes('Qinglan Chronicles') && !introEn.includes('《青岚记》') &&
     introEn.includes('"Drawings" subfolder') && !introEn.includes('prose stays in Chinese') &&
     introEn.includes('`大纲.md`') &&
-    en.includes('Qinglan Chronicles') && en.includes('mazi-doc-version: 16')
+    en.includes('Qinglan Chronicles') && en.includes('mazi-doc-version: 17') &&
+    !en.includes('《') && !introEn.includes('《')
   )
 })())
 setLanguage('zh')

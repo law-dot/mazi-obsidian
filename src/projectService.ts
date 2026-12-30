@@ -12,6 +12,9 @@ import {
   systemReadmePath,
   readmeDocVersion,
   isGeneratedReadme,
+  LEGACY_README_TITLE_RE,
+  SYSTEM_README_NAME,
+  SYSTEM_README_NAME_EN,
   SYSTEM_README_VERSION,
   SYSTEM_FILE_KEYS,
   PROJECT_FOLDER_KEYS,
@@ -233,7 +236,8 @@ export class ProjectService {
     withGuide: boolean | null = null
   ): Promise<'created' | 'updated' | 'skipped'> {
     const settings = this.plugin.data.settings
-    const path = systemReadmePath(settings)
+    const lang = getLanguage()
+    const path = systemReadmePath(settings, lang)
     if (!path) {
       new Notice(t('m.ps.noProjectRoot'))
       return 'skipped'
@@ -249,9 +253,30 @@ export class ProjectService {
         : listFilesUnder(this.app, this.plugin.chapterRootPath(), {
             markdownOnly: true
           }).some((f) => /雨夜来客|The Rainy Night Visitor/.test(f.name))
-    const guideIntro = hasExample ? guideIntroContent(settings, getLanguage()) : ''
-    const content = systemReadmeContent(version, guideIntro, getLanguage())
+    const guideIntro = hasExample ? guideIntroContent(settings, lang) : ''
+    const content = systemReadmeContent(version, guideIntro, lang)
     const existing = this.app.vault.getAbstractFileByPath(path)
+
+    // 界面语言与旧文档语言不同时，把插件自己生成的旧名文档迁移到当前语言文件名；
+    // 只迁有 mazi-type 标记或旧导览标题的文件，绝不碰用户手写笔记。
+    let otherGuide: TFile | null = null
+    if (!(existing instanceof TFile)) {
+      const otherPath = systemReadmePath(settings, lang === 'en' ? 'zh' : 'en')
+      const candidate = otherPath
+        ? this.app.vault.getAbstractFileByPath(otherPath)
+        : null
+      if (candidate instanceof TFile) {
+        let old = ''
+        try {
+          old = await this.app.vault.read(candidate)
+        } catch {
+          old = ''
+        }
+        if (isGeneratedReadme(old) || LEGACY_README_TITLE_RE.test(old)) {
+          otherGuide = candidate
+        }
+      }
+    }
 
     if (existing instanceof TFile) {
       if (!force) {
@@ -261,10 +286,10 @@ export class ProjectService {
         } catch {
           old = ''
         }
-        // 旧版本的「示例导览.md」没有 mazi-type 标记，但有固定的导览标题；
+        // 旧版本的文档没有 mazi-type 标记，但有固定的导览标题；
         // 把它也识别为插件文档，否则 reset 后重建时它会被当成用户笔记而跳过，
         // 导致合并后的说明永远写不进去。
-        const legacyGuide = /^#\s*🧭\s*示例导览/m.test(old)
+        const legacyGuide = LEGACY_README_TITLE_RE.test(old)
         if (
           (!isGeneratedReadme(old) && !legacyGuide) ||
           readmeDocVersion(old) >= SYSTEM_README_VERSION
@@ -277,6 +302,17 @@ export class ProjectService {
     }
     if (existing) return 'skipped'
     await this.app.vault.create(path, content)
+    if (otherGuide) {
+      try {
+        await this.app.fileManager.trashFile(otherGuide)
+      } catch {
+        try {
+          await this.app.vault.delete(otherGuide)
+        } catch {
+          /* 迁移失败不影响新文档 */
+        }
+      }
+    }
     return 'created'
   }
 
@@ -289,7 +325,8 @@ export class ProjectService {
     const sysRoot = normalizeVaultPath(String(settings.systemRoot || ''))
     // 旧手册（系统目录）与早期脚本铺在库根的旧导览，都在合并后成为冗余。
     // 只清理确由插件/脚本生成的文件（有 mazi-type 标记，或带旧导览标题），不碰用户手写笔记。
-    const legacyPaths: string[] = ['示例导览.md']
+    const currentPath = systemReadmePath(settings, getLanguage())
+    const legacyPaths: string[] = [SYSTEM_README_NAME, SYSTEM_README_NAME_EN]
     if (sysRoot) legacyPaths.push(`${sysRoot}/说明.md`)
     for (const legacy of legacyPaths) {
       const file = this.app.vault.getAbstractFileByPath(legacy)
@@ -300,10 +337,10 @@ export class ProjectService {
       } catch {
         continue
       }
-      const legacyGuide = /^#\s*🧭\s*示例导览/m.test(content)
+      const legacyGuide = LEGACY_README_TITLE_RE.test(content)
       if (!isGeneratedReadme(content) && !legacyGuide) continue
-      // 别误删刚写好的新合并文档（项目根那篇带 mazi-doc-version 4）
-      if (legacy === '示例导览.md' && isGeneratedReadme(content)) continue
+      // 别误删当前语言下刚写好的合并文档（项目根那篇带 mazi-doc-version）
+      if (legacy === currentPath && isGeneratedReadme(content)) continue
       try {
         await this.app.fileManager.trashFile(file)
       } catch {
@@ -319,7 +356,7 @@ export class ProjectService {
   /** 打开使用说明：即便在文件管理器里隐藏了系统目录，也能从这里进来 */
   async openSystemReadme(): Promise<void> {
     await this.writeSystemReadme(false)
-    const path = systemReadmePath(this.plugin.data.settings)
+    const path = systemReadmePath(this.plugin.data.settings, getLanguage())
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null
     if (!(file instanceof TFile)) {
       new Notice(t('m.ps.readmeMissing'))

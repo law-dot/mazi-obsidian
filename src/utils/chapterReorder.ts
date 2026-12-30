@@ -13,6 +13,7 @@ import {
   parseName
 } from './chapterNaming'
 import { EMPTY_OUTLINE } from './chapterOutlineBlock'
+import { getLanguage } from '../i18n'
 
 /**
  * 按给定顺序重排一卷内的章节（两阶段重命名，避免序号撞车）。
@@ -38,7 +39,7 @@ export async function reorderChapterFiles(
   }))
   const pairs = plans.map((p, i) => ({
     oldBasename: p.oldBasename,
-    newBasename: formatChapterName(startOrder + i, p.title)
+    newBasename: formatChapterName(startOrder + i, p.title, getLanguage())
   }))
   // 真正需要改名才动手（顺序没变 = 所有 old==new）
   if (pairs.every((p) => p.oldBasename === p.newBasename)) return null
@@ -92,7 +93,7 @@ export async function reorderVolumeFolders(
     folder,
     parentPath: folder.parent?.path ?? '',
     oldName: folder.name,
-    newName: formatVolumeName(i + 1, parseName(folder.name).title)
+    newName: formatVolumeName(i + 1, parseName(folder.name).title, getLanguage())
   }))
   const changed = plans.some((p) => p.oldName !== p.newName)
   if (!changed) return false
@@ -188,7 +189,7 @@ export async function moveChapterToVolume(input: {
   const title = parseName(file.basename).title
   const targetNames = targetOrdered.map((f) => f.basename)
   const tmpOrder = nextOrder(targetNames) + 1000
-  const tmpName = formatChapterName(tmpOrder, title)
+  const tmpName = formatChapterName(tmpOrder, title, getLanguage())
   const tmpPath = `${targetFolder.path}/${tmpName}.md`.replace(/^\/+/, '')
   await app.vault.rename(file, tmpPath)
 

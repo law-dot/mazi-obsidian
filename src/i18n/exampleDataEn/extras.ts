@@ -5,13 +5,13 @@ export const OUTLINE_NOTES_EN: { name: string; lines: string[] }[] = [
     name: 'Qinglan Chronicles - Volume 1 Thread',
     lines: [
       '- Qinglan Chronicles, Volume 1: Qinglan Awakens ^o-a1000001',
-      '  - The Rainy Night Visitor → [[001-第一章-The Rainy Night Visitor]] ^o-a1000002',
+      '  - The Rainy Night Visitor → [[001-Chapter 1-The Rainy Night Visitor]] ^o-a1000002',
       '    - A stranger returns the Bronze Lamp; a shadow appears on the wall ^o-a1000003',
       '    - Gu Changfeng explains the Night-Illuminating Lamp ^o-a1000004',
-      '  - The Old Lamp and the Letter → [[002-第二章-The Old Lamp and the Letter]] ^o-a1000005',
+      '  - The Old Lamp and the Letter → [[002-Chapter 2-The Old Lamp and the Letter]] ^o-a1000005',
       '    - Half the character "Shen" on the lamp base ^o-a1000006',
       '    - The scroll matches the handwriting in the old ledger ^o-a1000007',
-      '  - The Pact at the Ferry → [[003-第三章-The Pact at the Ferry]] ^o-a1000008',
+      '  - The Pact at the Ferry → [[003-Chapter 3-The Pact at the Ferry]] ^o-a1000008',
       '    - Lin Wanzhao recognizes her father\'s lamp ^o-a1000009',
       '    - You trace the lamp, I\'ll trace the people ^o-a100000a'
     ]
@@ -122,7 +122,7 @@ export const MAP_TEXT_EN = {
 }
 
 export const EXPORT_CHAPTER_LABEL_EN = 'Chapter '
-export const TRASH_CHAPTER_NAME_EN = '009-The Deleted Opening'
+export const TRASH_CHAPTER_NAME_EN = '009-Chapter 9-The Deleted Opening'
 export const TRASH_CHAPTER_BODY_EN =
   '# The Deleted Opening\n\n　　The earliest version opened at the Spring Lantern Festival before being rewritten to begin on a rainy night. This draft is kept in the recycle bin to demonstrate the "Open chapter recycle bin" restore feature.\n'
 export const SNAPSHOT_EARLY_EN = '# The Rainy Night Visitor\n\n　　The rain began at dusk. Shen Yan hung the last lamp, and someone outside furled an umbrella.\n'

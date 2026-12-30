@@ -3,10 +3,10 @@ import type { ExampleVolume } from "./types"
 /** English edition of the 7-volume, 50-chapter sample work. */
 export const VOLUMES_EN: ExampleVolume[] = [
   {
-    "name": "001-第一卷-Qinglan Awakens",
+    "name": "001-Volume 1-Qinglan Awakens",
     "chapters": [
       {
-        "file": "001-第一章-The Rainy Night Visitor",
+        "file": "001-Chapter 1-The Rainy Night Visitor",
         "title": "The Rainy Night Visitor",
         "pov": "Shen Yan",
         "characters": [
@@ -185,7 +185,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-The Old Lamp and the Letter",
+        "file": "002-Chapter 2-The Old Lamp and the Letter",
         "title": "The Old Lamp and the Letter",
         "pov": "Shen Yan",
         "characters": [
@@ -372,7 +372,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-The Pact at the Ferry",
+        "file": "003-Chapter 3-The Pact at the Ferry",
         "title": "The Pact at the Ferry",
         "pov": "Lin Wanzhao",
         "characters": [
@@ -416,10 +416,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "002-第二卷-Storm Gathering",
+    "name": "002-Volume 2-Storm Gathering",
     "chapters": [
       {
-        "file": "001-第一章-The Broken Bridge",
+        "file": "001-Chapter 1-The Broken Bridge",
         "title": "The Broken Bridge",
         "pov": "Shen Yan",
         "characters": [
@@ -454,7 +454,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-An Old Friend Named Shen",
+        "file": "002-Chapter 2-An Old Friend Named Shen",
         "title": "An Old Friend Named Shen",
         "pov": "Gu Changfeng",
         "characters": [
@@ -489,7 +489,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-Questioning the Blade by Lamplight",
+        "file": "003-Chapter 3-Questioning the Blade by Lamplight",
         "title": "Questioning the Blade by Lamplight",
         "pov": "Lin Wanzhao",
         "characters": [
@@ -525,10 +525,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "003-第三卷-Clouds Part, Moon Rises",
+    "name": "003-Volume 3-Clouds Part, Moon Rises",
     "chapters": [
       {
-        "file": "001-第一章-The Returning Boat",
+        "file": "001-Chapter 1-The Returning Boat",
         "title": "The Returning Boat",
         "pov": "Shen Yan",
         "characters": [
@@ -567,7 +567,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-Next Spring",
+        "file": "002-Chapter 2-Next Spring",
         "title": "Next Spring",
         "pov": "Shen Yan",
         "characters": [
@@ -602,10 +602,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "004-第四卷-Layers of Lamplight",
+    "name": "004-Volume 4-Layers of Lamplight",
     "chapters": [
       {
-        "file": "001-第一章-The Unlit Lamp",
+        "file": "001-Chapter 1-The Unlit Lamp",
         "title": "The Unlit Lamp",
         "pov": "Shen Yan",
         "characters": [
@@ -635,7 +635,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-The Old Master of the Lamp Shop",
+        "file": "002-Chapter 2-The Old Master of the Lamp Shop",
         "title": "The Old Master of the Lamp Shop",
         "pov": "Shen Yan",
         "characters": [
@@ -664,7 +664,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-The Second Lamp",
+        "file": "003-Chapter 3-The Second Lamp",
         "title": "The Second Lamp",
         "pov": "Shen Yan",
         "characters": [
@@ -693,7 +693,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "004-第四章-[[Ajin]]'s [[Lamp Registry]]",
+        "file": "004-Chapter 4-[[Ajin]]'s [[Lamp Registry]]",
         "title": "[[Ajin]]'s [[Lamp Registry]]",
         "pov": "Ajin",
         "characters": [
@@ -721,7 +721,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "005-第五章-Night Talk at the Charity House",
+        "file": "005-Chapter 5-Night Talk at the Charity House",
         "title": "Night Talk at the Charity House",
         "pov": "Shen Yan",
         "characters": [
@@ -751,7 +751,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "006-第六章-Matching the Torn Letter",
+        "file": "006-Chapter 6-Matching the Torn Letter",
         "title": "Matching the Torn Letter",
         "pov": "Shen Yan",
         "characters": [
@@ -780,7 +780,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "007-第七章-The Constable's Blade",
+        "file": "007-Chapter 7-The Constable's Blade",
         "title": "The Constable's Blade",
         "pov": "Gu Changfeng",
         "characters": [
@@ -809,7 +809,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "008-第八章-Wanzhao's Origins",
+        "file": "008-Chapter 8-Wanzhao's Origins",
         "title": "Wanzhao's Origins",
         "pov": "Lin Wanzhao",
         "characters": [
@@ -838,7 +838,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "009-第九章-Reunion at the Stage",
+        "file": "009-Chapter 9-Reunion at the Stage",
         "title": "Reunion at the Stage",
         "pov": "Shen Yan",
         "characters": [
@@ -867,7 +867,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "010-第十章-A Deal by Lamplight",
+        "file": "010-Chapter 10-A Deal by Lamplight",
         "title": "A Deal by Lamplight",
         "pov": "Shen Yan",
         "characters": [
@@ -905,10 +905,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "005-第五卷-The Old Case Like Mist",
+    "name": "005-Volume 5-The Old Case Like Mist",
     "chapters": [
       {
-        "file": "001-第一章-A Place to Stay",
+        "file": "001-Chapter 1-A Place to Stay",
         "title": "A Place to Stay",
         "pov": "Ajin",
         "characters": [
@@ -938,7 +938,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-The Blank Tablet",
+        "file": "002-Chapter 2-The Blank Tablet",
         "title": "The Blank Tablet",
         "pov": "Shen Yan",
         "characters": [
@@ -967,7 +967,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-Son of an Old Servant",
+        "file": "003-Chapter 3-Son of an Old Servant",
         "title": "Son of an Old Servant",
         "pov": "Xie Wujiu",
         "characters": [
@@ -996,7 +996,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "004-第四章-Twenty Years Ago",
+        "file": "004-Chapter 4-Twenty Years Ago",
         "title": "Twenty Years Ago",
         "pov": "Gu Changfeng",
         "characters": [
@@ -1025,7 +1025,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "005-第五章-The Belated Letter",
+        "file": "005-Chapter 5-The Belated Letter",
         "title": "The Belated Letter",
         "pov": "Gu Changfeng",
         "characters": [
@@ -1054,7 +1054,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "006-第六章-Old Grudge at the Ferry",
+        "file": "006-Chapter 6-Old Grudge at the Ferry",
         "title": "Old Grudge at the Ferry",
         "pov": "Lin Wanzhao",
         "characters": [
@@ -1083,7 +1083,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "007-第七章-Who Gave the Order",
+        "file": "007-Chapter 7-Who Gave the Order",
         "title": "Who Gave the Order",
         "pov": "Shen Yan",
         "characters": [
@@ -1112,7 +1112,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "008-第八章-The Old Prefect",
+        "file": "008-Chapter 8-The Old Prefect",
         "title": "The Old Prefect",
         "pov": "Shen Yan",
         "characters": [
@@ -1141,7 +1141,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "009-第九章-The Night the Lamp Burned",
+        "file": "009-Chapter 9-The Night the Lamp Burned",
         "title": "The Night the Lamp Burned",
         "pov": "Shen Yan",
         "characters": [
@@ -1170,7 +1170,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "010-第十章-The Cast Shadow",
+        "file": "010-Chapter 10-The Cast Shadow",
         "title": "The Cast Shadow",
         "pov": "Shen Yan",
         "characters": [
@@ -1201,10 +1201,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "006-第六卷-Daybreak over Qinglan",
+    "name": "006-Volume 6-Daybreak over Qinglan",
     "chapters": [
       {
-        "file": "001-第一章-The Shadow Returns",
+        "file": "001-Chapter 1-The Shadow Returns",
         "title": "The Shadow Returns",
         "pov": "Shen Yan",
         "characters": [
@@ -1241,7 +1241,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-Not the Killer",
+        "file": "002-Chapter 2-Not the Killer",
         "title": "Not the Killer",
         "pov": "Shen Yan",
         "characters": [
@@ -1271,7 +1271,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-The Second Person",
+        "file": "003-Chapter 3-The Second Person",
         "title": "The Second Person",
         "pov": "Ajin",
         "characters": [
@@ -1300,7 +1300,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "004-第四章-The Minister's Secret Letter",
+        "file": "004-Chapter 4-The Minister's Secret Letter",
         "title": "The Minister's Secret Letter",
         "pov": "Shen Yan",
         "characters": [
@@ -1330,7 +1330,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "005-第五章-The Shen Family's Ledger",
+        "file": "005-Chapter 5-The Shen Family's Ledger",
         "title": "The Shen Family's Ledger",
         "pov": "Shen Yan",
         "characters": [
@@ -1360,7 +1360,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "006-第六章-Where the Ledger Went",
+        "file": "006-Chapter 6-Where the Ledger Went",
         "title": "Where the Ledger Went",
         "pov": "Shen Yan",
         "characters": [
@@ -1389,7 +1389,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "007-第七章-The One Who Got There First",
+        "file": "007-Chapter 7-The One Who Got There First",
         "title": "The One Who Got There First",
         "pov": "Gu Changfeng",
         "characters": [
@@ -1418,7 +1418,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "008-第八章-Turning the Tables",
+        "file": "008-Chapter 8-Turning the Tables",
         "title": "Turning the Tables",
         "pov": "Shen Yan",
         "characters": [
@@ -1448,7 +1448,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "009-第九章-[[Xie Wujiu]]'s Choice",
+        "file": "009-Chapter 9-[[Xie Wujiu]]'s Choice",
         "title": "[[Xie Wujiu]]'s Choice",
         "pov": "Xie Wujiu",
         "characters": [
@@ -1476,7 +1476,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "010-第十章-Night Raid on the Yamen",
+        "file": "010-Chapter 10-Night Raid on the Yamen",
         "title": "Night Raid on the Yamen",
         "pov": "Xie Wujiu",
         "characters": [
@@ -1505,7 +1505,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "011-第十一章-Justice, Long Overdue",
+        "file": "011-Chapter 11-Justice, Long Overdue",
         "title": "Justice, Long Overdue",
         "pov": "Shen Yan",
         "characters": [
@@ -1534,7 +1534,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "012-第十二章-The Minister's Spy",
+        "file": "012-Chapter 12-The Minister's Spy",
         "title": "The Minister's Spy",
         "pov": "Lin Wanzhao",
         "characters": [
@@ -1563,7 +1563,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "013-第十三章-The Leak",
+        "file": "013-Chapter 13-The Leak",
         "title": "The Leak",
         "pov": "Shen Yan",
         "characters": [
@@ -1593,7 +1593,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "014-第十四章-[[Ajin]]'s Boat",
+        "file": "014-Chapter 14-[[Ajin]]'s Boat",
         "title": "[[Ajin]]'s Boat",
         "pov": "Ajin",
         "characters": [
@@ -1625,10 +1625,10 @@ export const VOLUMES_EN: ExampleVolume[] = [
     ]
   },
   {
-    "name": "007-第七卷-Next Spring",
+    "name": "007-Volume 7-Next Spring",
     "chapters": [
       {
-        "file": "001-第一章-Holding the Rear",
+        "file": "001-Chapter 1-Holding the Rear",
         "title": "Holding the Rear",
         "pov": "Xie Wujiu",
         "characters": [
@@ -1657,7 +1657,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "002-第二章-Joining the Lamps Aboard",
+        "file": "002-Chapter 2-Joining the Lamps Aboard",
         "title": "Joining the Lamps Aboard",
         "pov": "Shen Yan",
         "characters": [
@@ -1687,7 +1687,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "003-第三章-The Final Half Page",
+        "file": "003-Chapter 3-The Final Half Page",
         "title": "The Final Half Page",
         "pov": "Shen Yan",
         "characters": [
@@ -1717,7 +1717,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "004-第四章-Journey to the Capital",
+        "file": "004-Chapter 4-Journey to the Capital",
         "title": "Journey to the Capital",
         "pov": "Shen Yan",
         "characters": [
@@ -1748,7 +1748,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "005-第五章-Turmoil in the Capital",
+        "file": "005-Chapter 5-Turmoil in the Capital",
         "title": "Turmoil in the Capital",
         "pov": "Shen Yan",
         "characters": [
@@ -1778,7 +1778,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "006-第六章-Finale at the Stage",
+        "file": "006-Chapter 6-Finale at the Stage",
         "title": "Finale at the Stage",
         "pov": "Shen Yan",
         "characters": [
@@ -1809,7 +1809,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "007-第七章-The Lamp Illuminates Justice",
+        "file": "007-Chapter 7-The Lamp Illuminates Justice",
         "title": "The Lamp Illuminates Justice",
         "pov": "Shen Yan",
         "characters": [
@@ -1839,7 +1839,7 @@ export const VOLUMES_EN: ExampleVolume[] = [
         ]
       },
       {
-        "file": "008-第八章-Next Spring",
+        "file": "008-Chapter 8-Next Spring",
         "title": "Next Spring",
         "pov": "Shen Yan",
         "characters": [

@@ -1268,19 +1268,19 @@ export async function generateExampleContent(
 
   // settings 路径（跟随当前项目配置）
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
-  const chapterRoot = p('chapterRoot') || (isEn ? '小说/05-Chapters' : '小说/05-正文')
-  const outlineRoot = p('outlineRoot') || (isEn ? '小说/01-Outline' : '小说/01-大纲')
-  const characterFolder = p('characterFolder') || (isEn ? '小说/03-Characters' : '小说/03-角色')
-  const dictionaryRoot = p('dictionaryRoot') || (isEn ? '小说/02-Settings' : '小说/02-设定')
-  const eventRoot = p('eventRoot') || (isEn ? '小说/08-Events' : '小说/08-事件')
-  const sceneRoot = p('sceneRoot') || (isEn ? '小说/06-Scenes' : '小说/06-场景')
-  const itemRoot = p('itemRoot') || (isEn ? '小说/07-Items' : '小说/07-物品')
-  const snowflakeFolder = p('snowflakeFolder') || (isEn ? '小说/10-Snowflake' : '小说/10-雪花')
-  const mapRoot = p('mapRoot') || (isEn ? '小说/09-Maps' : '小说/09-地图')
-  const recycleBinRoot = p('recycleBinRoot') || (isEn ? '小说/14-Recycle Bin' : '小说/14-回收站')
-  const snapshotRoot = p('snapshotRoot') || (isEn ? '小说/13-Snapshots' : '小说/13-快照')
-  const exportRoot = p('exportRoot') || (isEn ? '小说/12-Export' : '小说/12-导出')
-  const assetFolder = p('assetFolder') || (isEn ? '小说/04-Assets' : '小说/04-素材')
+  const chapterRoot = p('chapterRoot') || (isEn ? 'Novel/05-Chapters' : '小说/05-正文')
+  const outlineRoot = p('outlineRoot') || (isEn ? 'Novel/01-Outline' : '小说/01-大纲')
+  const characterFolder = p('characterFolder') || (isEn ? 'Novel/03-Characters' : '小说/03-角色')
+  const dictionaryRoot = p('dictionaryRoot') || (isEn ? 'Novel/02-Settings' : '小说/02-设定')
+  const eventRoot = p('eventRoot') || (isEn ? 'Novel/08-Events' : '小说/08-事件')
+  const sceneRoot = p('sceneRoot') || (isEn ? 'Novel/06-Scenes' : '小说/06-场景')
+  const itemRoot = p('itemRoot') || (isEn ? 'Novel/07-Items' : '小说/07-物品')
+  const snowflakeFolder = p('snowflakeFolder') || (isEn ? 'Novel/10-Snowflake' : '小说/10-雪花')
+  const mapRoot = p('mapRoot') || (isEn ? 'Novel/09-Maps' : '小说/09-地图')
+  const recycleBinRoot = p('recycleBinRoot') || (isEn ? 'Novel/14-Recycle Bin' : '小说/14-回收站')
+  const snapshotRoot = p('snapshotRoot') || (isEn ? 'Novel/13-Snapshots' : '小说/13-快照')
+  const exportRoot = p('exportRoot') || (isEn ? 'Novel/12-Export' : '小说/12-导出')
+  const assetFolder = p('assetFolder') || (isEn ? 'Novel/04-Assets' : '小说/04-素材')
   const drawingFolder = `${assetFolder}/${isEn ? 'Drawings' : '绘图'}`
   const dailyGoal = settings.dailyGoal > 0 ? settings.dailyGoal : 1000
 
@@ -1488,7 +1488,7 @@ export async function generateExampleContent(
 
   // ---------- 雪花手稿 + 画布 ----------
   const sysFallback = (zh: string, en: string): string =>
-    p('systemRoot') || (isEn ? '小说/11-System Data/' + en : '小说/_系统数据/' + zh)
+    p('systemRoot') || (isEn ? 'Novel/11-System Data/' + en : '小说/_系统数据/' + zh)
   const manuscriptPaths: string[] = []
   for (const m of MANU_DATA) {
     const rel = `${snowflakeFolder}/${m.name}.md`

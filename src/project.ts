@@ -18,8 +18,18 @@ export const DEFAULT_SYSTEM_DIR = '11-系统数据'
 
 /** 使用说明文档名：与示例导览合并后，唯一的用户文档放在项目根目录 */
 export const SYSTEM_README_NAME = '示例导览.md'
+/** 英文界面下同一篇用户文档的文件名（中文名仍是旧项目兼容契约） */
+export const SYSTEM_README_NAME_EN = 'Sample Guide.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 16
+export const SYSTEM_README_VERSION = 17
+
+/** 按当前界面语言取唯一用户文档的文件名 */
+export function systemReadmeName(lang: Language = 'zh'): string {
+  return lang === 'en' ? SYSTEM_README_NAME_EN : SYSTEM_README_NAME
+}
+
+/** 旧版导览标题（用于识别插件生成的文档，不碰用户手写笔记） */
+export const LEGACY_README_TITLE_RE = /^#\s*🧭\s*(?:示例导览|Sample Walkthrough)/m
 
 /**
  * 使用说明里统一使用的假想示例项目。
@@ -284,16 +294,20 @@ export function resetTargetPaths(settings: MaziSettings): string[] {
  * 兼容旧配置：老版本把说明放在 systemRoot 下，那里若还留着旧「说明.md」，
  * 会在初始化时由 ProjectService 清理，这里只认新的唯一位置。
  */
-export function systemReadmePath(settings: Partial<MaziSettings>): string {
+export function systemReadmePath(
+  settings: Partial<MaziSettings>,
+  lang: Language = 'zh'
+): string {
+  const name = systemReadmeName(lang)
   const s = settings as unknown as Record<string, unknown>
   const root = normalizeVaultPath(String(s.projectRoot ?? ''))
-  if (root) return `${root}/${SYSTEM_README_NAME}`
+  if (root) return `${root}/${name}`
   // 兜底：老配置缺 projectRoot 时，尝试从章节根反推
-  // 兼容老目录「/正文」与新目录「/05-正文」两种结尾
+  // 兼容老目录「/正文」与新目录「/05-正文」「/05-Chapters」两种结尾
   const chapterRoot = normalizeVaultPath(String(s.chapterRoot ?? ''))
-  const chapterMatch = /^(.*\/)(?:\d+-)?正文$/.exec(chapterRoot)
+  const chapterMatch = /^(.*\/)(?:\d+-)?(?:正文|Chapters)$/.exec(chapterRoot)
   if (chapterMatch) {
-    return `${chapterMatch[1]}${SYSTEM_README_NAME}`
+    return `${chapterMatch[1]}${name}`
   }
   return ''
 }

@@ -10,7 +10,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
-import { t } from '../i18n'
+import { getLanguage, t } from '../i18n'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { LinkScanModal } from '../ui/linkScanModal'
@@ -192,7 +192,7 @@ class NewVolumeModal extends Modal {
     preview.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const updateName = () => {
       const title = input.value.trim()
-      this.draftName = formatVolumeName(nextNum, title)
+      this.draftName = formatVolumeName(nextNum, title, getLanguage())
       preview.textContent = t('ct.willSaveAs', { name: this.draftName })
     }
     input.select()
@@ -286,7 +286,7 @@ class NewChapterModal extends Modal {
     preview.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')
     const updateName = () => {
       const title = nameInput.value.trim() || t('ct.newChapter.default')
-      this.draft.name = formatChapterName(nextNum, title)
+      this.draft.name = formatChapterName(nextNum, title, getLanguage())
       preview.textContent = t('ct.willSaveAs', { name: this.draft.name })
     }
     nameInput.select()
@@ -1247,7 +1247,7 @@ export class ChapterTreeView extends ItemView {
       onSubmit: (input) => {
         // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
         const order = parsed.order || idx || 1
-        const newName = normalizeVolumeName(parseName(input.trim()).title, order)
+        const newName = normalizeVolumeName(parseName(input.trim()).title, order, getLanguage())
         if (!input.trim() || newName === folder.name) return
         const newPath = `${folder.parent?.path ?? ''}/${newName}`.replace(/^\/+/, '')
         if (this.app.vault.getAbstractFileByPath(newPath)) {
@@ -1281,7 +1281,7 @@ export class ChapterTreeView extends ItemView {
       onSubmit: (input) => {
         // 序号保留原有的（不可修改），用户输入只作为标题（即使粘贴带序号也剥离）
         const order = parsed.order || 1
-        const newName = normalizeChapterName(parseName(input.trim().replace(/\.md$/i, '')).title, order)
+        const newName = normalizeChapterName(parseName(input.trim().replace(/\.md$/i, '')).title, order, getLanguage())
         if (!input.trim() || newName === file.basename) return
         const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
         if (this.app.vault.getAbstractFileByPath(newPath)) {

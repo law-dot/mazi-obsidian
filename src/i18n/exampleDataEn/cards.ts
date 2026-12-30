@@ -52,13 +52,13 @@ export const EVENTS_EN = [
 ]
 
 export const SCENES_EN = [
-  { name: 'Qinglan Ferry', category: 'Natural landscape', timeOfDay: 'Night', environment: 'Stone steps, river mist, moored boats', atmosphere: 'Damp, quiet', relatedCharacters: ['Lin Wanzhao', 'Shen Yan'], relatedChapters: ['003-第三章-The Pact at the Ferry', '001-第一章-The Returning Boat'], map: '',
+  { name: 'Qinglan Ferry', category: 'Natural landscape', timeOfDay: 'Night', environment: 'Stone steps, river mist, moored boats', atmosphere: 'Damp, quiet', relatedCharacters: ['Lin Wanzhao', 'Shen Yan'], relatedChapters: ['003-Chapter 3-The Pact at the Ferry', '001-Chapter 1-The Returning Boat'], map: '',
     desc: 'The old ferry at the east end of town, where the night mist lies thicker than elsewhere. A patrol lantern at the top of the stone steps never goes out.' },
-  { name: 'Old Lamp Shop', category: 'Interior', timeOfDay: 'Dusk', environment: 'Bamboo-ribbed shades, old workbench, bronze lamps under the eaves', atmosphere: 'Warm and worn', relatedCharacters: ['Shen Yan', 'Ajin'], relatedChapters: ['001-第一章-The Rainy Night Visitor', '002-第二章-The Old Lamp and the Letter', '003-第三章-Questioning the Blade by Lamplight'], map: '',
+  { name: 'Old Lamp Shop', category: 'Interior', timeOfDay: 'Dusk', environment: 'Bamboo-ribbed shades, old workbench, bronze lamps under the eaves', atmosphere: 'Warm and worn', relatedCharacters: ['Shen Yan', 'Ajin'], relatedChapters: ['001-Chapter 1-The Rainy Night Visitor', '002-Chapter 2-The Old Lamp and the Letter', '003-Chapter 3-Questioning the Blade by Lamplight'], map: '',
     desc: 'A shop passed down three generations of the Shen family. Of the two bronze lamps beneath the eaves, one is the original and one was returned on a rainy night.' },
-  { name: 'City God Stage', category: 'Interior / Stage', timeOfDay: 'Night', environment: 'Stage, red lanterns, an empty lamp position', atmosphere: 'Festive, with a hollow at its heart', relatedCharacters: ['Xie Wujiu', 'Lin Wanzhao'], relatedChapters: ['001-第一章-The Broken Bridge', '008-第八章-Next Spring'], map: '',
+  { name: 'City God Stage', category: 'Interior / Stage', timeOfDay: 'Night', environment: 'Stage, red lanterns, an empty lamp position', atmosphere: 'Festive, with a hollow at its heart', relatedCharacters: ['Xie Wujiu', 'Lin Wanzhao'], relatedChapters: ['001-Chapter 1-The Broken Bridge', '008-Chapter 8-Next Spring'], map: '',
     desc: 'The heart of the Spring Lantern Festival. One lamp at the center is deliberately left unlit, with a single character "Leave" written on red paper.' },
-  { name: 'Gu Family Old House', category: 'Interior', timeOfDay: 'Afternoon', environment: 'Courtyard, rattan chair, stone table', atmosphere: 'Dusty, restrained', relatedCharacters: ['Gu Changfeng', 'Lin Wanzhao'], relatedChapters: ['002-第二章-An Old Friend Named Shen'], map: '',
+  { name: 'Gu Family Old House', category: 'Interior', timeOfDay: 'Afternoon', environment: 'Courtyard, rattan chair, stone table', atmosphere: 'Dusty, restrained', relatedCharacters: ['Gu Changfeng', 'Lin Wanzhao'], relatedChapters: ['002-Chapter 2-An Old Friend Named Shen'], map: '',
     desc: 'Uninhabited for years, yet its door hinges are regularly oiled. The old token opens this door.' }
 ]
 

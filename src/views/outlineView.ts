@@ -7,7 +7,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
-import { t } from '../i18n'
+import { getLanguage, t } from '../i18n'
 import type MaziPlugin from '../main'
 import { renderEmptyGuide } from '../utils/emptyGuide'
 import { TextPromptModal } from '../ui/textPromptModal'
@@ -624,7 +624,7 @@ export class OutlineView extends ItemView {
         return null
       },
       onSubmit: (titleInput) => {
-        const name = formatChapterName(suggestNum, titleInput.trim() || t('ct.newChapter.default'))
+        const name = formatChapterName(suggestNum, titleInput.trim() || t('ct.newChapter.default'), getLanguage())
         if (existing.includes(name)) {
           new Notice(t('v.outline.duplicateChapter'))
           return
@@ -665,7 +665,7 @@ export class OutlineView extends ItemView {
       },
       onSubmit: (input) => {
         const order = parsed.order || 1
-        const newName = normalizeChapterName(parseName(input.trim()).title, order)
+        const newName = normalizeChapterName(parseName(input.trim()).title, order, getLanguage())
         if (!input.trim() || newName === entry.file.basename) return
         if (this.entries.some((e) => e.file.basename === newName && e.file.path !== entry.file.path)) {
           new Notice(t('v.outline.duplicateShort'))
@@ -753,7 +753,7 @@ export class OutlineView extends ItemView {
       submitText: t('common.rename'),
       onSubmit: (input) => {
         const order = parsed.order || 1
-        const newName = normalizeVolumeName(parseName(input.trim()).title, order)
+        const newName = normalizeVolumeName(parseName(input.trim()).title, order, getLanguage())
         if (!input.trim() || newName === sourceFolder.name) return
         void (async () => {
           try {
@@ -810,7 +810,7 @@ export class OutlineView extends ItemView {
       const preloaded = volPath ? await readVolumeOutlineMap(this.app, volPath) : undefined
       const pairs = plans.map((p, i) => ({
         oldBasename: p.oldBasename,
-        newBasename: formatChapterName(i + 1, p.title)
+        newBasename: formatChapterName(i + 1, p.title, getLanguage())
       }))
       const tmpBase = (i: number) => `_tmp_${String(i).padStart(3, '0')}`
 

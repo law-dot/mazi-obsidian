@@ -10,6 +10,7 @@ import {
   writeChapterOutlineToVolume
 } from './volumeOutline'
 import { computeChapterWordCount } from './wordCount'
+import { getLanguage } from '../i18n'
 
 /**
  * P6c：雪花章节卡 → 正文章节的产出闭环。
@@ -107,7 +108,7 @@ export async function expandChapterFromCard(
   const { app, cardId, cardTitle, cardBody, volumeFolder, chapterRoot } = input
   const order = nextChapterOrder(volumeFolder, chapterRoot)
   const title = (cardTitle || '').trim() || '新章节'
-  const name = formatChapterName(order, parseName(title).title || title)
+  const name = formatChapterName(order, parseName(title).title || title, getLanguage())
   const filePath = freeChapterPath(app, volumeFolder, name)
 
   // 标题行取纯标题；卡片正文作为开篇草稿写入正文（概要另有其位，不重复塞正文）

@@ -7,7 +7,7 @@ import {
   TFolder,
   WorkspaceLeaf
 } from 'obsidian'
-import { t } from '../i18n'
+import { getLanguage, t } from '../i18n'
 import type MaziPlugin from '../main'
 import { TextPromptModal } from '../ui/textPromptModal'
 import { PickVolumeForChapterModal } from '../ui/snowflakeVolumePicker'
@@ -763,7 +763,7 @@ export class OutlineNoteView extends ItemView {
         async (title) => {
           const order =
             volumes.reduce((max, v) => Math.max(max, parseName(v.name).order), 0) + 1
-          const name = formatVolumeName(order, title)
+          const name = formatVolumeName(order, title, getLanguage())
           try {
             const folder = await this.app.vault.createFolder(`${chapterRoot}/${name}`)
             new Notice(t('v.onote.volumeCreated', { name }))

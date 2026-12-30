@@ -1806,7 +1806,7 @@ export default class MaziPlugin extends Plugin {
 
       const parsed = parseName(file.basename)
       const order = parsed.order || 1
-      const newName = formatChapterName(order, h1)
+      const newName = formatChapterName(order, h1, getUiLanguage())
       if (newName === file.basename) return
       const newPath = `${file.parent?.path ?? ''}/${newName}.md`.replace(/^\/+/, '')
       if (this.app.vault.getAbstractFileByPath(newPath)) return // 重名则跳过，不打断写作
@@ -1845,7 +1845,7 @@ export default class MaziPlugin extends Plugin {
     const p = normalizeVaultPath(path)
     if (!p) return false
     // 打开「说明.md」不该弹「请勿手动编辑」警告
-    if (p === systemReadmePath(this.data.settings)) return false
+    if (p === systemReadmePath(this.data.settings, getUiLanguage())) return false
     const root = normalizeVaultPath(this.data.settings.systemRoot || '')
     if (root && (p === root || p.startsWith(`${root}/`))) return true
     return systemFilePaths(this.data.settings).includes(p)
