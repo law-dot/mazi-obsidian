@@ -11,6 +11,7 @@ import {
 import { normalizeVaultPath } from './project'
 import { t, type Language } from './i18n'
 import { guideIntroContentEn } from './i18n/readmeEn'
+import * as EX from './i18n/exampleDataEn'
 
 /**
  * 初始化向导自动铺入的一整套「演示示例」——虚构作品《青岚记》。
@@ -99,7 +100,7 @@ function dkey(d: Date): string {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 }
 
-interface ChapterDef {
+export interface ChapterDef {
   file: string
   title: string
   pov: string
@@ -1248,26 +1249,38 @@ export function guideIntroContent(settings: MaziSettings, lang: Language = 'zh')
 /** 生成整套示例。返回创建 / 跳过 / 章节 / 字数统计。 */
 export async function generateExampleContent(
   app: App,
-  settings: MaziSettings
+  settings: MaziSettings,
+  lang: Language = 'zh'
 ): Promise<ExampleGenerateResult> {
   const ctx: WriteCtx = { app, created: 0, skipped: 0 }
+  const isEn = lang === 'en'
+  const VOL = isEn ? EX.VOLUMES_EN : VOLUMES
+  const CHAR = isEn ? EX.CHARACTERS_EN : CHARACTERS
+  const DICT_DATA = isEn ? EX.DICT_EN : DICT
+  const EVENT_DATA = isEn ? EX.EVENTS_EN : EVENTS
+  const SCENE_DATA = isEn ? EX.SCENES_EN : SCENES
+  const ITEM_DATA = isEn ? EX.ITEMS_EN : ITEMS
+  const MANU_DATA = isEn ? EX.MANUSCRIPTS_EN : MANUSCRIPTS
+  const IMG_NAME = (n: string): string => (isEn ? EX.IMAGE_NAMES_EN[n] || n : n)
+  const DESC_HEAD = isEn ? '## Description' : '## 描述'
+  const DETAIL_HEAD = isEn ? '## Details' : '## 详情'
 
   // settings 路径（跟随当前项目配置）
   const p = (key: keyof MaziSettings): string => normalizeVaultPath(String(settings[key] ?? ''))
-  const chapterRoot = p('chapterRoot') || '小说/05-正文'
-  const outlineRoot = p('outlineRoot') || '小说/01-大纲'
-  const characterFolder = p('characterFolder') || '小说/03-角色'
-  const dictionaryRoot = p('dictionaryRoot') || '小说/02-设定'
-  const eventRoot = p('eventRoot') || '小说/08-事件'
-  const sceneRoot = p('sceneRoot') || '小说/06-场景'
-  const itemRoot = p('itemRoot') || '小说/07-物品'
-  const snowflakeFolder = p('snowflakeFolder') || '小说/10-雪花'
-  const mapRoot = p('mapRoot') || '小说/09-地图'
-  const recycleBinRoot = p('recycleBinRoot') || '小说/14-回收站'
-  const snapshotRoot = p('snapshotRoot') || '小说/13-快照'
-  const exportRoot = p('exportRoot') || '小说/12-导出'
-  const assetFolder = p('assetFolder') || '小说/04-素材'
-  const drawingFolder = `${assetFolder}/绘图`
+  const chapterRoot = p('chapterRoot') || (isEn ? '小说/05-Chapters' : '小说/05-正文')
+  const outlineRoot = p('outlineRoot') || (isEn ? '小说/01-Outline' : '小说/01-大纲')
+  const characterFolder = p('characterFolder') || (isEn ? '小说/03-Characters' : '小说/03-角色')
+  const dictionaryRoot = p('dictionaryRoot') || (isEn ? '小说/02-Settings' : '小说/02-设定')
+  const eventRoot = p('eventRoot') || (isEn ? '小说/08-Events' : '小说/08-事件')
+  const sceneRoot = p('sceneRoot') || (isEn ? '小说/06-Scenes' : '小说/06-场景')
+  const itemRoot = p('itemRoot') || (isEn ? '小说/07-Items' : '小说/07-物品')
+  const snowflakeFolder = p('snowflakeFolder') || (isEn ? '小说/10-Snowflake' : '小说/10-雪花')
+  const mapRoot = p('mapRoot') || (isEn ? '小说/09-Maps' : '小说/09-地图')
+  const recycleBinRoot = p('recycleBinRoot') || (isEn ? '小说/14-Recycle Bin' : '小说/14-回收站')
+  const snapshotRoot = p('snapshotRoot') || (isEn ? '小说/13-Snapshots' : '小说/13-快照')
+  const exportRoot = p('exportRoot') || (isEn ? '小说/12-Export' : '小说/12-导出')
+  const assetFolder = p('assetFolder') || (isEn ? '小说/04-Assets' : '小说/04-素材')
+  const drawingFolder = `${assetFolder}/${isEn ? 'Drawings' : '绘图'}`
   const dailyGoal = settings.dailyGoal > 0 ? settings.dailyGoal : 1000
 
   const NOW_TS = Date.now()
@@ -1281,7 +1294,7 @@ export async function generateExampleContent(
   const chapterIndex: ChapterIndex[] = []
   let totalWords = 0
 
-  for (const vol of VOLUMES) {
+  for (const vol of VOL) {
     const volPath = `${chapterRoot}/${vol.name}`
     const volOutlineDir = `${outlineRoot}/${vol.name}`
     // 卷级路标链接：指向大纲目录下的本卷大纲，只给正文一个入口，不存任何设定内容
@@ -1328,7 +1341,7 @@ export async function generateExampleContent(
   // ---------- 大纲笔记（v1.27.3）：幕布式文字大纲示例 ----------
   // 两篇：一篇带章节链接（已转章节 ✓ 徽标），一篇纯草稿；都带父子层级供折叠/导图验证。
   // 块 ID 用固定值，保证每次初始化的引用锚点稳定。
-  const outlineNotes: { name: string; lines: string[] }[] = [
+  const outlineNotesZh: { name: string; lines: string[] }[] = [
     {
       name: '青岚记·第一卷脉络',
       lines: [
@@ -1355,22 +1368,26 @@ export async function generateExampleContent(
       ]
     }
   ]
-  for (const note of outlineNotes) {
+  for (const note of (isEn ? EX.OUTLINE_NOTES_EN : outlineNotesZh)) {
     await write(ctx, `${outlineRoot}/大纲笔记/${note.name}.md`, note.lines.join('\n') + '\n')
   }
 
   // ---------- 示例图片（v1.26.0）：头像/插图写入 素材/绘图/ ----------
   for (const img of EXAMPLE_IMAGES) {
-    await writeBinary(ctx, `${drawingFolder}/${img.name}.${img.ext}`, img.base64)
+    await writeBinary(ctx, `${drawingFolder}/${IMG_NAME(img.name)}.${img.ext}`, img.base64)
   }
 
   // ---------- 角色卡 ----------
-  const charAvatar: Record<string, string> = {
+  const charAvatar: Record<string, string> = isEn ? {
+    'Shen Yan': `${drawingFolder}/${IMG_NAME('沈砚')}.jpg`,
+    'Lin Wanzhao': `${drawingFolder}/${IMG_NAME('林晚照')}.jpg`,
+    'Xie Wujiu': `${drawingFolder}/${IMG_NAME('谢无咎')}.jpg`
+  } : {
     沈砚: `${drawingFolder}/沈砚.jpg`,
     林晚照: `${drawingFolder}/林晚照.jpg`,
     谢无咎: `${drawingFolder}/谢无咎.jpg`
   }
-  for (const c of CHARACTERS) {
+  for (const c of CHAR) {
     const lines = [
       'mazi-type: character',
       `name: "${c.name}"`,
@@ -1395,7 +1412,7 @@ export async function generateExampleContent(
   }
 
   // ---------- 设定词条 ----------
-  for (const d of DICT) {
+  for (const d of DICT_DATA) {
     await write(ctx, `${dictionaryRoot}/${d.name}.md`, fm([
       'mazi-type: dictionary',
       `name: "${d.name}"`,
@@ -1404,11 +1421,11 @@ export async function generateExampleContent(
       `parent: "${d.parent}"`,
       `relatedCharacters: ${yamlArr(d.relatedCharacters)}`,
       `aliases: ${yamlArr(d.aliases)}`
-    ]) + `## 描述\n\n${d.desc}\n`)
+    ]) + `${DESC_HEAD}\n\n${d.desc}\n`)
   }
 
   // ---------- 事件 ----------
-  for (const e of EVENTS) {
+  for (const e of EVENT_DATA) {
     await write(ctx, `${eventRoot}/${e.name}.md`, fm([
       'mazi-type: event',
       `name: "${e.name}"`,
@@ -1418,19 +1435,25 @@ export async function generateExampleContent(
       `location: "${e.location}"`,
       `involved: ${yamlArr(e.involved)}`,
       `tags: ${yamlArr(e.tags)}`
-    ]) + `## 详情\n\n${e.detail}\n`)
+    ]) + `${DETAIL_HEAD}\n\n${e.detail}\n`)
   }
 
   // ---------- 场景 / 物品 ----------
-  const sceneAvatar: Record<string, string> = {
+  const sceneAvatar: Record<string, string> = isEn ? {
+    'Qinglan Ferry': `${drawingFolder}/${IMG_NAME('青岚渡口')}.jpg`,
+    'Old Lamp Shop': `${drawingFolder}/${IMG_NAME('旧灯铺')}.jpg`
+  } : {
     青岚渡口: `${drawingFolder}/青岚渡口.jpg`,
     旧灯铺: `${drawingFolder}/旧灯铺.jpg`
   }
-  const sceneColor: Record<string, string> = {
+  const sceneColor: Record<string, string> = isEn ? {
+    'Qinglan Ferry': '#5AD8A6',
+    'Old Lamp Shop': '#F6BD16'
+  } : {
     青岚渡口: '#5AD8A6',  // 自然景观
     旧灯铺: '#F6BD16'    // 建筑内景
   }
-  for (const s of SCENES) {
+  for (const s of SCENE_DATA) {
     await write(ctx, `${sceneRoot}/${s.name}.md`, fm([
       'mazi-type: scene',
       `name: "${s.name}"`,
@@ -1445,9 +1468,9 @@ export async function generateExampleContent(
       'aliases: []',
       `avatar: "${sceneAvatar[s.name] || ''}"`,
       `color: "${sceneColor[s.name] || ''}"`
-    ]) + `## 描述\n\n${s.desc}\n`)
+    ]) + `${DESC_HEAD}\n\n${s.desc}\n`)
   }
-  for (const it of ITEMS) {
+  for (const it of ITEM_DATA) {
     await write(ctx, `${itemRoot}/${it.name}.md`, fm([
       'mazi-type: item',
       `name: "${it.name}"`,
@@ -1458,13 +1481,15 @@ export async function generateExampleContent(
       `relatedCharacters: ${yamlArr(it.relatedCharacters)}`,
       `summary: "${it.desc}"`,
       'aliases: []',
-      `avatar: "${it.name === '铜灯' ? `${drawingFolder}/铜灯.jpg` : ''}"`
-    ]) + `## 描述\n\n${it.desc}\n`)
+      `avatar: "${it.name === (isEn ? 'Bronze Lamp' : '铜灯') ? `${drawingFolder}/${IMG_NAME('铜灯')}.jpg` : ''}"`
+    ]) + `${DESC_HEAD}\n\n${it.desc}\n`)
   }
 
   // ---------- 雪花手稿 + 画布 ----------
+  const sysFallback = (zh: string, en: string): string =>
+    p('systemRoot') || (isEn ? '小说/11-System Data/' + en : '小说/_系统数据/' + zh)
   const manuscriptPaths: string[] = []
-  for (const m of MANUSCRIPTS) {
+  for (const m of MANU_DATA) {
     const rel = `${snowflakeFolder}/${m.name}.md`
     await write(ctx, rel, `# ${m.name.replace(/^\d+-/, '')}\n\n${m.text}\n`)
     manuscriptPaths.push(rel)
@@ -1473,9 +1498,9 @@ export async function generateExampleContent(
     id: 'sf-' + (i + 1), filePath: path, x: i * 300, y: i * 60,
     parentId: i === 0 ? null : 'sf-' + i
   }))
-  await write(ctx, p('snowflakeFile') || `${p('systemRoot') || '小说/_系统数据'}/雪花.md`,
-    '# 雪花写作\n\n> 节点结构由插件维护，手稿正文在同目录的 Markdown 笔记里。\n\n' + block('mazi-snowflake', snowNodes))
-  await write(ctx, p('snowflakeCanvasFile') || `${p('systemRoot') || '小说/_系统数据'}/雪花.canvas`, J({
+  await write(ctx, p('snowflakeFile') || sysFallback('雪花.md', 'Snowflake.md'),
+    (isEn ? EX.SNOWFLAKE_HEADER_EN : '# 雪花写作\n\n> 节点结构由插件维护，手稿正文在同目录的 Markdown 笔记里。\n\n') + block('mazi-snowflake', snowNodes))
+  await write(ctx, p('snowflakeCanvasFile') || sysFallback('雪花.canvas', 'Snowflake.canvas'), J({
     nodes: snowNodes.map((n) => ({ id: n.id, type: 'file', file: n.filePath, x: n.x, y: n.y, width: 240, height: 180 })),
     edges: snowNodes.filter((n) => n.parentId).map((n) => ({
       id: 'edge-' + n.parentId + '-' + n.id, fromNode: n.parentId, fromSide: 'right', toNode: n.id, toSide: 'left'
@@ -1483,54 +1508,87 @@ export async function generateExampleContent(
   }) + '\n')
 
   // ---------- 系统数据：时间线 / 伏笔 / 角色状态 ----------
-  await write(ctx, p('timelineFile') || `${p('systemRoot') || '小说/_系统数据'}/时间线.md`,
-    '# 时间线\n\n> 数据由「时间线面板」维护，示例为虚构作品《青岚记》。\n\n' + block('mazi-timeline', [
-      { id: 'tl-main', title: '主线 · 青岚旧案', nodes: [
-        { id: 'tl-m1', title: '府库失火', desc: '二十年前，灯籍中一页被墨涂去，案卷匆匆结案。' },
-        { id: 'tl-m2', title: '雨夜送灯', desc: '铜灯被送回旧灯铺，灯底刻着半个「沈」字。' },
-        { id: 'tl-m3', title: '残信现身', desc: '灯座夹层里的半页纸，笔迹与案卷批注一致。' },
-        { id: 'tl-m4', title: '顾家旧宅', desc: '顾长风承认写信号者姓沈，交出私扣的抄页。' }
-      ] },
-      { id: 'tl-side', title: '支线 · 灯铺日常', nodes: [
-        { id: 'tl-s1', title: '阿槿入铺', desc: '三年前被送到灯铺学手艺，从不提家里。' },
-        { id: 'tl-s2', title: '西桥断塌', desc: '渡口改道，阿槿一夜未归。' },
-        { id: 'tl-s3', title: '夜船归舟', desc: '阿槿带回灯籍残页，说出父亲也在册上。' }
-      ] }
-    ]))
+  const timelineZh = [
+    { id: 'tl-main', title: '主线 · 青岚旧案', nodes: [
+      { id: 'tl-m1', title: '府库失火', desc: '二十年前，灯籍中一页被墨涂去，案卷匆匆结案。' },
+      { id: 'tl-m2', title: '雨夜送灯', desc: '铜灯被送回旧灯铺，灯底刻着半个「沈」字。' },
+      { id: 'tl-m3', title: '残信现身', desc: '灯座夹层里的半页纸，笔迹与案卷批注一致。' },
+      { id: 'tl-m4', title: '顾家旧宅', desc: '顾长风承认写信号者姓沈，交出私扣的抄页。' }
+    ] },
+    { id: 'tl-side', title: '支线 · 灯铺日常', nodes: [
+      { id: 'tl-s1', title: '阿槿入铺', desc: '三年前被送到灯铺学手艺，从不提家里。' },
+      { id: 'tl-s2', title: '西桥断塌', desc: '渡口改道，阿槿一夜未归。' },
+      { id: 'tl-s3', title: '夜船归舟', desc: '阿槿带回灯籍残页，说出父亲也在册上。' }
+    ] }
+  ]
+  await write(ctx, p('timelineFile') || sysFallback('时间线.md', 'Timeline.md'),
+    (isEn ? EX.TIMELINE_HEADER_EN : '# 时间线\n\n> 数据由「时间线面板」维护，示例为虚构作品《青岚记》。\n\n') +
+    block('mazi-timeline', isEn ? EX.TIMELINE_EN : timelineZh))
 
   const at = (i: number): ChapterIndex => chapterIndex[i]
-  await write(ctx, p('foreshadowingFile') || `${p('systemRoot') || '小说/_系统数据'}/伏笔.md`,
-    '# 伏笔\n\n> 数据由「伏笔面板」维护；状态 pending = 待回收，resolved = 已回收。\n\n' + block('mazi-foreshadowing', [
-      { id: 'fs-1', content: '灯底朝上，刻着半个字', note: '与沈父的名字对上', chapter: at(0).file, chapterPath: at(0).rel, createdAt: iso(60), status: 'pending', resolvedChapter: '', resolvedChapterPath: '', resolvedAt: '' },
-      { id: 'fs-2', content: '末尾落款被水洇成一团淡墨', note: '第五章由顾长风点破笔迹', chapter: at(1).file, chapterPath: at(1).rel, createdAt: iso(55), status: 'resolved', resolvedChapter: at(4).file, resolvedChapterPath: at(4).rel, resolvedAt: iso(9) },
-      { id: 'fs-3', content: '一截青色衣角', note: '谢无咎在戏台边送来同色青绸', chapter: at(0).file, chapterPath: at(0).rel, createdAt: iso(60), status: 'resolved', resolvedChapter: at(3).file, resolvedChapterPath: at(3).rel, resolvedAt: iso(12) },
-      { id: 'fs-4', content: '学徒的围裙叠得整整齐齐，人却一夜没回', note: '归舟一章交代去向', chapter: at(3).file, chapterPath: at(3).rel, createdAt: iso(20), status: 'pending', resolvedChapter: '', resolvedChapterPath: '', resolvedAt: '' },
-      { id: 'fs-5', content: '戏台中央空出一盏位子，红纸写「留」', note: '春灯会终局回收', chapter: at(7).file, chapterPath: at(7).rel, createdAt: iso(4), status: 'pending', resolvedChapter: '', resolvedChapterPath: '', resolvedAt: '' }
-    ]))
-  await write(ctx, p('characterStateFile') || `${p('systemRoot') || '小说/_系统数据'}/角色状态.md`,
-    '# 角色状态时间线\n\n> 数据由「角色状态时间线」面板维护。\n\n' + block('mazi-character-state', [
-      { id: 'cs-1', character: '沈砚', chapter: '第一卷 · 第1章', chapterOrder: 1, type: '心理', value: '守着铺子，不愿多问', note: '雨夜之后开始动摇', createdAt: iso(60) },
-      { id: 'cs-2', character: '沈砚', chapter: '第一卷 · 第3章', chapterOrder: 2, type: '关系', value: '与林晚照定下分工', note: '你查灯，我查人', createdAt: iso(45) },
-      { id: 'cs-3', character: '林晚照', chapter: '第一卷 · 第3章', chapterOrder: 1, type: '物品', value: '随身旧牌', note: '能开顾家旧宅的门', createdAt: iso(45) },
-      { id: 'cs-4', character: '顾长风', chapter: '第二卷 · 第5章', chapterOrder: 1, type: '心理', value: '终于交出抄页', note: '压了二十年', createdAt: iso(9) },
-      { id: 'cs-5', character: '阿槿', chapter: '第三卷 · 第7章', chapterOrder: 1, type: '位置', value: '下游纸坊 → 归舟', note: '带回灯籍残页', createdAt: iso(3) },
-      { id: 'cs-6', character: '谢无咎', chapter: '第二卷 · 第6章', chapterOrder: 1, type: '关系', value: '与沈砚正面对峙', note: '留下「春灯会见」', createdAt: iso(7) }
-    ]))
+  const foreshadowMeta = [
+    { chapter: 0, createdAt: 60, status: 'pending', resolved: -1, resolvedAt: 0 },
+    { chapter: 1, createdAt: 55, status: 'resolved', resolved: 4, resolvedAt: 9 },
+    { chapter: 0, createdAt: 60, status: 'resolved', resolved: 3, resolvedAt: 12 },
+    { chapter: 3, createdAt: 20, status: 'pending', resolved: -1, resolvedAt: 0 },
+    { chapter: 7, createdAt: 4, status: 'pending', resolved: -1, resolvedAt: 0 }
+  ]
+  const foreshadowZh = [
+    { content: '灯底朝上，刻着半个字', note: '与沈父的名字对上' },
+    { content: '末尾落款被水洇成一团淡墨', note: '第五章由顾长风点破笔迹' },
+    { content: '一截青色衣角', note: '谢无咎在戏台边送来同色青绸' },
+    { content: '学徒的围裙叠得整整齐齐，人却一夜没回', note: '归舟一章交代去向' },
+    { content: '戏台中央空出一盏位子，红纸写「留」', note: '春灯会终局回收' }
+  ]
+  await write(ctx, p('foreshadowingFile') || sysFallback('伏笔.md', 'Foreshadowing.md'),
+    (isEn ? EX.FORESHADOW_HEADER_EN : '# 伏笔\n\n> 数据由「伏笔面板」维护；状态 pending = 待回收，resolved = 已回收。\n\n') +
+    block('mazi-foreshadowing', (isEn ? EX.FORESHADOW_EN : foreshadowZh).map((f, i) => {
+      const m = foreshadowMeta[i]
+      return {
+        id: 'fs-' + (i + 1), content: f.content, note: f.note,
+        chapter: at(m.chapter).file, chapterPath: at(m.chapter).rel,
+        createdAt: iso(m.createdAt), status: m.status,
+        resolvedChapter: m.resolved >= 0 ? at(m.resolved).file : '',
+        resolvedChapterPath: m.resolved >= 0 ? at(m.resolved).rel : '',
+        resolvedAt: m.resolvedAt ? iso(m.resolvedAt) : ''
+      }
+    })))
+
+  const charStateCreated = [60, 45, 45, 9, 3, 7]
+  await write(ctx, p('characterStateFile') || sysFallback('角色状态.md', 'CharacterState.md'),
+    (isEn ? EX.CHAR_STATE_HEADER_EN : '# 角色状态时间线\n\n> 数据由「角色状态时间线」面板维护。\n\n') +
+    block('mazi-character-state', (isEn ? EX.CHAR_STATE_EN : [
+      { id: 'cs-1', character: '沈砚', chapter: '第一卷 · 第1章', chapterOrder: 1, type: '心理', value: '守着铺子，不愿多问', note: '雨夜之后开始动摇' },
+      { id: 'cs-2', character: '沈砚', chapter: '第一卷 · 第3章', chapterOrder: 2, type: '关系', value: '与林晚照定下分工', note: '你查灯，我查人' },
+      { id: 'cs-3', character: '林晚照', chapter: '第一卷 · 第3章', chapterOrder: 1, type: '物品', value: '随身旧牌', note: '能开顾家旧宅的门' },
+      { id: 'cs-4', character: '顾长风', chapter: '第二卷 · 第5章', chapterOrder: 1, type: '心理', value: '终于交出抄页', note: '压了二十年' },
+      { id: 'cs-5', character: '阿槿', chapter: '第三卷 · 第7章', chapterOrder: 1, type: '位置', value: '下游纸坊 → 归舟', note: '带回灯籍残页' },
+      { id: 'cs-6', character: '谢无咎', chapter: '第二卷 · 第6章', chapterOrder: 1, type: '关系', value: '与沈砚正面对峙', note: '留下「春灯会见」' }
+    ]).map((c, i) => ({ ...c, createdAt: iso(charStateCreated[i]) }))))
 
   // ---------- 系统数据：待办 / 灵感 / 节拍 / 补全 ----------
-  await write(ctx, p('todoFile') || `${p('systemRoot') || '小说/_系统数据'}/今日待办.md`, '# 今日待办\n\n' + block('mazi-todos', { items: [
-    { id: 'todo-demo-1', text: '把《故人姓沈》补完，控制在 900 字左右', done: false, date: TODAY_KEY, createdAt: NOW_TS - 3600000, doneAt: null },
-    { id: 'todo-demo-2', text: '核对顾长风案卷抄页与残页的断口描写', done: true, date: TODAY_KEY, createdAt: NOW_TS - 7200000, doneAt: NOW_TS - 1800000 },
-    { id: 'todo-demo-3', text: '给「春灯会那盏不点的灯」补一条回收计划', done: false, date: TODAY_KEY, createdAt: NOW_TS - 1800000, doneAt: null },
-    { id: 'todo-demo-4', text: '导出第一卷，检查章节标题与首行缩进', done: false, date: TODAY_KEY, createdAt: NOW_TS - 600000, doneAt: null }
-  ] }))
-  await write(ctx, p('inspirationFile') || `${p('systemRoot') || '小说/_系统数据'}/灵感速记.md`, '# 灵感速记\n\n' + block('mazi-inspirations', [
-    { id: 'ins-demo-1', content: '灯座中空不是省油，是留着放东西的——这个设定可以贯穿全书。', tags: ['设定'], createdAt: NOW_TS - 86400000 * 12, pinned: true },
-    { id: 'ins-demo-2', content: '「灯不必点，人自会来」让反派也说一遍，效果会比只让主角读到更好。', tags: ['台词'], createdAt: NOW_TS - 86400000 * 8, pinned: false },
-    { id: 'ins-demo-3', content: '阿槿每初一十五消失，回来袖口带河泥：可以对应纸坊每月浸纸的日子。', tags: ['伏笔'], createdAt: NOW_TS - 86400000 * 5, pinned: false },
-    { id: 'ins-demo-4', content: '春灯会台中央那盏不点的灯，最后谁来点，就是全书的答案。', tags: ['终局'], createdAt: NOW_TS - 86400000 * 2, pinned: true }
-  ]))
-  const beats: [string, string, string, number][] = [
+  await write(ctx, p('todoFile') || sysFallback('今日待办.md', 'Todo.md'),
+    (isEn ? EX.TODO_HEADER_EN : '# 今日待办\n\n') + block('mazi-todos', { items: (isEn ? EX.TODOS_EN : [
+      { id: 'todo-demo-1', text: '把《故人姓沈》补完，控制在 900 字左右', done: false, hoursAgo: 1 },
+      { id: 'todo-demo-2', text: '核对顾长风案卷抄页与残页的断口描写', done: true, hoursAgo: 2, doneHoursAgo: 0.5 },
+      { id: 'todo-demo-3', text: '给「春灯会那盏不点的灯」补一条回收计划', done: false, hoursAgo: 0.5 },
+      { id: 'todo-demo-4', text: '导出第一卷，检查章节标题与首行缩进', done: false, hoursAgo: 0.1 }
+    ]).map((t) => ({
+      id: t.id, text: t.text, done: t.done, date: TODAY_KEY,
+      createdAt: NOW_TS - t.hoursAgo * 3600000,
+      doneAt: 'doneHoursAgo' in t && t.doneHoursAgo !== undefined ? NOW_TS - t.doneHoursAgo * 3600000 : null
+    })) }))
+  await write(ctx, p('inspirationFile') || sysFallback('灵感速记.md', 'Inspiration.md'),
+    (isEn ? EX.INSPIRATION_HEADER_EN : '# 灵感速记\n\n') + block('mazi-inspirations', (isEn ? EX.INSPIRATIONS_EN : [
+      { id: 'ins-demo-1', content: '灯座中空不是省油，是留着放东西的——这个设定可以贯穿全书。', tags: ['设定'], daysAgo: 12, pinned: true },
+      { id: 'ins-demo-2', content: '「灯不必点，人自会来」让反派也说一遍，效果会比只让主角读到更好。', tags: ['台词'], daysAgo: 8, pinned: false },
+      { id: 'ins-demo-3', content: '阿槿每初一十五消失，回来袖口带河泥：可以对应纸坊每月浸纸的日子。', tags: ['伏笔'], daysAgo: 5, pinned: false },
+      { id: 'ins-demo-4', content: '春灯会台中央那盏不点的灯，最后谁来点，就是全书的答案。', tags: ['终局'], daysAgo: 2, pinned: true }
+    ]).map((s) => ({
+      id: s.id, content: s.content, tags: s.tags,
+      createdAt: NOW_TS - s.daysAgo * 86400000, pinned: s.pinned
+    }))))
+  const beats: [string, string, string, number][] = isEn ? EX.BEATS_EN : [
     ['opening', '开场画面', '旧灯铺傍晚，两盏铜灯与一个话不多的年轻灯匠。', 0],
     ['theme', '主题陈述', '顾长风：「灯不亮不要紧，怕的是没人记得它为什么亮。」', 4],
     ['setup', '铺垫', '铺子清冷，阿槿沉默，渡口盟约只剩半句在老人嘴里。', 1],
@@ -1546,15 +1604,17 @@ export async function generateExampleContent(
     ['break-into-3', '进入第三幕', '归舟：阿槿带回残页，众人把线索并到一处。', 6],
     ['finale', '终场', '春灯会，戏台中央那盏不点的灯，终于有人来点。', 7]
   ]
-  await write(ctx, p('beatSheetFile') || `${p('systemRoot') || '小说/_系统数据'}/故事节拍.md`,
-    '# 故事节拍\n\n> 基于 Blake Snyder 的 Beat Sheet，每个节拍标记到具体章节。\n\n' + block('mazi-beats',
-      beats.map((b) => ({
-        id: b[0], description: b[2], chapterPath: at(b[3]).rel,
-        chapterName: at(b[3]).file, notes: '示例：' + b[1]
-      }))))
-  await write(ctx, p('snippetFile') || `${p('systemRoot') || '小说/_系统数据'}/补全短语.md`,
-    fm(['mazi-type: snippet']) + '# 常用语补全\n\n在正文里选中文字，右键「加入补全」，内容就会出现在这里。\n正文输入前两个字时，会自动出现在补全候选里。\n\n## 常用语\n\n' +
-    ['雨是傍晚落下来的', '灯芯烧到天亮', '像谁在很远的地方叩门', '雾把声音压得很低', '说话总留半句', '灯又不会跑', '风从河上来', '把话说完'].map((s) => '- ' + s).join('\n') + '\n')
+  await write(ctx, p('beatSheetFile') || sysFallback('故事节拍.md', 'BeatSheet.md'),
+    (isEn ? EX.BEAT_HEADER_EN : '# 故事节拍\n\n> 基于 Blake Snyder 的 Beat Sheet，每个节拍标记到具体章节。\n\n') +
+    block('mazi-beats', beats.map((b) => ({
+      id: b[0], description: b[2], chapterPath: at(b[3]).rel,
+      chapterName: at(b[3]).file, notes: (isEn ? 'Sample: ' : '示例：') + b[1]
+    }))))
+  await write(ctx, p('snippetFile') || sysFallback('补全短语.md', 'Snippets.md'),
+    fm(['mazi-type: snippet']) + (isEn
+      ? EX.SNIPPET_CONTENT_EN + EX.SNIPPETS_EN.map((s) => '- ' + s).join('\n') + '\n'
+      : '# 常用语补全\n\n在正文里选中文字，右键「加入补全」，内容就会出现在这里。\n正文输入前两个字时，会自动出现在补全候选里。\n\n## 常用语\n\n' +
+        ['雨是傍晚落下来的', '灯芯烧到天亮', '像谁在很远的地方叩门', '雾把声音压得很低', '说话总留半句', '灯又不会跑', '风从河上来', '把话说完'].map((s) => '- ' + s).join('\n') + '\n'))
 
   // ---------- 码字统计（热力图 / 今日概览）----------
   const DAYS = 371
@@ -1587,8 +1647,8 @@ export async function generateExampleContent(
     d.setDate(d.getDate() + i)
     daily[dkey(d)] = running
   }
-  await write(ctx, p('writingStatsFile') || `${p('systemRoot') || '小说/_系统数据'}/码字统计.md`,
-    '# 码字统计\n\n> 每日累计总字数，由插件在保存章节时自动记录；示例数据仅供演示热力图与今日概览。\n\n' +
+  await write(ctx, p('writingStatsFile') || sysFallback('码字统计.md', 'WritingStats.md'),
+    (isEn ? EX.STATS_HEADER_EN : '# 码字统计\n\n> 每日累计总字数，由插件在保存章节时自动记录；示例数据仅供演示热力图与今日概览。\n\n') +
     block('mazi-writing-stats', { daily, goal: dailyGoal }))
 
   // ---------- 地图 / 导出 / 回收站 / 快照 ----------
@@ -1605,6 +1665,10 @@ export async function generateExampleContent(
     updated: NOW_TS, link: null, locked: false,
     ...extra
   })
+  const MAP_LABELS = isEn ? EX.MAP_TEXT_EN : {
+    name: '青岚镇', title: '青岚镇', lampLabel: '旧灯铺', dockLabel: '青岚渡口',
+    anchors: '青岚镇 ^mazi-town-title\n\n旧灯铺 ^mazi-lamp-label\n\n青岚渡口 ^mazi-dock-label\n\n'
+  }
   const mapElements = [
     mapBase('mazi-town-boundary', 160, 120, {
       type: 'rectangle', width: 680, height: 460, strokeColor: '#5D7092',
@@ -1614,7 +1678,7 @@ export async function generateExampleContent(
     mapBase('mazi-town-title', 400, 70, {
       type: 'text', width: 120, height: 36, strokeColor: '#2b3a55',
       backgroundColor: 'transparent', strokeWidth: 0,
-      text: '青岚镇', originalText: '青岚镇', rawText: '青岚镇',
+      text: MAP_LABELS.title, originalText: MAP_LABELS.title, rawText: MAP_LABELS.title,
       fontFamily: 1, fontSize: 28, textAlign: 'center', verticalAlign: 'top',
       containerId: null, autoResize: true, lineHeight: 1.25,
       seed: 30303, versionNonce: 40404
@@ -1627,7 +1691,7 @@ export async function generateExampleContent(
     mapBase('mazi-lamp-label', 262, 395, {
       type: 'text', width: 88, height: 24, strokeColor: '#1e1e1e',
       backgroundColor: 'transparent', strokeWidth: 0,
-      text: '旧灯铺', originalText: '旧灯铺', rawText: '旧灯铺',
+      text: MAP_LABELS.lampLabel, originalText: MAP_LABELS.lampLabel, rawText: MAP_LABELS.lampLabel,
       fontFamily: 1, fontSize: 20, textAlign: 'left', verticalAlign: 'top',
       containerId: null, autoResize: true, lineHeight: 1.25,
       seed: 70707, versionNonce: 80808
@@ -1640,7 +1704,7 @@ export async function generateExampleContent(
     mapBase('mazi-dock-label', 572, 395, {
       type: 'text', width: 110, height: 24, strokeColor: '#1e1e1e',
       backgroundColor: 'transparent', strokeWidth: 0,
-      text: '青岚渡口', originalText: '青岚渡口', rawText: '青岚渡口',
+      text: MAP_LABELS.dockLabel, originalText: MAP_LABELS.dockLabel, rawText: MAP_LABELS.dockLabel,
       fontFamily: 1, fontSize: 20, textAlign: 'left', verticalAlign: 'top',
       containerId: null, autoResize: true, lineHeight: 1.25,
       seed: 111111, versionNonce: 121212
@@ -1657,29 +1721,30 @@ export async function generateExampleContent(
       scrollX: 0, scrollY: 0, zoom: { value: 1 }, theme: 'light'
     }, files: {}
   }
-  await write(ctx, `${mapRoot}/青岚镇.excalidraw.md`, fm([
+  await write(ctx, `${mapRoot}/${MAP_LABELS.name}.excalidraw.md`, fm([
     'excalidraw-plugin: parsed',
     'mazi-type: map',
-    'mazi-map-name: "青岚镇"',
+    'mazi-map-name: "' + MAP_LABELS.name + '"',
     'mazi-map-type: city',
     'mazi-parent: ""',
     'mazi-created-at: ' + NOW_TS
   ]) + '# Excalidraw Data\n\n## Text Elements\n\n' +
-    '青岚镇 ^mazi-town-title\n\n旧灯铺 ^mazi-lamp-label\n\n青岚渡口 ^mazi-dock-label\n\n' +
+    MAP_LABELS.anchors +
     '## Drawing\n```json\n' + JSON.stringify(mapJson) + '\n```\n%%\n')
 
-  const vol1 = VOLUMES[0]
-  const exportLines = ['《' + vol1.name + '》', '']
+  const vol1 = VOL[0]
+  const exportLines = [(isEn ? '' : '《') + vol1.name + (isEn ? '' : '》'), '']
   vol1.chapters.forEach((c, i) => {
-    exportLines.push('第 ' + (i + 1) + ' 章 ' + c.title, '')
+    exportLines.push(isEn ? EX.EXPORT_CHAPTER_LABEL_EN + (i + 1) + ' ' + c.title : '第 ' + (i + 1) + ' 章 ' + c.title, '')
     c.paras.forEach((para) => exportLines.push('　　' + para, ''))
   })
   await write(ctx, `${exportRoot}/${vol1.name}.txt`, exportLines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n')
 
   // 回收站 / 快照的文件名用固定时间戳，保证二次初始化（未 reset 时）路径不变、幂等跳过。
   const FIXED_TS = 1770000000000
-  await write(ctx, `${recycleBinRoot}/${vol1.name}/009-被删去的开场__del_${FIXED_TS - 3600000}.md`,
-    '# 被删去的开场\n\n　　最初的版本从春灯会写起，后来改成了雨夜。这一版留在回收站，仅供演示「打开章节回收站」的恢复功能。\n')
+  await write(ctx, `${recycleBinRoot}/${vol1.name}/${isEn ? EX.TRASH_CHAPTER_NAME_EN : '009-被删去的开场'}__del_${FIXED_TS - 3600000}.md`,
+    isEn ? EX.TRASH_CHAPTER_BODY_EN
+      : '# 被删去的开场\n\n　　最初的版本从春灯会写起，后来改成了雨夜。这一版留在回收站，仅供演示「打开章节回收站」的恢复功能。\n')
 
   const shortHash = (input: string): string => {
     let h = 2166136261
@@ -1690,10 +1755,9 @@ export async function generateExampleContent(
     fp.replace(/\.md$/i, '').replace(/[\\/]/g, '__').slice(0, 80) + '__' + shortHash(fp)
   const snapTarget = chapterIndex[0].rel
   const snapDir = `${snapshotRoot}/${encode(snapTarget)}`
-  const earlyVersion = '# 雨夜来客\n\n　　雨是傍晚落下来的。沈砚把最后一盏灯挂好，门外有人收伞。\n'
+  const earlyVersion = isEn ? EX.SNAPSHOT_EARLY_EN : '# 雨夜来客\n\n　　雨是傍晚落下来的。沈砚把最后一盏灯挂好，门外有人收伞。\n'
   await write(ctx, `${snapDir}/${FIXED_TS - 86400000 * 5}.md`, earlyVersion)
-  await write(ctx, `${snapDir}/${FIXED_TS - 86400000 * 2}.md`, earlyVersion + '\n　　来客把油布包搁在柜上，说：「这盏灯，该还了。」\n')
-
+  await write(ctx, `${snapDir}/${FIXED_TS - 86400000 * 2}.md`, earlyVersion + (isEn ? EX.SNAPSHOT_LATER_EN : '\n　　来客把油布包搁在柜上，说：「这盏灯，该还了。」\n'))
 
 
   return {

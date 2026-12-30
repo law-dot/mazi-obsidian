@@ -45,6 +45,10 @@ import {
   systemReadmeContent, SYSTEM_README_NAME, SYSTEM_README_VERSION
 } from '../src/project'
 import { guideIntroContentEn } from '../src/i18n/readmeEn'
+import {
+  VOLUMES_EN, CHARACTERS_EN, DICT_EN, EVENTS_EN, SCENES_EN, ITEMS_EN,
+  MANUSCRIPTS_EN, IMAGE_NAMES_EN, OUTLINE_NOTES_EN, TIMELINE_HEADER_EN
+} from '../src/i18n/exampleDataEn'
 import { AI_DATA_LEAF } from '../src/utils/aiPaths'
 import { VOLUME_OUTLINE_FILENAME } from '../src/utils/volumeOutline'
 
@@ -294,15 +298,85 @@ ok('示例导览与使用手册按界面语言生成对应版本', (() => {
   const en = systemReadmeContent('2.0.12', '', 'en')
   const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
   return (
-    SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_VERSION === 15 &&
+    SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_VERSION === 16 &&
     zh.includes('## 一、三分钟上手') && zh.includes('## 十、常见问题') &&
-    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 15') &&
+    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 16') &&
     en.includes('## 📖 User Guide (General Manual)') && en.includes('## 10. FAQ') &&
-    en.includes('11-System Data') && en.includes('mazi-doc-version: 15') &&
+    en.includes('11-System Data') && en.includes('mazi-doc-version: 16') &&
     en.includes('mazi-type: system-readme') &&
     !en.includes('## 一、三分钟上手') &&
     introEn.includes('# 🧭 Sample Walkthrough') && introEn.includes('`Book/05-Chapters/`') &&
     introEn.includes('`大纲.md`') && en.includes(SYSTEM_README_NAME)
+  )
+})())
+// ---------- 13. 《青岚记》示例内容整体英文化 ----------
+console.log('英文示例作品 / 数据集与生成接线')
+const enChapters = VOLUMES_EN.flatMap((v) => v.chapters)
+ok('英文示例数据规模与中文一致：7 卷 50 章 444 段',
+  VOLUMES_EN.length === 7 && enChapters.length === 50 &&
+  enChapters.reduce((n, c) => n + c.paras.length, 0) === 444
+)
+ok('英文示例卷/章保留三位排序锚点与中文 ordinal 契约',
+  VOLUMES_EN.every((v) => /^\d{3}-第[一二三四五六七]卷-/.test(v.name)) &&
+  enChapters.every((c, i) => /^\d{3}-第[一二三四五六七八九十]+章-/.test(c.file)) &&
+  enChapters.every((c) => ['已完成', '写中', '未开始'].includes(c.status))
+)
+ok('英文示例正文与元数据无中文残留',
+  !/[\u4e00-\u9fff]/.test([
+    ...VOLUMES_EN.map((v) => v.name.replace(/^\d{3}-第[一二三四五六七]卷-/, '')),
+    ...enChapters.flatMap((c) => [
+      c.title, c.pov, c.summary, ...c.plot, ...c.foreshadow, ...c.paras,
+      ...c.characters, ...c.scenes, ...c.items,
+      c.file.replace(/^\d{3}-第[一二三四五六七八九十]+章-/, '')
+    ]),
+    ...CHARACTERS_EN.flatMap((c) => [c.name, c.gender, c.role, c.summary, c.want, c.need, c.bio, ...c.tags, ...c.aliases]),
+    ...DICT_EN.flatMap((d) => [d.name, d.category, d.desc, ...d.tags, ...d.aliases]),
+    ...EVENTS_EN.flatMap((e) => [e.name, e.date, e.location, e.detail, ...e.involved, ...e.tags]),
+    ...SCENES_EN.flatMap((s) => [s.name, s.category, s.timeOfDay, s.environment, s.atmosphere, s.desc, ...s.relatedCharacters]),
+    ...ITEMS_EN.flatMap((i) => [i.name, i.category, i.owner, i.appearance, i.ability, i.desc, ...i.relatedCharacters]),
+    ...MANUSCRIPTS_EN.flatMap((m) => [m.name, m.text]),
+    ...OUTLINE_NOTES_EN.flatMap((n) => [n.name, ...n.lines.map((l) => l.replace(/\[\[[^\]]+/g, '[['))]),
+    TIMELINE_HEADER_EN
+  ].join('\n'))
+)
+ok('英文场景关联章节均指向真实英文章节文件', (() => {
+  const files = new Set(enChapters.map((c) => c.file))
+  return SCENES_EN.every((s) => s.relatedChapters.every((f) => files.has(f)))
+})())
+ok('英文示例角色状态类型与事件状态保留数据契约枚举',
+  /type: '心理'/.test(readFileSync('src/i18n/exampleDataEn/extras.ts', 'utf8')) &&
+  EVENTS_EN.every((e) => ['已发生', '未开始'].includes(e.status))
+)
+ok('英文示例图片名映射覆盖全部 6 张内置图',
+  ['沈砚', '林晚照', '谢无咎', '铜灯', '旧灯铺', '青岚渡口'].every((n) => IMAGE_NAMES_EN[n]) &&
+  new Set(Object.values(IMAGE_NAMES_EN)).size === 6
+)
+ok('英文示例大纲笔记保留块 ID 与章节双链',
+  OUTLINE_NOTES_EN.length === 2 &&
+  OUTLINE_NOTES_EN.every((n) => n.lines.some((l) => /\^o-[0-9a-f]{8}$/.test(l))) &&
+  OUTLINE_NOTES_EN[0]!.lines.some((l) => /→ \[\[001-第一章-The Rainy Night Visitor\]\]/.test(l))
+)
+ok('生成逻辑按语言选用数据集并传参', (() => {
+  const svc = readFileSync('src/projectService.ts', 'utf8')
+  const gen = readFileSync('src/exampleContent.ts', 'utf8')
+  return (
+    svc.includes('generateExampleContent(this.app, settings, getLanguage())') &&
+    /雨夜来客\|The Rainy Night Visitor/.test(svc) &&
+    gen.includes("export async function generateExampleContent(") &&
+    gen.includes("lang: Language = 'zh'") &&
+    gen.includes('const VOL = isEn ? EX.VOLUMES_EN : VOLUMES') &&
+    gen.includes("const drawingFolder = `${assetFolder}/${isEn ? 'Drawings' : '绘图'}`") &&
+    gen.includes("sysFallback('雪花.md', 'Snowflake.md')")
+  )
+})())
+ok('英文导览与手册对齐英文示例作品、图片目录，不再声称正文为中文', (() => {
+  const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
+  const en = systemReadmeContent('2.0.12', '', 'en')
+  return (
+    introEn.includes('Qinglan Chronicles') && !introEn.includes('《青岚记》') &&
+    introEn.includes('"Drawings" subfolder') && !introEn.includes('prose stays in Chinese') &&
+    introEn.includes('`大纲.md`') &&
+    en.includes('Qinglan Chronicles') && en.includes('mazi-doc-version: 16')
   )
 })())
 setLanguage('zh')

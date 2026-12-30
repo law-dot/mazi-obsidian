@@ -19,7 +19,7 @@ export const DEFAULT_SYSTEM_DIR = '11-系统数据'
 /** 使用说明文档名：与示例导览合并后，唯一的用户文档放在项目根目录 */
 export const SYSTEM_README_NAME = '示例导览.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 15
+export const SYSTEM_README_VERSION = 16
 
 /**
  * 使用说明里统一使用的假想示例项目。

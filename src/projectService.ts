@@ -171,7 +171,7 @@ export class ProjectService {
     const wantExample = values.generateExample !== false
     if (wantExample) {
       try {
-        const result = await generateExampleContent(this.app, settings)
+        const result = await generateExampleContent(this.app, settings, getLanguage())
         // 示例创建 / 删除了章节文件，统计缓存需要重算
         this.plugin.chapterStats.invalidate()
         if (result.created > 0) {
@@ -248,7 +248,7 @@ export class ProjectService {
         ? withGuide
         : listFilesUnder(this.app, this.plugin.chapterRootPath(), {
             markdownOnly: true
-          }).some((f) => /雨夜来客/.test(f.name))
+          }).some((f) => /雨夜来客|The Rainy Night Visitor/.test(f.name))
     const guideIntro = hasExample ? guideIntroContent(settings, getLanguage()) : ''
     const content = systemReadmeContent(version, guideIntro, getLanguage())
     const existing = this.app.vault.getAbstractFileByPath(path)
