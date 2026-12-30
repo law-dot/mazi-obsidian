@@ -7,6 +7,7 @@ import {
   normalizeStatus,
   parseOutlineBlock
 } from './chapterOutlineBlock'
+import { getLanguage } from '../i18n'
 
 /**
  * 卷大纲：每卷文件夹里唯一的一份「大纲.md」，集中存放该卷所有章节的
@@ -159,7 +160,10 @@ export function parseSectionBody(bodyLines: string[]): ChapterOutlineData {
   // 把生成空段落时的占位文字还原成空，避免弹窗/看板把占位当成真实内容
   const clean = (v: string): string => {
     const s = v.replace(/^[（(]|[）)]$/g, '').trim()
-    return s === '一句话概括这一章' ? '' : v
+    return (
+      s === '一句话概括这一章' ||
+      s === 'One-sentence summary of this chapter'
+    ) ? '' : v
   }
   return {
     summary: clean(read('概要')),
@@ -171,10 +175,11 @@ export function parseSectionBody(bodyLines: string[]): ChapterOutlineData {
 
 /** 生成某章段落的正文行（不含 `## [[…]]` 标题行） */
 export function buildSectionBody(data: ChapterOutlineData): string[] {
+  const isEn = getLanguage() === 'en'
   return [
     '',
     '### 概要',
-    (data.summary || '').trim() || '（一句话概括这一章）',
+    (data.summary || '').trim() || (isEn ? '(One-sentence summary of this chapter)' : '（一句话概括这一章）'),
     '',
     '### 情节',
     (data.plot || '').trim() || '- ',
@@ -192,16 +197,21 @@ export function buildSectionBody(data: ChapterOutlineData): string[] {
 export function buildVolumeHeader(volumeFolderName: string): string {
   const volumeName = volumeFolderName.replace(/\/+$/, '').split('/').pop() || volumeFolderName
   const escaped = volumeName.replace(/"/g, '\\"')
+  const isEn = getLanguage() === 'en'
   return [
     '---',
     `mazi-type: ${VOLUME_OUTLINE_FM_TYPE}`,
     `mazi-volume: "${escaped}"`,
     '---',
     '',
-    `# ${volumeName} · 大纲设定`,
+    isEn ? `# ${volumeName} · Volume Outline` : `# ${volumeName} · 大纲设定`,
     '',
-    '> 本卷所有章节的概要、情节、伏笔与状态集中记录在这里；章节标题是正文链接，点击可跳转。',
-    '> 请到「章节大纲」面板点「写大纲」修改，标题行由插件维护，不要手动改动。',
+    isEn
+      ? '> Summaries, plots, foreshadowing and statuses for all chapters of this volume are recorded here; chapter headings are links to the prose.'
+      : '> 本卷所有章节的概要、情节、伏笔与状态集中记录在这里；章节标题是正文链接，点击可跳转。',
+    isEn
+      ? '> Edit through the "Chapter Outline" view → "Write outline"; heading lines are maintained by the plugin, do not edit them manually.'
+      : '> 请到「章节大纲」面板点「写大纲」修改，标题行由插件维护，不要手动改动。',
     ''
   ].join('\n')
 }

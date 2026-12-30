@@ -50,7 +50,9 @@ import {
   MANUSCRIPTS_EN, IMAGE_NAMES_EN, OUTLINE_NOTES_EN, TIMELINE_HEADER_EN
 } from '../src/i18n/exampleDataEn'
 import { AI_DATA_LEAF } from '../src/utils/aiPaths'
-import { VOLUME_OUTLINE_FILENAME } from '../src/utils/volumeOutline'
+import {
+  VOLUME_OUTLINE_FILENAME, buildVolumeHeader, buildSectionBody, parseSectionBody
+} from '../src/utils/volumeOutline'
 
 let pass = 0
 let fail = 0
@@ -369,6 +371,23 @@ ok('生成逻辑按语言选用数据集并传参', (() => {
     gen.includes("sysFallback('雪花.md', 'Snowflake.md')")
   )
 })())
+ok('卷大纲英文提示语本地化但四个小标题与状态保持契约', (() => {
+  setLanguage('en')
+  const headEn = buildVolumeHeader('001-第一卷-Qinglan Awakens')
+  const bodyEn = buildSectionBody({ summary: '', plot: '- ', foreshadow: '- ', status: '未开始' })
+  const parsed = parseSectionBody(bodyEn)
+  setLanguage('zh')
+  return (
+    headEn.includes('· Volume Outline') && !headEn.includes('大纲设定') &&
+    bodyEn.join('\n').includes('### 概要') && bodyEn.join('\n').includes('(One-sentence summary of this chapter)') &&
+    parsed.summary === '' && parsed.status === '未开始' &&
+    buildVolumeHeader('001-第一卷-青岚初起').includes('· 大纲设定')
+  )
+})())
+ok('示例 frontmatter 字符串统一转义，英文引号不破坏 YAML',
+  readFileSync('src/exampleContent.ts', 'utf8').includes('const yq = (v: string): string => JSON.stringify(String(v))') &&
+  !/ability: "\$\{it\.ability\}"/.test(readFileSync('src/exampleContent.ts', 'utf8'))
+)
 ok('英文导览与手册对齐英文示例作品、图片目录，不再声称正文为中文', (() => {
   const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
   const en = systemReadmeContent('2.0.12', '', 'en')

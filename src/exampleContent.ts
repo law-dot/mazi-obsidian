@@ -1254,6 +1254,7 @@ export async function generateExampleContent(
 ): Promise<ExampleGenerateResult> {
   const ctx: WriteCtx = { app, created: 0, skipped: 0 }
   const isEn = lang === 'en'
+  const yq = (v: string): string => JSON.stringify(String(v))
   const VOL = isEn ? EX.VOLUMES_EN : VOLUMES
   const CHAR = isEn ? EX.CHARACTERS_EN : CHARACTERS
   const DICT_DATA = isEn ? EX.DICT_EN : DICT
@@ -1325,13 +1326,13 @@ export async function generateExampleContent(
       // 字数按纯正文计算（正文里已不含任何设定内容）
       const wc = countWords(rawBody)
       await write(ctx, rel, fm([
-        `章节: "${ch.title}"`,
+        `章节: ${yq(ch.title)}`,
         `字数: ${wc}`,
         `出场角色: ${yamlArr(ch.characters)}`,
         `涉及场景: ${yamlArr(ch.scenes)}`,
         `涉及物品: ${yamlArr(ch.items)}`,
-        `视角: "${ch.pov}"`,
-        `${OUTLINE_LINK_FIELD}: "${volumeLink}"`
+        `视角: ${yq(ch.pov)}`,
+        `${OUTLINE_LINK_FIELD}: ${yq(volumeLink)}`
       ]) + rawBody)
       totalWords += wc
       chapterIndex.push({ file: ch.file, rel, wc, vol: vol.name })
@@ -1390,23 +1391,23 @@ export async function generateExampleContent(
   for (const c of CHAR) {
     const lines = [
       'mazi-type: character',
-      `name: "${c.name}"`,
-      `gender: "${c.gender}"`,
-      `age: "${c.age}"`,
-      `role: "${c.role}"`,
+      `name: ${yq(c.name)}`,
+      `gender: ${yq(c.gender)}`,
+      `age: ${yq(c.age)}`,
+      `role: ${yq(c.role)}`,
       `tags: ${yamlArr(c.tags)}`,
-      `avatar: "${charAvatar[c.name] || ''}"`,
-      `color: "${c.color}"`,
-      `summary: "${c.summary}"`,
+      `avatar: ${yq(charAvatar[c.name] || '')}`,
+      `color: ${yq(c.color)}`,
+      `summary: ${yq(c.summary)}`,
       `aliases: ${yamlArr(c.aliases)}`,
-      `want: "${c.want}"`,
-      `need: "${c.need}"`,
+      `want: ${yq(c.want)}`,
+      `need: ${yq(c.need)}`,
       'relations:'
     ]
     for (const r of c.relations) {
-      lines.push(`  - target: "${r.target}"`)
-      lines.push(`    type: "${r.type}"`)
-      if (r.note) lines.push(`    note: "${r.note}"`)
+      lines.push(`  - target: ${yq(r.target)}`)
+      lines.push(`    type: ${yq(r.type)}`)
+      if (r.note) lines.push(`    note: ${yq(r.note)}`)
     }
     await write(ctx, `${characterFolder}/${c.name}.md`, fm(lines) + `## ${t('s.bodyHeading.default')}\n\n${c.bio}\n`)
   }
@@ -1415,10 +1416,10 @@ export async function generateExampleContent(
   for (const d of DICT_DATA) {
     await write(ctx, `${dictionaryRoot}/${d.name}.md`, fm([
       'mazi-type: dictionary',
-      `name: "${d.name}"`,
-      `category: "${d.category}"`,
+      `name: ${yq(d.name)}`,
+      `category: ${yq(d.category)}`,
       `tags: ${yamlArr(d.tags)}`,
-      `parent: "${d.parent}"`,
+      `parent: ${yq(d.parent)}`,
       `relatedCharacters: ${yamlArr(d.relatedCharacters)}`,
       `aliases: ${yamlArr(d.aliases)}`
     ]) + `${DESC_HEAD}\n\n${d.desc}\n`)
@@ -1428,11 +1429,11 @@ export async function generateExampleContent(
   for (const e of EVENT_DATA) {
     await write(ctx, `${eventRoot}/${e.name}.md`, fm([
       'mazi-type: event',
-      `name: "${e.name}"`,
-      `date: "${e.date}"`,
+      `name: ${yq(e.name)}`,
+      `date: ${yq(e.date)}`,
       `order: ${e.order}`,
-      `status: "${e.status}"`,
-      `location: "${e.location}"`,
+      `status: ${yq(e.status)}`,
+      `location: ${yq(e.location)}`,
       `involved: ${yamlArr(e.involved)}`,
       `tags: ${yamlArr(e.tags)}`
     ]) + `${DETAIL_HEAD}\n\n${e.detail}\n`)
@@ -1456,32 +1457,32 @@ export async function generateExampleContent(
   for (const s of SCENE_DATA) {
     await write(ctx, `${sceneRoot}/${s.name}.md`, fm([
       'mazi-type: scene',
-      `name: "${s.name}"`,
+      `name: ${yq(s.name)}`,
       `category: "${s.category}"`,
-      `timeOfDay: "${s.timeOfDay}"`,
-      `environment: "${s.environment}"`,
-      `atmosphere: "${s.atmosphere}"`,
+      `timeOfDay: ${yq(s.timeOfDay)}`,
+      `environment: ${yq(s.environment)}`,
+      `atmosphere: ${yq(s.atmosphere)}`,
       `relatedCharacters: ${yamlArr(s.relatedCharacters)}`,
       `relatedChapters: ${yamlArr(s.relatedChapters)}`,
-      `map: "${s.map}"`,
-      `summary: "${s.desc}"`,
+      `map: ${yq(s.map)}`,
+      `summary: ${yq(s.desc)}`,
       'aliases: []',
-      `avatar: "${sceneAvatar[s.name] || ''}"`,
-      `color: "${sceneColor[s.name] || ''}"`
+      `avatar: ${yq(sceneAvatar[s.name] || '')}`,
+      `color: ${yq(sceneColor[s.name] || '')}`
     ]) + `${DESC_HEAD}\n\n${s.desc}\n`)
   }
   for (const it of ITEM_DATA) {
     await write(ctx, `${itemRoot}/${it.name}.md`, fm([
       'mazi-type: item',
-      `name: "${it.name}"`,
-      `category: "${it.category}"`,
-      `owner: "${it.owner}"`,
-      `appearance: "${it.appearance}"`,
-      `ability: "${it.ability}"`,
+      `name: ${yq(it.name)}`,
+      `category: ${yq(it.category)}`,
+      `owner: ${yq(it.owner)}`,
+      `appearance: ${yq(it.appearance)}`,
+      `ability: ${yq(it.ability)}`,
       `relatedCharacters: ${yamlArr(it.relatedCharacters)}`,
-      `summary: "${it.desc}"`,
+      `summary: ${yq(it.desc)}`,
       'aliases: []',
-      `avatar: "${it.name === (isEn ? 'Bronze Lamp' : '铜灯') ? `${drawingFolder}/${IMG_NAME('铜灯')}.jpg` : ''}"`
+      `avatar: ${yq(it.name === (isEn ? 'Bronze Lamp' : '铜灯') ? `${drawingFolder}/${IMG_NAME('铜灯')}.jpg` : '')}`
     ]) + `${DESC_HEAD}\n\n${it.desc}\n`)
   }
 
