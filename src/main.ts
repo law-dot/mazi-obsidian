@@ -90,7 +90,12 @@ import {
   RecycleBinView,
   VIEW_TYPE_RECYCLE_BIN
 } from './views/recycleBinView'
-import { Exporter, DEFAULT_EXPORT_OPTIONS } from './exporter'
+import {
+  Exporter,
+  DEFAULT_EXPORT_OPTIONS,
+  effectiveExportChapterPrefix,
+  effectiveExportChapterSuffix
+} from './exporter'
 import { MapStore } from './mapStore'
 import { MapView, VIEW_TYPE_MAP } from './views/mapView'
 import { SnippetStore } from './snippetStore'
@@ -1474,7 +1479,10 @@ export default class MaziPlugin extends Plugin {
     return {
       ...DEFAULT_EXPORT_OPTIONS,
       indentSpaces: this.data.settings.exportIndentSpaces,
-      titlePrefix: this.data.settings.exportChapterPrefix || '第 '
+      titlePrefix: effectiveExportChapterPrefix(
+        this.data.settings.exportChapterPrefix
+      ),
+      titleSuffix: effectiveExportChapterSuffix()
     }
   }
 

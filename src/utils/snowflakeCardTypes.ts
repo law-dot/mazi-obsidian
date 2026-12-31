@@ -4,7 +4,9 @@
  * 类型存在布局 JSON 的 node.type 上，不写进 md 正文——正文仍是唯一内容真源，
  * 类型只决定视图里的颜色、图标、可用操作与骨架模板。
  * 旧数据没有 type 时一律回退为 'note'，因此加字段不需要数据迁移。
+ * 显示名 / 说明 / 模板按界面语言取；类型 id 与 CSS 变量是数据契约不随语言变化。
  */
+import { getLanguage, TABLES } from '../i18n'
 
 export type SnowflakeCardType =
   | 'logline'
@@ -138,8 +140,21 @@ export function normalizeCardType(value: unknown): SnowflakeCardType {
   return isSnowflakeCardType(value) ? value : DEFAULT_CARD_TYPE
 }
 
+/** 按当前界面语言返回类型显示名、说明、结构化字段与骨架模板；类型 id 是数据契约不变 */
 export function typeMeta(type: unknown): SnowflakeTypeMeta {
-  return SNOWFLAKE_TYPE_META[normalizeCardType(type)]
+  const base = SNOWFLAKE_TYPE_META[normalizeCardType(type)]
+  if (getLanguage() === 'zh') return base
+  const tbl = TABLES.en
+  const pick = (key: string, fallback: string): string => tbl[key] ?? TABLES.zh[key] ?? fallback
+  const id = base.id
+  const fieldsRaw = pick(`ui.snowflake.type.${id}.fields`, '')
+  return {
+    ...base,
+    label: pick(`ui.snowflake.type.${id}.label`, base.label),
+    desc: pick(`ui.snowflake.type.${id}.desc`, base.desc),
+    template: pick(`ui.snowflake.type.${id}.template`, base.template),
+    fields: fieldsRaw ? fieldsRaw.split(',').filter(Boolean) : []
+  }
 }
 
 /** 视图层取色：未定义对应 CSS 变量时退回主题强调色 */

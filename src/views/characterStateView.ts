@@ -3,6 +3,7 @@ import { t } from '../i18n'
 import type MaziPlugin from '../main'
 import {
   STATE_TYPE_COLORS,
+  stateTypeLabel,
   STATE_TYPES,
   type CharacterState,
   type StateType
@@ -171,9 +172,9 @@ export class CharacterStateView extends ItemView {
     const prevType = this.typeFilter
     this.typeSelect.empty()
     this.typeSelect.createEl('option', { value: '', text: t('v.charState.allTypes') })
-    for (const t of STATE_TYPES) {
-      const count = this.entries.filter((e) => e.type === t).length
-      this.typeSelect.createEl('option', { value: t, text: `${t} (${count})` })
+    for (const st of STATE_TYPES) {
+      const count = this.entries.filter((e) => e.type === st).length
+      this.typeSelect.createEl('option', { value: st, text: `${stateTypeLabel(st)} (${count})` })
     }
     this.typeSelect.value = prevType || ''
   }
@@ -271,7 +272,7 @@ export class CharacterStateView extends ItemView {
         row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-align-items', 'mazi-v-font-size', 'mazi-v-margin-top')
         const color = STATE_TYPE_COLORS[e.type]
         row.createDiv().style.cssText = `width:6px;height:6px;border-radius:50%;background:${color};flex-shrink:0;`
-        row.createEl('span', { text: e.type }).style.cssText = `color:${color};font-size:11px;flex-shrink:0;`
+        row.createEl('span', { text: stateTypeLabel(e.type) }).style.cssText = `color:${color};font-size:11px;flex-shrink:0;`
         row.createEl('span', { cls: 'mazi-v-color mazi-v-flex mazi-v-overflow mazi-v-text-overflow mazi-v-white-space', text: e.value }).setCssProps({ '--mazi-color': 'var(--text-muted)', '--mazi-flex': '1', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
       }
       if (arr.length > 3) {
@@ -316,7 +317,7 @@ export class CharacterStateView extends ItemView {
       head.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '8px', '--mazi-margin-bottom': '4px', '--mazi-flex-wrap': 'wrap' })
       head.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom', 'mazi-v-flex-wrap')
       head.createEl('span', { cls: 'mazi-v-font-size mazi-v-color', text: e.chapter || t('v.charState.order', { n: e.chapterOrder }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
-      const typeTag = head.createEl('span', { text: e.type })
+      const typeTag = head.createEl('span', { text: stateTypeLabel(e.type) })
       typeTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;`
       const spacer = head.createDiv()
       spacer.setCssProps({ '--mazi-flex': '1' })
@@ -354,7 +355,7 @@ export class CharacterStateView extends ItemView {
       const row = summaryCard.createDiv()
       row.setCssProps({ '--mazi-display': 'flex', '--mazi-gap': '8px', '--mazi-font-size': '12px', '--mazi-margin-top': '4px' })
       row.addClass('mazi-v-display', 'mazi-v-gap', 'mazi-v-font-size', 'mazi-v-margin-top')
-      row.createEl('span', { text: type }).style.cssText = `color:${color};min-width:36px;`
+      row.createEl('span', { text: stateTypeLabel(type) }).style.cssText = `color:${color};min-width:36px;`
       row.createEl('span', { cls: 'mazi-v-color mazi-v-flex', text: e.value }).setCssProps({ '--mazi-color': 'var(--text-normal)', '--mazi-flex': '1' })
       row.createEl('span', { cls: 'mazi-v-color mazi-v-font-size', text: e.chapter }).setCssProps({ '--mazi-color': 'var(--text-faint)', '--mazi-font-size': '11px' })
     }

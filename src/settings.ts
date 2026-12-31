@@ -2,6 +2,7 @@ import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
 import { t, type LanguagePreference } from './i18n'
+import { effectiveExportChapterPrefix } from './exporter'
 import { aiText } from './i18n/aiPrompts'
 import { chatComplete, isLocalEndpoint } from './aiClient'
 import { ensureMemoryFile } from './aiMemoryStore'
@@ -533,7 +534,7 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc(t("s.wordField.desc"))
       .addText((text) =>
         text
-          .setPlaceholder('字数')
+          .setPlaceholder(t('s.wordField.ph'))
           .setValue(this.plugin.data.settings.wordCountField)
           .onChange(async (value) => {
             this.plugin.data.settings.wordCountField =
@@ -807,8 +808,8 @@ export class MaziSettingTab extends PluginSettingTab {
       .setDesc(t("s.chapterPrefix.desc"))
       .addText((text) =>
         text
-          .setPlaceholder('第 ')
-          .setValue(this.plugin.data.settings.exportChapterPrefix)
+          .setPlaceholder(t('s.chapterPrefix.ph'))
+          .setValue(effectiveExportChapterPrefix(this.plugin.data.settings.exportChapterPrefix))
           .onChange(async (value) => {
             this.plugin.data.settings.exportChapterPrefix = value
             this.save()

@@ -125,7 +125,7 @@ export class MaziCompletionSuggest extends EditorSuggest<CompletionItem> {
       text:
         item.kind === 'snippet'
           ? t('ui.completion.snippetHint')
-          : t('ui.completion.insertLink', { text: meta.text })
+          : t('ui.completion.insertLink', { text: t(`ui.completion.kind.${item.kind}`) })
     })
     desc.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)' })
     desc.addClass('mazi-v-font-size', 'mazi-v-color')

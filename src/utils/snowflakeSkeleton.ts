@@ -13,10 +13,10 @@ import {
   SnowflakeCardSpec
 } from '../snowflakeBoardStore'
 import {
-  SNOWFLAKE_TYPE_META,
+  typeMeta,
   SnowflakeCardType
 } from './snowflakeCardTypes'
-import { getLanguage } from '../i18n'
+import { getLanguage, t } from '../i18n'
 import { chapterOrdinalLabel } from './chapterNaming'
 
 export interface SnowflakeSkeletonOptions {
@@ -33,7 +33,7 @@ export interface SkeletonCard {
   body: string
 }
 
-const template = (type: SnowflakeCardType): string => SNOWFLAKE_TYPE_META[type].template
+const template = (type: SnowflakeCardType): string => typeMeta(type).template
 
 /** 按「一句话 → 一段式 → 人物 → 一页大纲 → 章节 → 场景 → 悬念」产出骨架 */
 export function buildSnowflakeSkeleton(
@@ -44,12 +44,12 @@ export function buildSnowflakeSkeleton(
   const scenesPerChapter = Math.max(1, Math.min(5, Math.floor(opts.scenesPerChapter ?? 2)))
 
   const cards: SkeletonCard[] = [
-    { key: 'logline', parentKey: null, title: '一句话梗概', type: 'logline', body: template('logline') },
-    { key: 'logline-para', parentKey: 'logline', title: '一段式梗概', type: 'logline-para', body: template('logline-para') },
-    { key: 'character-hero', parentKey: 'logline', title: '主角小传', type: 'character', body: template('character') },
-    { key: 'character-foe', parentKey: 'logline', title: '对手小传', type: 'character', body: template('character') },
-    { key: 'character-key', parentKey: 'logline', title: '关键人物小传', type: 'character', body: template('character') },
-    { key: 'outline', parentKey: 'logline', title: '一页大纲', type: 'outline', body: template('outline') }
+    { key: 'logline', parentKey: null, title: t('ui.snowflake.type.logline.label'), type: 'logline', body: template('logline') },
+    { key: 'logline-para', parentKey: 'logline', title: t('ui.snowflake.type.logline-para.label'), type: 'logline-para', body: template('logline-para') },
+    { key: 'character-hero', parentKey: 'logline', title: t('ui.snowflake.skeleton.hero'), type: 'character', body: template('character') },
+    { key: 'character-foe', parentKey: 'logline', title: t('ui.snowflake.skeleton.foe'), type: 'character', body: template('character') },
+    { key: 'character-key', parentKey: 'logline', title: t('ui.snowflake.skeleton.key'), type: 'character', body: template('character') },
+    { key: 'outline', parentKey: 'logline', title: t('ui.snowflake.type.outline.label'), type: 'outline', body: template('outline') }
   ]
 
   for (let c = 1; c <= chapterCount; c++) {
@@ -75,7 +75,7 @@ export function buildSnowflakeSkeleton(
   cards.push({
     key: 'suspense',
     parentKey: 'logline',
-    title: '待回收的悬念',
+    title: t('ui.snowflake.skeleton.suspense'),
     type: 'suspense',
     body: template('suspense')
   })

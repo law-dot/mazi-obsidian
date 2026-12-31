@@ -154,7 +154,7 @@ export class ProjectService {
     const sysRoot = normalizeVaultPath(String(paths.systemRoot || settings.systemRoot || ''))
 
     Object.assign(settings, paths, {
-      projectName: values.projectName.trim() || '示例项目',
+      projectName: values.projectName.trim() || t('m.ps.projectNameDefault'),
       totalWordGoal: Math.max(0, Math.round(values.totalWordGoal)),
       plannedChapters: Math.max(0, Math.round(values.plannedChapters)),
       dailyGoal: Math.max(1, Math.round(values.dailyGoal)),

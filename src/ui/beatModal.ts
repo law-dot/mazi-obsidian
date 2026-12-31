@@ -1,6 +1,6 @@
 import { App, Modal, Setting } from 'obsidian'
 import { t } from '../i18n'
-import { BEAT_DEFINITIONS, BeatDef, BeatEntry } from '../beatSheetStore'
+import { beatDefs, displayBeatDescription, BeatDef, BeatEntry } from '../beatSheetStore'
 
 export class BeatModal extends Modal {
   private descInput = ''
@@ -20,9 +20,9 @@ export class BeatModal extends Modal {
     }) => void
   ) {
     super(app)
-    const num = BEAT_DEFINITIONS.findIndex((b) => b.id === beatDef.id) + 1
+    const num = beatDefs().findIndex((b) => b.id === beatDef.id) + 1
     this.titleEl.setText(`✦ #${num} ${beatDef.name}`)
-    this.descInput = beatEntry.description || ''
+    this.descInput = displayBeatDescription(beatEntry, beatDef)
     this.notesInput = beatEntry.notes || ''
     this.chapterInput = beatEntry.chapterPath || ''
   }

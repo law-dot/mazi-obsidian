@@ -5,6 +5,7 @@ import type { ChapterMeta } from '../chapterMetaStore'
 import {
   genStateId,
   STATE_TYPES,
+  stateTypeLabel,
   type CharacterState,
   type StateType
 } from '../characterStateStore'
@@ -88,7 +89,7 @@ export class CharacterStateModal extends Modal {
       })
 
     new Setting(contentEl).setName(t('ui.charState.type')).addDropdown((dd) => {
-      for (const t of STATE_TYPES) dd.addOption(t, t)
+      for (const st of STATE_TYPES) dd.addOption(st, stateTypeLabel(st))
       dd.setValue(this.draft.type)
       dd.onChange((v) => (this.draft.type = v as StateType))
     })

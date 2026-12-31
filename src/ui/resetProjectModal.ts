@@ -87,7 +87,7 @@ export class ResetProjectModal extends Modal {
     }
 
     if (s.risky) {
-      const name = this.plugin.data.settings.projectName || '示例项目'
+      const name = this.plugin.data.settings.projectName || t('m.ps.projectNameDefault')
       new Setting(contentEl)
         .setName(t('ui.reset.confirmName'))
         .setDesc(t('ui.reset.confirmDesc', { name }))
@@ -116,7 +116,7 @@ export class ResetProjectModal extends Modal {
     }
     ok.addEventListener('click', () => {
       if (s.risky) {
-        const expected = this.plugin.data.settings.projectName || '示例项目'
+        const expected = this.plugin.data.settings.projectName || t('m.ps.projectNameDefault')
         if ((this.confirmInput?.value ?? '').trim() !== expected.trim()) {
           this.errorEl.textContent = t('ui.reset.nameMismatch', { name: expected })
           return

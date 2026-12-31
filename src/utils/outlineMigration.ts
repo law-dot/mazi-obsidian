@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { App, Notice, TFile } from 'obsidian'
 import { findChapterForOutline } from './chapterOutlineSync'
 import {
@@ -239,17 +240,17 @@ export function notifyMigrationResult(r: MigrationResult): void {
   const total =
     r.migrated + r.legacyMigrated + r.linked + r.scanned + r.skippedHasContent
   if (total === 0 && r.failed === 0) {
-    new Notice('没有需要迁移的大纲内容')
+    new Notice(t('m.outlineMigration.none'))
     return
   }
   const parts: string[] = []
-  if (r.migrated) parts.push(`已把 ${r.migrated} 章的设定从正文搬进各卷「大纲.md」`)
-  if (r.legacyMigrated) parts.push(`并入并删除 ${r.legacyMigrated} 个旧大纲文件`)
-  if (r.linked) parts.push(`为 ${r.linked} 章补上卷大纲入口`)
-  if (r.skippedHasContent) parts.push(`跳过 ${r.skippedHasContent} 章（卷大纲已有内容，正文区块已保留）`)
-  if (r.skippedNoChapter) parts.push(`保留 ${r.skippedNoChapter} 个找不到正文的旧大纲文件`)
-  if (r.failed) parts.push(`失败 ${r.failed} 项（下次启动会自动重试）`)
-  new Notice(parts.join('；') || '迁移完成', 12000)
+  if (r.migrated) parts.push(t('m.outlineMigration.migrated', { n: r.migrated }))
+  if (r.legacyMigrated) parts.push(t('m.outlineMigration.legacyMerged', { n: r.legacyMigrated }))
+  if (r.linked) parts.push(t('m.outlineMigration.linked', { n: r.linked }))
+  if (r.skippedHasContent) parts.push(t('m.outlineMigration.skippedContent', { n: r.skippedHasContent }))
+  if (r.skippedNoChapter) parts.push(t('m.outlineMigration.skippedNoChapter', { n: r.skippedNoChapter }))
+  if (r.failed) parts.push(t('m.outlineMigration.failed', { n: r.failed }))
+  new Notice(parts.join(t('m.common.sep')) || t('m.outlineMigration.done'), 12000)
 }
 
 /**

@@ -1,7 +1,7 @@
 import { ItemView, Notice, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
 import type MaziPlugin from '../main'
-import { ACT_NAMES, BEAT_DEFINITIONS, BeatSheetStore, BeatEntry } from '../beatSheetStore'
+import { actNames, beatDefs, displayBeatDescription, BeatDef, BeatSheetStore, BeatEntry } from '../beatSheetStore'
 import { BeatModal } from '../ui/beatModal'
 import { detectScope, BeatScope } from '../utils/beatScope'
 
@@ -324,7 +324,7 @@ export class BeatSheetView extends ItemView {
   }
 
   private renderBeatLink(parent: HTMLElement, scopeLabel: string, entry: BeatEntry): void {
-    const def = BEAT_DEFINITIONS.find((d) => d.id === entry.id)
+    const def = beatDefs().find((d) => d.id === entry.id)
     const card = parent.createDiv()
     card.setCssProps({ '--mazi-padding': '10px 12px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-border-radius': '6px', '--mazi-background': 'var(--background-secondary)', '--mazi-margin-bottom': '6px', '--mazi-cursor': 'pointer' })
     card.addClass('mazi-v-padding', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-background', 'mazi-v-margin-bottom', 'mazi-v-cursor')
@@ -498,15 +498,15 @@ export class BeatSheetView extends ItemView {
       bar.style.cssText = `width:3px;height:18px;border-radius:2px;background:${
         act === 1 ? '#58a6ff' : act === 2 ? '#f78166' : '#3fb950'
       };`
-      actHeader.createDiv({ cls: 'mazi-v-font-weight mazi-v-font-size', text: ACT_NAMES[act] }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px' })
-      const actBeatCount = BEAT_DEFINITIONS.filter((b) => b.act === act).length
+      actHeader.createDiv({ cls: 'mazi-v-font-weight mazi-v-font-size', text: actNames()[act] }).setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px' })
+      const actBeatCount = beatDefs().filter((b) => b.act === act).length
       actHeader.createDiv({ cls: 'mazi-v-font-size mazi-v-color', text: t('v.common.beatsCount', { n: actBeatCount }) }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)' })
 
       const actGrid = this.bodyEl.createDiv()
       actGrid.setCssProps({ '--mazi-display': 'grid', '--mazi-grid-template-columns': 'repeat(auto-fill,minmax(280px,1fr))', '--mazi-gap': '8px', '--mazi-margin-bottom': '8px' })
       actGrid.addClass('mazi-v-display', 'mazi-v-grid-template-columns', 'mazi-v-gap', 'mazi-v-margin-bottom')
 
-      for (const def of BEAT_DEFINITIONS.filter((b) => b.act === act)) {
+      for (const def of beatDefs().filter((b) => b.act === act)) {
         const entry = beatMap.get(def.id) ?? {
           id: def.id,
           description: def.defaultDesc,
@@ -519,7 +519,7 @@ export class BeatSheetView extends ItemView {
 
   private renderBeatCard(
     parent: HTMLElement,
-    def: typeof BEAT_DEFINITIONS[number],
+    def: BeatDef,
     entry: BeatEntry,
     act: number,
     scopeChapters: ChapterItem[]
@@ -548,7 +548,7 @@ export class BeatSheetView extends ItemView {
     header.setCssProps({ '--mazi-display': 'flex', '--mazi-align-items': 'center', '--mazi-gap': '6px', '--mazi-margin-bottom': '4px' })
     header.addClass('mazi-v-display', 'mazi-v-align-items', 'mazi-v-gap', 'mazi-v-margin-bottom')
     const num = header.createEl('span', {
-      text: `#${BEAT_DEFINITIONS.findIndex((b) => b.id === def.id) + 1}`
+      text: `#${beatDefs().findIndex((b) => b.id === def.id) + 1}`
     })
     num.style.cssText = `font-size:10px;padding:1px 6px;border-radius:8px;background:${
       act === 1
@@ -588,7 +588,7 @@ export class BeatSheetView extends ItemView {
     const desc = card.createDiv()
     desc.setCssProps({ '--mazi-font-size': '12px', '--mazi-color': 'var(--text-muted)', '--mazi-line-height': '1.5' })
     desc.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-line-height')
-    desc.textContent = entry.description || def.defaultDesc
+    desc.textContent = displayBeatDescription(entry, def) || def.defaultDesc
 
     if (entry.notes) {
       const notes = card.createDiv()

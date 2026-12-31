@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { App, normalizePath, TFile } from 'obsidian'
 import { SerialQueue } from './utils/serialQueue'
 import {
@@ -24,6 +25,19 @@ export const STATE_TYPES: StateType[] = [
   '心理',
   '其他'
 ]
+
+export const STATE_TYPE_I18N: Record<StateType, string> = {
+  修为: 'ui.stateType.cultivation',
+  伤势: 'ui.stateType.injury',
+  物品: 'ui.stateType.item',
+  关系: 'ui.stateType.relation',
+  位置: 'ui.stateType.location',
+  心理: 'ui.stateType.psyche',
+  其他: 'ui.stateType.other'
+}
+
+/** 显示名按界面语言取；落盘与筛选值仍使用中文 StateType */
+export const stateTypeLabel = (type: StateType): string => t(STATE_TYPE_I18N[type])
 
 export const STATE_TYPE_COLORS: Record<StateType, string> = {
   修为: '#945FB9',

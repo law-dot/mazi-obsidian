@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { ChapterMeta } from '../chapterMetaStore'
 
 /**
@@ -20,7 +21,7 @@ export function renderChapterLinks(
   section.addClass('mazi-v-margin-top', 'mazi-v-border-top', 'mazi-v-padding-top')
 
   const header = section.createEl('div', {
-    text: `${icon} 出场章节（${chapters.length}）`
+    text: `${icon} ${t('ui.chapterLinks.header', { n: chapters.length })}`
   })
   header.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '3px' })
   header.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-bottom')
@@ -53,7 +54,7 @@ export function renderChapterLinks(
 
   if (chapters.length > maxShow) {
     const more = section.createEl('div', {
-      text: `… 还有 ${chapters.length - maxShow} 章`
+      text: t('ui.chapterLinks.more', { n: chapters.length - maxShow })
     })
     more.setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-faint)', '--mazi-margin-top': '2px' })
     more.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top')

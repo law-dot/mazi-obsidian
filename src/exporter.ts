@@ -28,6 +28,21 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   keepFrontmatter: false
 }
 
+/**
+ * 用户未自定义导出前缀（仍为默认「第 」）时，按当前界面语言给出默认值：
+ * 中文「第 」/「 章」，英文「Chapter 」/空后缀。
+ * 用户自定义值一律原样保留。
+ */
+export function effectiveExportChapterPrefix(value: string): string {
+  const cur = value || ''
+  if (cur && cur !== '第 ') return cur
+  return t('ui.export.chapterPrefix.default')
+}
+
+export function effectiveExportChapterSuffix(): string {
+  return t('ui.export.chapterSuffix')
+}
+
 export class Exporter {
   constructor(
     private app: App,

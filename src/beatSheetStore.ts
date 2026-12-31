@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian'
+import { getLanguage, t } from './i18n'
 import { SerialQueue } from './utils/serialQueue'
 import {
   isMaziBlockCorrupt,
@@ -42,6 +43,35 @@ export interface BeatDef {
   defaultDesc: string
 }
 
+/** 按当前界面语言返回 14 个节拍名与默认描述；id/act 是数据契约，不随语言变化 */
+export function beatDefs(): BeatDef[] {
+  return BEAT_DEFINITIONS.map((d) => ({
+    ...d,
+    name: t(`ui.beat.name.${d.id}`),
+    defaultDesc: t(`ui.beat.defaultDesc.${d.id}`)
+  }))
+}
+
+/** 按当前界面语言返回三幕标题 */
+export function actNames(): Record<number, string> {
+  return {
+    1: t('ui.beat.act.1'),
+    2: t('ui.beat.act.2'),
+    3: t('ui.beat.act.3')
+  }
+}
+
+/**
+ * 英文界面下把「从未修改过的中文默认描述」显示为英文默认描述；
+ * 用户自定义文本原样显示，绝不回写文件。
+ */
+export function displayBeatDescription(entry: BeatEntry, def: BeatDef): string {
+  const raw = entry.description || ''
+  const zhDefault = BEAT_DEFINITIONS.find((d) => d.id === entry.id)?.defaultDesc.trim()
+  if (getLanguage() === 'en' && raw.trim() === zhDefault) return def.defaultDesc
+  return raw
+}
+
 export interface BeatEntry {
   id: string // 和 BeatDef.id 对应
   description: string
@@ -74,12 +104,12 @@ export class BeatSheetStore {
     if (dir && !this.app.vault.getAbstractFileByPath(dir)) {
       await this.app.vault.createFolder(dir).catch(() => {})
     }
-    const initial = `# 故事节拍\n\n> 基于 Blake Snyder 的 Beat Sheet，每个节拍标记到具体章节。\n\n\`\`\`mazi-beats\n${JSON.stringify(this.template(), null, 2)}\n\`\`\`\n`
+    const initial = `# ${t('ui.beat.fileTitle')}\n\n${t('ui.beat.fileIntro')}\n\n\`\`\`mazi-beats\n${JSON.stringify(this.template(), null, 2)}\n\`\`\`\n`
     return await this.app.vault.create(path, initial)
   }
 
   private template(): BeatEntry[] {
-    return BEAT_DEFINITIONS.map((d) => ({
+    return beatDefs().map((d) => ({
       id: d.id,
       description: d.defaultDesc,
       chapterPath: undefined,
@@ -98,13 +128,13 @@ export class BeatSheetStore {
       const arr: BeatEntry[] = JSON.parse(m[1])
       // 用模板补全缺失项
       const map = new Map(arr.map((e) => [e.id, e]))
-      return BEAT_DEFINITIONS.map((def) => map.get(def.id) ?? {
+      return beatDefs().map((def) => map.get(def.id) ?? {
         id: def.id,
         description: def.defaultDesc,
         notes: ''
       })
     } catch (err) {
-      warnMaziCorrupt('故事节拍', err)
+      warnMaziCorrupt(t('ui.beat.fileTitle'), err)
       return this.template()
     }
   }
@@ -113,7 +143,7 @@ export class BeatSheetStore {
     const file = await this.ensureFile()
     const text = await this.app.vault.read(file)
     if (isMaziBlockCorrupt(text, BLOCK_RE)) {
-      warnMaziSaveBlocked('故事节拍')
+      warnMaziSaveBlocked(t('ui.beat.fileTitle'))
       return
     }
     const json = JSON.stringify(entries, null, 2)

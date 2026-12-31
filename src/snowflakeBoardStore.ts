@@ -1,4 +1,5 @@
 import { App, normalizePath, TFile } from 'obsidian'
+import { t } from './i18n'
 import { SerialQueue } from './utils/serialQueue'
 import {
   isMaziBlockCorrupt,
@@ -211,7 +212,7 @@ export function defaultNode(
     parentId: null,
     siblingOrder,
     links: [],
-    title: title || '新卡片',
+    title: title || t('ui.snowflake.newCard'),
     type: normalizeCardType(type),
     chapterPath: null,
     board: {
@@ -244,7 +245,7 @@ function normalizeNode(raw: Partial<SnowflakeBoardNode>): SnowflakeBoardNode {
 }
 
 function buildCardBlock(card: Pick<SnowflakeCard, 'id' | 'title' | 'body'>): string {
-  const lines = [card.title.trim() || '新卡片']
+  const lines = [card.title.trim() || t('ui.snowflake.newCard')]
   if (card.body.trim()) lines.push(card.body.trim())
   return lines.join('\n') + ' ^' + card.id
 }
@@ -418,7 +419,7 @@ export class SnowflakeBoardStore {
         Math.max(0, board.cards.length - 1),
         normalizeCardType(init?.type)
       )
-      board.cards.push({ id, title: title.trim() || '新卡片', body, text: '' })
+      board.cards.push({ id, title: title.trim() || t('ui.snowflake.newCard'), body, text: '' })
       board.nodes[id] = { ...base, ...(init ?? {}), type: base.type }
     })
     return id
@@ -442,7 +443,7 @@ export class SnowflakeBoardStore {
         )
         board.cards.push({
           id,
-          title: spec.title.trim() || '新卡片',
+          title: spec.title.trim() || t('ui.snowflake.newCard'),
           body: spec.body ?? '',
           text: ''
         })
@@ -457,7 +458,7 @@ export class SnowflakeBoardStore {
     await this.commit((board) => {
       const card = board.cards.find((c) => c.id === id)
       if (!card) return
-      card.title = title.trim() || '新卡片'
+      card.title = title.trim() || t('ui.snowflake.newCard')
       card.body = body
       if (board.nodes[id]) board.nodes[id].title = card.title
     })

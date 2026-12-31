@@ -54,6 +54,9 @@ import { AI_DATA_LEAF } from '../src/utils/aiPaths'
 import {
   VOLUME_OUTLINE_FILENAME, buildVolumeHeader, buildSectionBody, parseSectionBody
 } from '../src/utils/volumeOutline'
+import {
+  SNOWFLAKE_CARD_TYPES, SNOWFLAKE_TYPE_META, typeMeta
+} from '../src/utils/snowflakeCardTypes'
 
 let pass = 0
 let fail = 0
@@ -410,6 +413,79 @@ ok('英文导览与手册全文无中文，且对齐英文示例作品与图片�
     !/[\u4e00-\u9fff]/.test(fullEn)
   )
 })())
+// ---------- 14. 英文界面遗漏文案补齐 ----------
+console.log('英文界面遗漏文案补齐')
+const readSrc = (p: string): string => readFileSync(p, 'utf8')
+setLanguage('en')
+ok('故事节拍 14 个节拍名 / 三幕名 / 默认描述英文无中文', (() => {
+  const ids = ['opening','theme','setup','catalyst','debate','break-into-2','b-story','fun-games',
+    'midpoint','bad-guys','all-is-lost','dark-night','break-into-3','finale']
+  const texts = [
+    ...ids.flatMap((id) => [t(`ui.beat.name.${id}`), t(`ui.beat.defaultDesc.${id}`)]),
+    t('ui.beat.act.1'), t('ui.beat.act.2'), t('ui.beat.act.3'),
+    t('ui.beat.fileTitle'), t('ui.beat.fileIntro')
+  ]
+  return texts.every((s) => s.length > 0 && !/[\u4e00-\u9fff]/.test(s)) &&
+    t('ui.beat.name.opening') === 'Opening Image' && t('ui.beat.act.1').startsWith('Act 1')
+})())
+ok('节拍视图/弹窗/存储走语言化定义且保留原数据契约',
+  ['src/views/beatSheetView.ts','src/ui/beatModal.ts'].every((p) =>
+    readSrc(p).includes('beatDefs') && !readSrc(p).includes('BEAT_DEFINITIONS')
+  ) && readSrc('src/beatSheetStore.ts').includes('displayBeatDescription') &&
+  readSrc('src/views/beatSheetView.ts').includes('actNames()')
+)
+ok('出场章节区块与输入补全分类走 t()',
+  readSrc('src/utils/chapterLinks.ts').includes("t('ui.chapterLinks.header'") &&
+  readSrc('src/utils/chapterLinks.ts').includes("t('ui.chapterLinks.more'") &&
+  readSrc('src/ui/completionSuggest.ts').includes('ui.completion.kind.') &&
+  ['character','scene','item','dictionary','snippet'].every((k) =>
+    !/[\u4e00-\u9fff]/.test(t(`ui.completion.kind.${k}`))
+  )
+)
+ok('角色状态类型存储中文、显示英文',
+  ['cultivation','injury','item','relation','location','psyche','other'].every((k) =>
+    !/[\u4e00-\u9fff]/.test(t(`ui.stateType.${k}`))
+  ) && readSrc('src/characterStateStore.ts').includes('STATE_TYPE_I18N') &&
+  readSrc('src/views/characterStateView.ts').includes('stateTypeLabel') &&
+  readSrc('src/ui/characterStateModal.ts').includes('for (const st of STATE_TYPES)')
+)
+ok('导出章节前缀与后缀英文模式无中文、自定义值保留',
+  t('ui.export.chapterPrefix.default') === 'Chapter ' &&
+  t('ui.export.chapterSuffix') === '' &&
+  readSrc('src/main.ts').includes('effectiveExportChapterPrefix') &&
+  readSrc('src/main.ts').includes('effectiveExportChapterSuffix') &&
+  readSrc('src/exporter.ts').includes("cur !== '第 '")
+)
+ok('雪花卡片类型显示名/说明/模板/字段全英文，中文基础表不变', (() => {
+  const enOk = SNOWFLAKE_CARD_TYPES.every((k) => {
+    const m = typeMeta(k)
+    return !/[\u4e00-\u9fff]/.test(
+      [m.label, m.desc, m.template, ...m.fields].join('')
+    )
+  })
+  const zhBase = SNOWFLAKE_TYPE_META.logline.label === '一句话梗概'
+  return enOk && zhBase
+})())
+ok('雪花骨架标题全英文',
+  ['hero','foe','key','suspense'].every((k) => !/[\u4e00-\u9fff]/.test(t(`ui.snowflake.skeleton.${k}`))) &&
+  readSrc('src/utils/snowflakeSkeleton.ts').includes('typeMeta(type).template')
+)
+ok('P2 零散遗漏全部接入语言',
+  readSrc('src/settings.ts').includes("t('s.wordField.ph')") &&
+  readSrc('src/settings.ts').includes("t('s.chapterPrefix.ph')") &&
+  readSrc('src/utils/outlineMigration.ts').includes("t('m.outlineMigration.migrated'") &&
+  readSrc('src/snowflakeBoardStore.ts').includes("t('ui.snowflake.newCard')") &&
+  readSrc('src/projectService.ts').includes("t('m.ps.projectNameDefault')") &&
+  readSrc('src/ui/resetProjectModal.ts').includes("t('m.ps.projectNameDefault')")
+)
+setLanguage('zh')
+ok('中文模式契约与文案回退原样',
+  t('ui.beat.name.opening') === '开场画面' &&
+  t('ui.export.chapterPrefix.default') === '第 ' &&
+  t('ui.export.chapterSuffix') === ' 章' &&
+  typeMeta('logline').label === '一句话梗概'
+)
+
 setLanguage('zh')
 
 console.log(`\n${pass}/${pass + fail} passed`)
