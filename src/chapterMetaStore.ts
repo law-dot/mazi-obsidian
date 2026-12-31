@@ -1,3 +1,4 @@
+import { readFrontmatterWordCount } from './utils/wordCount'
 import { App, TFile } from 'obsidian'
 import { isVolumeOutlinePath } from './utils/volumeOutline'
 import { listFilesUnder } from './utils/vaultScope'
@@ -118,7 +119,7 @@ export class ChapterMetaStore {
         scenes: asStringArray(readField(fm, '涉及场景', 'scenes')),
         items: asStringArray(readField(fm, '涉及物品', 'items')),
         pov: String(readField(fm, '视角', 'pov') || ''),
-        wordCount: Number(fm['字数']) || 0
+        wordCount: readFrontmatterWordCount(fm)
       })
     }
 

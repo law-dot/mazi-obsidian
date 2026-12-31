@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from '../utils/wordCount'
 import { ItemView, Notice, setIcon, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
 import type MaziPlugin from '../main'
@@ -219,7 +220,7 @@ export class SnowflakeTreeView extends ItemView {
     board: import('../snowflakeBoardStore').SnowflakeBoard
   ): Promise<void> {
     this.chapterWordCounts.clear()
-    const field = this.plugin.data.settings.wordCountField || '字数'
+    const field = effectiveWordCountField(this.plugin.data.settings.wordCountField)
     await Promise.all(
       board.cards.map(async (c) => {
         const path = board.nodes[c.id]?.chapterPath ?? null
@@ -545,7 +546,7 @@ export class SnowflakeTreeView extends ItemView {
             cardBody: card.body,
             volumeFolder: volume,
             chapterRoot: this.plugin.chapterRootPath(),
-            wordCountField: this.plugin.data.settings.wordCountField || '字数',
+            wordCountField: effectiveWordCountField(this.plugin.data.settings.wordCountField),
             snowflakePath: this.store.resolvePath()
           })
           await this.store.setCardChapter(card.id, result.file.path)

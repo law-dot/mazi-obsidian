@@ -1,12 +1,12 @@
 import { App, base64ToArrayBuffer } from 'obsidian'
 import type { MaziSettings } from './settings'
 import { EXAMPLE_IMAGES } from './exampleImages'
-import { countWords } from './utils/wordCount'
+import { countWords, effectiveWordCountField } from './utils/wordCount'
 import {
   buildSectionBody,
   buildVolumeHeader,
   OUTLINE_LINK_FIELD,
-  VOLUME_OUTLINE_FILENAME
+  volumeOutlineFileName
 } from './utils/volumeOutline'
 import { normalizeVaultPath } from './project'
 import { t, type Language } from './i18n'
@@ -1299,7 +1299,7 @@ export async function generateExampleContent(
     const volPath = `${chapterRoot}/${vol.name}`
     const volOutlineDir = `${outlineRoot}/${vol.name}`
     // 卷级路标链接：指向大纲目录下的本卷大纲，只给正文一个入口，不存任何设定内容
-    const volumeLink = `[[${volOutlineDir}/${VOLUME_OUTLINE_FILENAME.replace(/\.md$/i, '')}]]`
+    const volumeLink = `[[${volOutlineDir}/${volumeOutlineFileName(isEn ? 'en' : 'zh').replace(/\.md$/i, '')}]]`
     // 每卷唯一一份「大纲.md」，把本卷所有章节的设定连续记录在一起
     const volumeOutline = [buildVolumeHeader(vol.name)]
     for (const ch of vol.chapters) {
@@ -1316,7 +1316,7 @@ export async function generateExampleContent(
     }
     await write(
       ctx,
-      `${volOutlineDir}/${VOLUME_OUTLINE_FILENAME}`,
+      `${volOutlineDir}/${volumeOutlineFileName(isEn ? 'en' : 'zh')}`,
       volumeOutline.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
     )
 
@@ -1327,7 +1327,7 @@ export async function generateExampleContent(
       const wc = countWords(rawBody)
       await write(ctx, rel, fm([
         `章节: ${yq(ch.title)}`,
-        `字数: ${wc}`,
+        `${effectiveWordCountField()}: ${wc}`,
         `出场角色: ${yamlArr(ch.characters)}`,
         `涉及场景: ${yamlArr(ch.scenes)}`,
         `涉及物品: ${yamlArr(ch.items)}`,
@@ -1370,7 +1370,7 @@ export async function generateExampleContent(
     }
   ]
   for (const note of (isEn ? EX.OUTLINE_NOTES_EN : outlineNotesZh)) {
-    await write(ctx, `${outlineRoot}/大纲笔记/${note.name}.md`, note.lines.join('\n') + '\n')
+    await write(ctx, `${outlineRoot}/${isEn ? 'Outline Notes' : '大纲笔记'}/${note.name}.md`, note.lines.join('\n') + '\n')
   }
 
   // ---------- 示例图片（v1.26.0）：头像/插图写入 素材/绘图/ ----------

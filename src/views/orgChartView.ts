@@ -1,5 +1,6 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel } from '../utils/categoryLabels'
 import type MaziPlugin from '../main'
 import type { DictionaryEntry, TreeNode } from '../dictionaryStore'
 
@@ -285,7 +286,7 @@ export class OrgChartView extends ItemView {
     nameEl.setCssProps({ '--mazi-font-weight': '600', '--mazi-font-size': '13px', '--mazi-color': 'var(--text-normal)', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
     nameEl.addClass('mazi-v-font-weight', 'mazi-v-font-size', 'mazi-v-color', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
 
-    const catEl = inner.createEl('div', { text: entry.category })
+    const catEl = inner.createEl('div', { text: categoryLabel('dictionary', entry.category) })
     catEl.setCssProps({ '--mazi-font-size': '10px', '--mazi-color': 'var(--text-muted)' })
     catEl.addClass('mazi-v-font-size', 'mazi-v-color')
 

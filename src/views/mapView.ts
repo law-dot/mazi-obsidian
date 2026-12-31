@@ -2,7 +2,7 @@ import { ItemView, WorkspaceLeaf, setIcon, Notice } from 'obsidian'
 import { t } from '../i18n'
 import {
   MAP_TYPE_ICONS,
-  MAP_TYPE_LABELS,
+  mapTypeLabel,
   type MapMeta
 } from '../mapStore'
 import { MapCreateModal, MapEditModal, MapPinModal } from '../ui/mapModal'
@@ -181,7 +181,7 @@ export class MapView extends ItemView {
     const metaLine = text.createDiv()
     metaLine.setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-margin-top': '1px', '--mazi-overflow': 'hidden', '--mazi-text-overflow': 'ellipsis', '--mazi-white-space': 'nowrap' })
     metaLine.addClass('mazi-v-font-size', 'mazi-v-color', 'mazi-v-margin-top', 'mazi-v-overflow', 'mazi-v-text-overflow', 'mazi-v-white-space')
-    metaLine.textContent = t('v.map.pinSummary', { type: MAP_TYPE_LABELS[meta.mapType], n: meta.pinCount })
+    metaLine.textContent = t('v.map.pinSummary', { type: mapTypeLabel(meta.mapType), n: meta.pinCount })
 
     // 路径 tooltip
     text.title = meta.path

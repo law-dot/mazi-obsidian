@@ -52,11 +52,15 @@ import {
 } from '../src/i18n/exampleDataEn'
 import { AI_DATA_LEAF } from '../src/utils/aiPaths'
 import {
-  VOLUME_OUTLINE_FILENAME, buildVolumeHeader, buildSectionBody, parseSectionBody
+  VOLUME_OUTLINE_FILENAME, volumeOutlineFileName, isVolumeOutlinePath,
+  configureVolumeOutlineRoot, buildVolumeHeader, buildSectionBody, parseSectionBody
 } from '../src/utils/volumeOutline'
 import {
   SNOWFLAKE_CARD_TYPES, SNOWFLAKE_TYPE_META, typeMeta
 } from '../src/utils/snowflakeCardTypes'
+import { categoryLabel, categorySearchText } from '../src/utils/categoryLabels'
+import { mapTypeLabel } from '../src/mapStore'
+import { effectiveWordCountField, readFrontmatterWordCount } from '../src/utils/wordCount'
 
 let pass = 0
 let fail = 0
@@ -478,6 +482,75 @@ ok('P2 零散遗漏全部接入语言',
   readSrc('src/projectService.ts').includes("t('m.ps.projectNameDefault')") &&
   readSrc('src/ui/resetProjectModal.ts').includes("t('m.ps.projectNameDefault')")
 )
+console.log('P3 数据契约显示层')
+setLanguage('en')
+ok('字典/场景/物品分类显示标签全英文，落盘集合仍为中文契约', (() => {
+  const dict = ['门派','组织','场景','物品','境界','地点','功法','法器','种族','历史','术语','其他']
+  const scene = ['自然景观','城镇村落','建筑内景','修炼场所','战场','秘境','其他']
+  const item = ['武器','防具','功法','丹药','信物','法宝','灵石','其他']
+  const labels = [
+    ...dict.map((v) => categoryLabel('dictionary', v)),
+    ...scene.map((v) => categoryLabel('scene', v)),
+    ...item.map((v) => categoryLabel('item', v))
+  ]
+  return labels.every((s) => !/[\u4e00-\u9fff]/.test(s)) &&
+    categoryLabel('dictionary', '门派') === 'Sect' &&
+    categoryLabel('item', '灵石') === 'Spirit Stone' &&
+    categoryLabel('dictionary', '自定义分类') === '自定义分类' &&
+    categorySearchText('dictionary', '门派').includes('Sect') &&
+    readSrc('src/ui/dictionaryModal.ts').includes("categoryLabel('dictionary', c)") &&
+    readSrc('src/ui/sceneModal.ts').includes("categoryLabel('scene', c)") &&
+    readSrc('src/ui/itemModal.ts').includes("categoryLabel('item', c)")
+})())
+ok('地图类型标签全英文', (() => {
+  const types = ['world','country','city','scene','custom'] as const
+  return types.every((k) => !/[\u4e00-\u9fff]/.test(mapTypeLabel(k))) &&
+    mapTypeLabel('world') === 'World Map' &&
+    !readSrc('src/mapStore.ts').includes('世界地图')
+})())
+ok('字数 frontmatter 键英文模式与中英兼容读取', (() => {
+  setLanguage('en')
+  const enKey = effectiveWordCountField()
+  const en = enKey === 'wordCount' &&
+    readFrontmatterWordCount({ wordCount: 456 }) === 456 &&
+    readFrontmatterWordCount({ '字数': 123 }) === 123 &&
+    readSrc('src/projectService.ts').includes("settings.wordCountField = 'wordCount'")
+  setLanguage('zh')
+  return en && effectiveWordCountField() === '字数' && t('s.wordField.key') === '字数'
+})())
+ok('卷大纲文件名按语言切换并双名识别', (() => {
+  const enName = volumeOutlineFileName('en')
+  const zhName = volumeOutlineFileName('zh')
+  configureVolumeOutlineRoot('Novel/01-Outline')
+  setLanguage('en')
+  const en = enName === 'Outline.md' && zhName === '大纲.md' &&
+    isVolumeOutlinePath('Novel/01-Outline/001-Volume 1-Qinglan Awakens/Outline.md') &&
+    isVolumeOutlinePath('Novel/01-Outline/001-Volume 1-Qinglan Awakens/大纲.md') &&
+    readSrc('src/main.ts').includes('configureVolumeOutlineVault(this.app.vault)') &&
+    readSrc('src/exampleContent.ts').includes("isEn ? 'Outline Notes' : '大纲笔记'")
+  setLanguage('zh')
+  return en && volumeOutlineFileName() === '大纲.md'
+})())
+ok('一致性告警/物品扫描/块损坏/大纲笔记提示英文无中文', (() => {
+  setLanguage('en')
+  const keys = [
+    'm.check.unregisteredCharacter', 'm.check.unregisteredScene', 'm.check.unregisteredItem',
+    'm.check.foreshadowOverdue', 'm.check.missingPov', 'm.check.missingCharacters',
+    'm.check.emptyChapter', 'm.check.charNameMismatch', 'm.check.itemNameMismatch',
+    'm.check.itemMissingBoundary', 'm.check.charStateConflict',
+    'm.check.type.unregisteredCharacter', 'm.check.type.charStateConflict',
+    'm.itemScan.type', 'm.itemScan.message', 'm.maziBlock.corrupt', 'm.maziBlock.blocked',
+    'ui.outlineNote.defaultTitle', 'm.outlineNote.dirOccupied'
+  ]
+  const allEn = keys.every((k) => !/[\u4e00-\u9fff]/.test(t(k)))
+  const wired = [
+    'src/consistencyChecker.ts', 'src/views/consistencyView.ts',
+    'src/utils/itemChangeScan.ts', 'src/utils/maziBlock.ts', 'src/outlineNoteStore.ts'
+  ].every((p) => readSrc(p).includes("from '../i18n'") || readSrc(p).includes("from './i18n'"))
+  setLanguage('zh')
+  return allEn && wired && t('ui.outlineNote.defaultTitle') === '新大纲笔记'
+})())
+
 setLanguage('zh')
 ok('中文模式契约与文案回退原样',
   t('ui.beat.name.opening') === '开场画面' &&

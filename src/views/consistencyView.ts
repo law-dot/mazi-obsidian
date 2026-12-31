@@ -18,6 +18,22 @@ const SEVERITY_LABEL: Record<Severity, string> = {
   info: t('v.cons.info')
 }
 
+const ISSUE_TYPE_I18N: Record<string, string> = {
+  '出场角色未登记': 'm.check.type.unregisteredCharacter',
+  '场景未登记': 'm.check.type.unregisteredScene',
+  '物品未登记': 'm.check.type.unregisteredItem',
+  '伏笔超期未回收': 'm.check.type.foreshadowOverdue',
+  '章节缺 POV': 'm.check.type.missingPov',
+  '章节缺出场角色': 'm.check.type.missingCharacters',
+  '空章节': 'm.check.type.emptyChapter',
+  '角色命名不一致': 'm.check.type.charNameMismatch',
+  '物品命名不一致': 'm.check.type.itemNameMismatch',
+  '物品缺能力边界': 'm.check.type.itemMissingBoundary',
+  '角色状态冲突': 'm.check.type.charStateConflict',
+  '物品改变未记录': 'm.itemScan.type'
+}
+const issueTypeLabel = (type: string): string => t(ISSUE_TYPE_I18N[type] || type)
+
 export class ConsistencyView extends ItemView {
   private plugin: MaziPlugin
   private bodyEl!: HTMLElement
@@ -318,7 +334,7 @@ export class ConsistencyView extends ItemView {
       const sevLabel = header.createEl('span', { text: SEVERITY_LABEL[this.maxSeverity(group)] })
       sevLabel.setCssProps({ '--mazi-font-size': '12px' })
       sevLabel.addClass('mazi-v-font-size')
-      header.createEl('span', { cls: 'mazi-v-flex', text: type }).setCssProps({ '--mazi-flex': '1' })
+      header.createEl('span', { cls: 'mazi-v-flex', text: issueTypeLabel(type) }).setCssProps({ '--mazi-flex': '1' })
       header.createEl('span', { cls: 'mazi-v-font-size mazi-v-color mazi-v-font-weight',
         text: t('v.common.itemsCountPlain', { n: group.length })
       }).setCssProps({ '--mazi-font-size': '11px', '--mazi-color': 'var(--text-muted)', '--mazi-font-weight': '400' })

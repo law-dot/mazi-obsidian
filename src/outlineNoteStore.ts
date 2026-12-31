@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { App, normalizePath, TFile, TFolder } from 'obsidian'
 import { SerialQueue } from './utils/serialQueue'
 import {
@@ -31,7 +32,7 @@ export class OutlineNoteStore {
     const path = normalizePath(this.getDirPath())
     const existing = this.app.vault.getAbstractFileByPath(path)
     if (existing instanceof TFolder) return existing
-    if (existing) throw new Error(`大纲笔记目录被非文件夹占用：${path}`)
+    if (existing) throw new Error(t('m.outlineNote.dirOccupied', { path }))
     const parts = path.split('/').filter(Boolean)
     let cur = ''
     for (const part of parts) {
@@ -42,11 +43,11 @@ export class OutlineNoteStore {
       } else if (!obj) {
         cur = (await this.app.vault.createFolder(next)).path
       } else {
-        throw new Error(`路径被非文件夹占用：${next}`)
+        throw new Error(t('m.outlineNote.pathOccupied', { path: next }))
       }
     }
     const folder = this.app.vault.getAbstractFileByPath(cur)
-    if (!(folder instanceof TFolder)) throw new Error('无法创建大纲笔记目录')
+    if (!(folder instanceof TFolder)) throw new Error(t('m.outlineNote.createFailed'))
     return folder
   }
 
@@ -70,7 +71,7 @@ export class OutlineNoteStore {
   async createNote(title: string): Promise<TFile> {
     return this.queue.run(async () => {
       const folder = await this.ensureDir()
-      let name = (title || '').trim() || '新大纲笔记'
+      let name = (title || '').trim() || t('ui.outlineNote.defaultTitle')
       let path = normalizePath(`${folder.path}/${name}.md`)
       let i = 2
       while (this.app.vault.getAbstractFileByPath(path)) {
@@ -163,7 +164,7 @@ export class OutlineNoteStore {
       const content = await this.app.vault.read(file)
       const lines = parseOutlineNote(content)
       const target = lines.find((l) => l.id === lineId)
-      if (!target) throw new Error('找不到目标块，可能已在其它地方被删除')
+      if (!target) throw new Error(t('m.outlineNote.blockMissing'))
       if (target.chapterLink === chapterLink) return
       target.chapterLink = chapterLink
       await this.app.vault.modify(file, serializeOutlineNote(lines))
@@ -176,7 +177,7 @@ export class OutlineNoteStore {
       const name = (newName || '').trim()
       if (!name || name === file.basename) return
       const path = normalizePath(`${file.parent?.path ?? ''}/${name}.md`)
-      if (this.app.vault.getAbstractFileByPath(path)) throw new Error('已有同名笔记')
+      if (this.app.vault.getAbstractFileByPath(path)) throw new Error(t('m.outlineNote.nameTaken'))
       await this.app.vault.rename(file, path)
     })
   }

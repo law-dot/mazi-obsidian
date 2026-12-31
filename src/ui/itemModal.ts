@@ -9,6 +9,7 @@ import {
 } from '../utils/itemTimeline'
 import { ImagePickerModal } from './characterModal'
 import { t } from '../i18n'
+import { categoryLabel } from '../utils/categoryLabels'
 
 /** 分类回退色：仅当用户未设置标记色（color 为空）时用于头像/卡片 */
 const CAT_COLORS: Record<string, string> = {
@@ -181,7 +182,7 @@ export class ItemModal extends Modal {
       .setName(t('common.category'))
       .setDesc(t('ui.item.categoryDesc'))
       .addDropdown((dd) => {
-        for (const c of cats) dd.addOption(c, c)
+        for (const c of cats) dd.addOption(c, categoryLabel('item', c))
         dd.setValue(this.draft.category || '其他')
         dd.onChange((v) => {
           this.draft.category = v

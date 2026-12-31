@@ -1,4 +1,5 @@
 import { App, Notice, TFile, Vault } from 'obsidian'
+import { t } from './i18n'
 import { listFilesUnder } from './utils/vaultScope'
 
 export type MapType = 'world' | 'country' | 'city' | 'scene' | 'custom'
@@ -28,13 +29,16 @@ export interface MapMeta {
 const MAP_FILE_EXT = '.excalidraw.md'
 const MAZI_TYPE = 'map'
 
-export const MAP_TYPE_LABELS: Record<MapType, string> = {
-  world: '世界地图',
-  country: '国家/区域',
-  city: '城市/城镇',
-  scene: '小场景',
-  custom: '自定义'
+const MAP_TYPE_I18N: Record<MapType, string> = {
+  world: 'ui.map.type.world',
+  country: 'ui.map.type.country',
+  city: 'ui.map.type.city',
+  scene: 'ui.map.type.scene',
+  custom: 'ui.map.type.custom'
 }
+
+/** 地图类型显示名按界面语言取；存储值仍是 world/country/city/scene/custom */
+export const mapTypeLabel = (type: MapType): string => t(MAP_TYPE_I18N[type] || MAP_TYPE_I18N.custom)
 
 export const MAP_TYPE_ICONS: Record<MapType, string> = {
   world: '🌍',

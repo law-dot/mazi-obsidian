@@ -1,9 +1,10 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel } from '../utils/categoryLabels'
 import {
   MapStore,
   MapType,
-  MAP_TYPE_LABELS,
+  mapTypeLabel,
   MAP_TYPE_ICONS,
   type MapMeta,
   type MapPinStyle
@@ -94,7 +95,7 @@ export class MapCreateModal extends Modal {
     for (const t of types) {
       const chip = typeOptions.createDiv({
         cls: `mazi-type-chip${t === initialSelected ? ' selected' : ''}`,
-        text: `${MAP_TYPE_ICONS[t]} ${MAP_TYPE_LABELS[t]}`
+        text: `${MAP_TYPE_ICONS[t]} ${mapTypeLabel(t)}`
       })
       chip.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '16px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)', '--mazi-transition': 'all 0.15s' })
       chip.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size', 'mazi-v-background', 'mazi-v-transition')
@@ -138,7 +139,7 @@ export class MapCreateModal extends Modal {
           for (const m of this.maps) {
             const opt = document.createElement('option')
             opt.value = m.path
-            opt.textContent = `${m.displayName}（${MAP_TYPE_LABELS[m.mapType]}）`
+            opt.textContent = `${m.displayName} (${mapTypeLabel(m.mapType)})`
             datalist.appendChild(opt)
           }
           inputCtl.inputEl.setAttribute('list', datalistId)
@@ -278,7 +279,7 @@ export class MapEditModal extends Modal {
     const types: MapType[] = ['world', 'country', 'city', 'scene', 'custom']
     for (const t of types) {
       const chip = typeOptions.createDiv({
-        text: `${MAP_TYPE_ICONS[t]} ${MAP_TYPE_LABELS[t]}`
+        text: `${MAP_TYPE_ICONS[t]} ${mapTypeLabel(t)}`
       })
       chip.setCssProps({ '--mazi-padding': '6px 12px', '--mazi-border-radius': '16px', '--mazi-border': '1px solid var(--background-modifier-border)', '--mazi-cursor': 'pointer', '--mazi-font-size': '13px', '--mazi-background': 'var(--background-secondary)' })
       chip.addClass('mazi-v-padding', 'mazi-v-border-radius', 'mazi-v-border', 'mazi-v-cursor', 'mazi-v-font-size', 'mazi-v-background')
@@ -415,7 +416,7 @@ export class MapPinModal extends Modal {
         for (const scene of this.scenes) {
           dropdown.addOption(
             scene.file.path,
-            `${scene.name}（${scene.category}）`
+            `${scene.name} (${categoryLabel('scene', scene.category)})`
           )
         }
         dropdown.setValue(this.selectedScenePath)

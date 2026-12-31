@@ -1,5 +1,6 @@
 import { App, Modal, Notice, Setting } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel } from '../utils/categoryLabels'
 import type { DictionaryDraft, DictionaryEntry } from '../dictionaryStore'
 import type MaziPlugin from '../main'
 
@@ -68,7 +69,7 @@ export class DictionaryModal extends Modal {
     new Setting(contentEl)
       .setName(t('common.category'))
       .addDropdown((dd) => {
-        for (const c of cats) dd.addOption(c, c)
+        for (const c of cats) dd.addOption(c, categoryLabel('dictionary', c))
         dd.setValue(this.draft.category || '其他')
         dd.onChange((v) => (this.draft.category = v))
       })

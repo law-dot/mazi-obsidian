@@ -1,4 +1,4 @@
-import { App, normalizePath, TAbstractFile, TFile } from 'obsidian'
+import { App, normalizePath, TAbstractFile, TFile, Vault } from 'obsidian'
 import {
   ChapterOutlineData,
   EMPTY_OUTLINE,
@@ -45,22 +45,35 @@ import { getLanguage } from '../i18n'
 
 export const VOLUME_OUTLINE_BASENAME = '大纲'
 export const VOLUME_OUTLINE_FILENAME = '大纲.md'
+/** 英文界面新项目使用的卷大纲文件名；老项目仍读 大纲.md */
+export const VOLUME_OUTLINE_BASENAME_EN = 'Outline'
+export const VOLUME_OUTLINE_FILENAME_EN = 'Outline.md'
+export const VOLUME_OUTLINE_FILENAMES = [VOLUME_OUTLINE_FILENAME, VOLUME_OUTLINE_FILENAME_EN]
 export const VOLUME_OUTLINE_FM_TYPE = 'volume-outline'
 /** 章节正文 frontmatter 里的卷级大纲路标字段（只是给人点的入口） */
 export const OUTLINE_LINK_FIELD = '设定总览'
 
 /**
  * 卷大纲集中存放在「大纲目录」下，每个卷一个同名子目录：
- *   <outlineRoot>/001-第一卷/大纲.md
+ *   <outlineRoot>/001-第一卷/大纲.md（英文界面新项目为 Outline.md）
  * 正文目录里不再放任何大纲文件。outlineRoot 由插件 onload 时注入；
  * 这里存模块级配置，避免改动几十处调用点的函数签名。
  */
 let configuredOutlineRoot = ''
+let configuredVault: Vault | null = null
 export function configureVolumeOutlineRoot(root: string): void {
   configuredOutlineRoot = (root || '').replace(/\/+$/, '')
 }
+/** 注入 vault，使路径计算能识别并复用已存在的中文/英文卷大纲，避免切换语言生成重复文件 */
+export function configureVolumeOutlineVault(vault: Vault | null): void {
+  configuredVault = vault
+}
 export function configuredOutlineRootPath(): string {
   return configuredOutlineRoot || '小说/01-大纲'
+}
+/** 当前界面语言对应的卷大纲文件名 */
+export function volumeOutlineFileName(lang: 'zh' | 'en' = getLanguage()): string {
+  return lang === 'en' ? VOLUME_OUTLINE_FILENAME_EN : VOLUME_OUTLINE_FILENAME
 }
 
 /** 从「正文卷目录路径」或卷名里取卷名（最后一段） */
@@ -69,14 +82,21 @@ function volumeNameOf(volumeFolderPathOrName: string): string {
   return parts[parts.length - 1] || volumeFolderPathOrName
 }
 
-/** 卷标识（正文卷目录路径或卷名） → 大纲目录下该卷的大纲.md 路径 */
+/** 卷标识（正文卷目录路径或卷名） → 大纲目录下该卷的大纲文件路径 */
 export function volumeOutlinePath(volumeFolderPath: string): string {
-  return normalizePath(
-    `${configuredOutlineRootPath()}/${volumeNameOf(volumeFolderPath)}/${VOLUME_OUTLINE_FILENAME}`
-  )
+  const dir = `${configuredOutlineRootPath()}/${volumeNameOf(volumeFolderPath)}`
+  const preferred = volumeOutlineFileName()
+  const ordered = [preferred, ...VOLUME_OUTLINE_FILENAMES.filter((n) => n !== preferred)]
+  if (configuredVault) {
+    for (const name of ordered) {
+      const candidate = normalizePath(`${dir}/${name}`)
+      if (configuredVault.getAbstractFileByPath(candidate)) return candidate
+    }
+  }
+  return normalizePath(`${dir}/${preferred}`)
 }
 
-/** 章节文件 → 它所属卷的大纲.md 路径（在大纲目录下） */
+/** 章节文件 → 它所属卷的大纲文件路径（在大纲目录下） */
 export function volumeOutlinePathForChapter(chapter: TFile): string | null {
   const name = chapter.parent?.name
   return name ? volumeOutlinePath(name) : null
@@ -84,12 +104,14 @@ export function volumeOutlinePathForChapter(chapter: TFile): string | null {
 
 /**
  * 是否卷大纲文件（纯路径判断，不依赖 metadataCache，供所有扫描章节的地方排除）。
- * 现在卷大纲固定在 `<outlineRoot>/<卷>/大纲.md` 两层；第二参数保留兼容旧调用，
+ * 同时识别中文「大纲.md」与英文「Outline.md」；第二参数保留兼容旧调用，
  * 但判定一律以注入的 outlineRoot 为准。
  */
 export function isVolumeOutlinePath(path: string, _legacyRoot?: string): boolean {
   const p = path.replace(/\\/g, '/')
-  if (!p.endsWith('/' + VOLUME_OUTLINE_FILENAME) && p !== VOLUME_OUTLINE_FILENAME) {
+  if (
+    !VOLUME_OUTLINE_FILENAMES.some((name) => p.endsWith('/' + name) || p === name)
+  ) {
     return false
   }
   const root = configuredOutlineRootPath()

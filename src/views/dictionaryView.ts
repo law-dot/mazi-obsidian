@@ -1,5 +1,6 @@
 import { App, ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel, categorySearchText } from '../utils/categoryLabels'
 import type MaziPlugin from '../main'
 import type { DictionaryEntry } from '../dictionaryStore'
 import { DictionaryModal } from '../ui/dictionaryModal'
@@ -119,7 +120,7 @@ export class DictionaryView extends ItemView {
     this.categoryFilter.addClass('mazi-v-padding', 'mazi-v-background', 'mazi-v-border', 'mazi-v-border-radius', 'mazi-v-font-size')
     this.categoryFilter.createEl('option', { value: '', text: t('v.common.allCount', { n: this.entries.length }) })
     for (const [cat, count] of [...this.categoryCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-      this.categoryFilter.createEl('option', { value: cat, text: `${cat} (${count})` })
+      this.categoryFilter.createEl('option', { value: cat, text: `${categoryLabel('dictionary', cat)} (${count})` })
     }
     this.categoryFilter.addEventListener('change', () => this.renderEntries())
 
@@ -139,7 +140,7 @@ export class DictionaryView extends ItemView {
     const filtered = this.entries.filter((e) => {
       if (cat && e.category !== cat) return false
       if (query) {
-        const hay = `${e.name} ${e.summary} ${e.tags.join(' ')} ${e.parent}`.toLowerCase()
+        const hay = `${e.name} ${categorySearchText('dictionary', e.category)} ${e.summary} ${e.tags.join(' ')} ${e.parent}`.toLowerCase()
         if (!hay.includes(query)) return false
       }
       return true
@@ -182,7 +183,7 @@ export class DictionaryView extends ItemView {
       const groupHead = group.createDiv()
       groupHead.setCssProps({ '--mazi-font-size': '13px', '--mazi-font-weight': '600', '--mazi-color': 'var(--text-faint)', '--mazi-margin-bottom': '6px', '--mazi-padding-bottom': '4px', '--mazi-border-bottom': '1px solid var(--background-modifier-border)' })
       groupHead.addClass('mazi-v-font-size', 'mazi-v-font-weight', 'mazi-v-color', 'mazi-v-margin-bottom', 'mazi-v-padding-bottom', 'mazi-v-border-bottom')
-      groupHead.textContent = `${category} · ${list.length}`
+      groupHead.textContent = `${categoryLabel('dictionary', category)} · ${list.length}`
 
       for (const e of list.sort((a, b) => a.name.localeCompare(b.name))) {
         this.renderEntryCard(group, e)

@@ -1,5 +1,6 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel, categorySearchText } from '../utils/categoryLabels'
 import type MaziPlugin from '../main'
 import type { SceneEntry } from '../sceneItemStore'
 import type { MapMeta } from '../mapStore'
@@ -94,7 +95,7 @@ export class SceneView extends ItemView {
     const cats = this.plugin.sceneStore?.categories || []
     for (const c of cats) {
       const n = counts[c] || 0
-      if (n > 0) this.catFilter.createEl('option', { value: c, text: `${c} (${n})` })
+      if (n > 0) this.catFilter.createEl('option', { value: c, text: `${categoryLabel('scene', c)} (${n})` })
     }
     this.catFilter.addEventListener('change', () => this.renderEntries())
 
@@ -127,7 +128,7 @@ export class SceneView extends ItemView {
     return this.entries.filter((e) => {
       if (c && e.category !== c) return false
       if (q) {
-        const hay = `${e.name} ${e.category} ${e.timeOfDay} ${e.environment} ${e.atmosphere} ${e.relatedCharacters.join(' ')} ${e.summary}`.toLowerCase()
+        const hay = `${e.name} ${categorySearchText('scene', e.category)} ${e.timeOfDay} ${e.environment} ${e.atmosphere} ${e.relatedCharacters.join(' ')} ${e.summary}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
@@ -213,7 +214,7 @@ export class SceneView extends ItemView {
     spacer.addClass('mazi-v-flex')
 
     // 右上角分类 tag
-    const catTag = spacer.createEl('span', { text: entry.category })
+    const catTag = spacer.createEl('span', { text: categoryLabel('scene', entry.category) })
     catTag.dataset.action = 'act'
     catTag.style.cssText = `font-size:11px;color:${color};padding:0 5px;background:${color}22;border-radius:3px;cursor:default;`
 

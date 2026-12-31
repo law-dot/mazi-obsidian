@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from './utils/wordCount'
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
 import type MaziPlugin from './main'
 import type { ProjectMode } from './project'
@@ -538,7 +539,7 @@ export class MaziSettingTab extends PluginSettingTab {
           .setValue(this.plugin.data.settings.wordCountField)
           .onChange(async (value) => {
             this.plugin.data.settings.wordCountField =
-              value.trim() || '字数'
+              effectiveWordCountField(value)
             this.save()
             this.plugin.refreshExplorerBadges()
           })

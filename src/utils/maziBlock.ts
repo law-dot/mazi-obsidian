@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Notice } from 'obsidian'
 
 /**
@@ -39,8 +40,7 @@ function notifyThrottled(key: string, message: string): void {
 export function warnMaziCorrupt(label: string, err?: unknown): void {
   notifyThrottled(
     `corrupt:${label}`,
-    `码字助手：${label} 数据损坏（JSON 语法错误），已暂停自动写入以保护原文。` +
-      '请修复笔记中对应代码块后重试。'
+t('m.maziBlock.corrupt', { label })
   )
   console.error(`[mazi] ${label} JSON 解析失败：`, err ?? '(详见上下文)')
 }
@@ -49,8 +49,7 @@ export function warnMaziCorrupt(label: string, err?: unknown): void {
 export function warnMaziSaveBlocked(label: string): void {
   notifyThrottled(
     `save:${label}`,
-    `码字助手：${label} 数据已损坏，本次写入被拒绝以保护原文。` +
-      '请先修复代码块语法再操作。'
+t('m.maziBlock.blocked', { label })
   )
   console.error(`[mazi] ${label} 写入被拒绝：现有 mazi 块 JSON 损坏`)
 }

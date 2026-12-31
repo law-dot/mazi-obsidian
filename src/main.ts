@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from './utils/wordCount'
 import { getLanguage as getObsidianLanguage, Menu, Notice, Plugin, setTooltip, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import { DEFAULT_SETTINGS, MaziSettingTab, type MaziSettings } from './settings'
 import { getLanguage as getUiLanguage, resolveLanguagePreference, setLanguage, t } from './i18n'
@@ -60,6 +61,7 @@ import {
 } from './utils/outlineMigration'
 import {
   configureVolumeOutlineRoot,
+  configureVolumeOutlineVault,
   isVolumeOutlinePath,
   removeChapterFromVolume
 } from './utils/volumeOutline'
@@ -369,6 +371,7 @@ export default class MaziPlugin extends Plugin {
     // 卷大纲集中在「大纲目录」下：<outlineRoot>/<卷>/大纲.md。
     // 所有卷大纲读写都靠这个注入值定位，改动设置后需重启插件才生效。
     configureVolumeOutlineRoot(this.data.settings.outlineRoot || '小说/01-大纲')
+    configureVolumeOutlineVault(this.app.vault)
     this.store = new CharacterStore(this.app, () => this.data.settings)
     this.foreshadowingStore = new ForeshadowingStore(
       this.app,
@@ -484,7 +487,7 @@ export default class MaziPlugin extends Plugin {
     this.chapterStats = new ChapterStatsService(
       this.app,
       () => this.chapterRootPath(),
-      () => this.data.settings.wordCountField || '字数',
+      () => effectiveWordCountField(this.data.settings.wordCountField),
       (path) => this.isInternalPath(path) || isVolumeOutlinePath(path, this.chapterRootPath())
     )
     this.projectService = new ProjectService(this)
@@ -714,7 +717,7 @@ export default class MaziPlugin extends Plugin {
               await writeChapterWordCount(
                 this.app,
                 f,
-                this.data.settings.wordCountField || '字数'
+                effectiveWordCountField(this.data.settings.wordCountField)
               )
             })()
           }, 1500)
@@ -1390,7 +1393,7 @@ export default class MaziPlugin extends Plugin {
   async refreshAllWordCounts(): Promise<void> {
     try {
       const root = this.chapterRootPath()
-      const field = this.data.settings.wordCountField || '字数'
+      const field = effectiveWordCountField(this.data.settings.wordCountField)
       const files = listFilesUnder(this.app, root, { markdownOnly: true })
         .filter((f) => !isVolumeOutlinePath(f.path, root))
       let updated = 0
@@ -1833,11 +1836,14 @@ export default class MaziPlugin extends Plugin {
       .replace(/^\/+|\/+$/g, '')
   }
 
-  /** P7：大纲笔记目录 = 大纲根目录下的「大纲笔记」子目录（不新增顶层设置项） */
+  /** P7：大纲笔记目录 = 大纲根目录下的「大纲笔记」/「Outline Notes」子目录（不新增顶层设置项） */
   outlineNoteDirPath(): string {
-    return normalizeVaultPath(
-      `${this.data.settings.outlineRoot || '小说/大纲'}/大纲笔记`
-    )
+    const root = this.data.settings.outlineRoot || (getUiLanguage() === 'en' ? 'Novel/01-Outline' : '小说/大纲')
+    const zh = normalizeVaultPath(`${root}/大纲笔记`)
+    const en = normalizeVaultPath(`${root}/Outline Notes`)
+    if (this.app.vault.getAbstractFileByPath(zh)) return zh
+    if (this.app.vault.getAbstractFileByPath(en)) return en
+    return getUiLanguage() === 'en' ? en : zh
   }
 
   /** 插件自己生成/管理的数据目录（快照、回收站、导出、系统数据） */

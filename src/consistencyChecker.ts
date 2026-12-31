@@ -1,3 +1,5 @@
+import { t } from './i18n'
+import { stateTypeLabel } from './characterStateStore'
 import { App } from 'obsidian'
 import type MaziPlugin from './main'
 
@@ -247,9 +249,9 @@ export class ConsistencyChecker {
         issues.push({
           type: '出场角色未登记',
           severity: 'error',
-          message: `「${name}」在章节中出现，但角色库未登记`,
+          message: t('m.check.unregisteredCharacter', { name }),
           filePath: ch.file.path,
-          detail: `章节：${ch.chapter}`
+          detail: t('m.check.chapter', { chapter: ch.chapter })
         })
       }
     }
@@ -275,9 +277,9 @@ export class ConsistencyChecker {
         issues.push({
           type: '场景未登记',
           severity: 'error',
-          message: `场景「${name}」未登记`,
+          message: t('m.check.unregisteredScene', { name }),
           filePath: ch.file.path,
-          detail: `章节：${ch.chapter}`
+          detail: t('m.check.chapter', { chapter: ch.chapter })
         })
       }
       for (const name of ch.items) {
@@ -288,9 +290,9 @@ export class ConsistencyChecker {
         issues.push({
           type: '物品未登记',
           severity: 'error',
-          message: `物品「${name}」未登记`,
+          message: t('m.check.unregisteredItem', { name }),
           filePath: ch.file.path,
-          detail: `章节：${ch.chapter}`
+          detail: t('m.check.chapter', { chapter: ch.chapter })
         })
       }
     }
@@ -324,9 +326,9 @@ export class ConsistencyChecker {
         issues.push({
           type: '伏笔超期未回收',
           severity: 'warning',
-          message: `伏笔已埋下 ${gap} 章未回收`,
+          message: t('m.check.foreshadowOverdue', { gap }),
           filePath: item.chapterPath,
-          detail: `埋设章节：${item.chapter} · 原文：${item.content?.slice(0, 40) || ''}`
+          detail: t('m.check.foreshadowSetIn', { chapter: item.chapter, content: item.content?.slice(0, 40) || '' })
         })
       }
     }
@@ -342,7 +344,7 @@ export class ConsistencyChecker {
         issues.push({
           type: '章节缺 POV',
           severity: 'warning',
-          message: `「${ch.chapter}」未标注 POV 视角`,
+          message: t('m.check.missingPov', { chapter: ch.chapter }),
           filePath: ch.file.path
         })
       }
@@ -350,7 +352,7 @@ export class ConsistencyChecker {
         issues.push({
           type: '章节缺出场角色',
           severity: 'warning',
-          message: `「${ch.chapter}」未填写出场角色`,
+          message: t('m.check.missingCharacters', { chapter: ch.chapter }),
           filePath: ch.file.path
         })
       }
@@ -367,7 +369,7 @@ export class ConsistencyChecker {
         issues.push({
           type: '空章节',
           severity: 'info',
-          message: `「${ch.chapter}」正文为空`,
+          message: t('m.check.emptyChapter', { chapter: ch.chapter }),
           filePath: ch.file.path
         })
       }
@@ -386,11 +388,19 @@ export class ConsistencyChecker {
     return evidence.map((e) => ({
       type: '角色命名不一致',
       severity: 'error',
-      message:
-        `「${e.chapter}」${e.scope === 'pov' ? '视角' : '出场'}角色标注为「${e.declaredName}」，` +
-        `但正文 0 次使用该名，通篇写作「${e.actualName}」（${e.actualCount} 次），疑似改名或笔误`,
+      message: t('m.check.charNameMismatch', {
+        chapter: e.chapter,
+        scope: t(e.scope === 'pov' ? 'm.check.scope.pov' : 'm.check.scope.appear'),
+        declared: e.declaredName,
+        actual: e.actualName,
+        count: e.actualCount
+      }),
       filePath: e.filePath,
-      detail: `已登记角色名：${e.declaredName} · 正文实际用名：${e.actualName}（出现 ${e.actualCount} 次）`
+      detail: t('m.check.charNameDetail', {
+        declared: e.declaredName,
+        actual: e.actualName,
+        count: e.actualCount
+      })
     }))
   }
 
@@ -405,11 +415,18 @@ export class ConsistencyChecker {
     return evidence.map((e) => ({
       type: '物品命名不一致',
       severity: 'error',
-      message:
-        `「${e.chapter}」涉及物品标注为「${e.declaredName}」，` +
-        `但正文 0 次使用该名，通篇写作「${e.actualName}」（${e.actualCount} 次），疑似改名或笔误`,
+      message: t('m.check.itemNameMismatch', {
+        chapter: e.chapter,
+        declared: e.declaredName,
+        actual: e.actualName,
+        count: e.actualCount
+      }),
       filePath: e.filePath,
-      detail: `已登记物品名：${e.declaredName} · 正文实际用名：${e.actualName}（出现 ${e.actualCount} 次）`
+      detail: t('m.check.itemNameDetail', {
+        declared: e.declaredName,
+        actual: e.actualName,
+        count: e.actualCount
+      })
     }))
   }
 
@@ -424,9 +441,9 @@ export class ConsistencyChecker {
       issues.push({
         type: '物品缺能力边界',
         severity: 'warning',
-        message: `「${it.name}」有明确能力但未写「能力边界/使用代价」，AI 无法据此核对正文是否越界`,
+        message: t('m.check.itemMissingBoundary', { name: it.name }),
         filePath: it.file.path,
-        detail: '建议在物品编辑弹窗「更多资料」里补充：做不到什么 / 使用代价 / 生效条件'
+        detail: t('m.check.itemMissingBoundaryDetail')
       })
     }
     return issues
@@ -453,7 +470,7 @@ export class ConsistencyChecker {
           issues.push({
             type: '角色状态冲突',
             severity: 'error',
-            message: `「${name}」在「${group[0].chapter}」的 ${group[0].type} 有多种取值`,
+            message: t('m.check.charStateConflict', { name, chapter: group[0].chapter, type: stateTypeLabel(group[0].type) }),
             detail: Array.from(values).join(' / ')
           })
         }

@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from '../utils/wordCount'
 import {
   App,
   FuzzySuggestModal,
@@ -806,7 +807,7 @@ export class ChapterTreeView extends ItemView {
 
     // 字数
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-    const field = this.plugin.data.settings.wordCountField || '字数'
+    const field = effectiveWordCountField(this.plugin.data.settings.wordCountField)
     const storedWc = fm?.[field] as number | undefined
 
     const wcEl = row.createDiv()

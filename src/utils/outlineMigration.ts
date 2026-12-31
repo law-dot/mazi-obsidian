@@ -15,7 +15,8 @@ import {
   stripOutlineBlock,
   syncVolumeChapters,
   volumeOutlinePath,
-  VOLUME_OUTLINE_FILENAME,
+  VOLUME_OUTLINE_FILENAMES,
+  volumeOutlineFileName,
   VOLUME_OUTLINE_FM_TYPE,
   writeChapterOutlineToVolume
 } from './volumeOutline'
@@ -280,7 +281,7 @@ export async function relocateVolumeOutlines(
 
   // 正文目录下 <卷>/大纲.md（正好两层），且确为卷大纲
   const misplaced = listFilesUnder(app, root, { markdownOnly: true }).filter((f) => {
-    if (f.name !== VOLUME_OUTLINE_FILENAME) return false
+    if (!VOLUME_OUTLINE_FILENAMES.includes(f.name)) return false
     const rest = f.path.slice(root.length + 1)
     if (rest.split('/').length !== 2) return false
     return app.metadataCache.getFileCache(f)?.frontmatter?.['mazi-type'] === VOLUME_OUTLINE_FM_TYPE
@@ -290,7 +291,7 @@ export async function relocateVolumeOutlines(
     try {
       const rest = file.path.slice(root.length + 1)
       const volume = rest.split('/')[0]
-      const targetPath = `${destRoot}/${volume}/${VOLUME_OUTLINE_FILENAME}`
+      const targetPath = `${destRoot}/${volume}/${volumeOutlineFileName()}`
       if (app.vault.getAbstractFileByPath(targetPath)) {
         result.skipped++
         continue

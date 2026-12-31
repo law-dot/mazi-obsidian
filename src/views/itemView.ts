@@ -1,5 +1,6 @@
 import { ItemView as ObsidianItemView, Menu, Notice, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian'
 import { t } from '../i18n'
+import { categoryLabel, categorySearchText } from '../utils/categoryLabels'
 import type MaziPlugin from '../main'
 import type { ItemEntry } from '../sceneItemStore'
 import { ItemModal } from '../ui/itemModal'
@@ -130,7 +131,7 @@ export class ItemView extends ObsidianItemView {
     for (const e of this.entries) counts[e.category] = (counts[e.category] || 0) + 1
     for (const c of this.plugin.itemStore?.categories || []) {
       const n = counts[c] || 0
-      if (n > 0) this.catFilter.createEl('option', { value: c, text: `${c} (${n})` })
+      if (n > 0) this.catFilter.createEl('option', { value: c, text: `${categoryLabel('item', c)} (${n})` })
     }
     this.catFilter.value = this.filters.category
     this.catFilter.addEventListener('change', () => {
@@ -257,7 +258,7 @@ export class ItemView extends ObsidianItemView {
       if (this.filters.tag && !(e.tags || []).includes(this.filters.tag)) return false
       if (!q) return true
       const eventText = (e.events || []).map((ev) => `${ev.from} ${ev.to} ${ev.reason} ${ev.chapter}`).join(' ')
-      const hay = `${e.name} ${e.category} ${e.owner} ${e.appearance} ${e.ability} ${e.boundary} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')} ${eventText}`.toLowerCase()
+      const hay = `${e.name} ${categorySearchText('item', e.category)} ${e.owner} ${e.appearance} ${e.ability} ${e.boundary} ${e.relatedCharacters.join(' ')} ${e.summary} ${(e.tags || []).join(' ')} ${e.aliases.join(' ')} ${eventText}`.toLowerCase()
       return hay.includes(q)
     })
   }
@@ -405,8 +406,8 @@ export class ItemView extends ObsidianItemView {
     const body = card.createDiv({ cls: 'mazi-card-body' })
     const head = body.createDiv({ cls: 'mazi-card-head' })
     head.createEl('div', { cls: 'mazi-card-name', text: entry.name })
-    const badge = head.createEl('span', { cls: 'mazi-badge', text: entry.category })
-    badge.setAttribute('title', t('v.item.categoryLabel', { category: entry.category }))
+    const badge = head.createEl('span', { cls: 'mazi-badge', text: categoryLabel('item', entry.category) })
+    badge.setAttribute('title', t('v.item.categoryLabel', { category: categoryLabel('item', entry.category) }))
     if (entry.heat > 0) {
       const heat = head.createDiv({ cls: 'mazi-card-heat' })
       heat.setAttribute('aria-label', t('v.common.heatStars', { n: entry.heat }))

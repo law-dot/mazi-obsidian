@@ -6,6 +6,7 @@ import type { SceneDraft, SceneEntry } from '../sceneItemStore'
 import { ImagePickerModal } from './characterModal'
 import { ChapterSelectModal } from './chapterPicker'
 import { t } from '../i18n'
+import { categoryLabel } from '../utils/categoryLabels'
 
 /** 从已建立的地图里挑一张（场景关联地图用），回传地图文件路径 */
 class MapSelectModal extends FuzzySuggestModal<MapMeta> {
@@ -113,7 +114,7 @@ export class SceneModal extends Modal {
     new Setting(contentEl)
       .setName(t('common.category'))
       .addDropdown((dd) => {
-        for (const c of cats) dd.addOption(c, c)
+        for (const c of cats) dd.addOption(c, categoryLabel('scene', c))
         dd.setValue(this.draft.category || '其他')
         dd.onChange((v) => (this.draft.category = v))
       })

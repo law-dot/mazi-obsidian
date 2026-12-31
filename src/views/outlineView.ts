@@ -1,3 +1,4 @@
+import { readFrontmatterWordCount } from '../utils/wordCount'
 import {
   App,
   FuzzySuggestModal,
@@ -202,7 +203,7 @@ export class OutlineView extends ItemView {
         this.entries.push({
           file: f,
           status: normalizeStatus(outline?.status),
-          wordCount: Number(fm['字数'] ?? fm.wordCount ?? 0) || 0,
+          wordCount: readFrontmatterWordCount(fm),
           summary: outline?.summary || '',
           volumeName,
           chapterOrder: f.basename

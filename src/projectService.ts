@@ -164,6 +164,10 @@ export class ProjectService {
       projectMode: values.projectMode,
       projectInitialized: true
     })
+    // 英文界面的新项目把字数 frontmatter 键设为 wordCount；读取层兼容老的「字数」
+    if (getLanguage() === 'en' && settings.wordCountField === '字数') {
+      settings.wordCountField = 'wordCount'
+    }
     this.plugin.data.projectStartAuto = values.projectStartDate || ''
     if (isFirst) this.plugin.data.lastChapterPath = ''
     await this.plugin.savePluginData()

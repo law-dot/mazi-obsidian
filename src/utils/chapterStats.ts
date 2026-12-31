@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from './wordCount'
 import { App, TFile } from 'obsidian'
 import { computeChapterWordCount } from './wordCount'
 import { listFilesUnder } from './vaultScope'
@@ -92,7 +93,7 @@ export class ChapterStatsService {
 
   private async compute(): Promise<ChapterStatsSnapshot> {
     const root = normalizePath(this.getRoot())
-    const field = (this.getField() || '字数').trim() || '字数'
+    const field = effectiveWordCountField(this.getField())
     const files = listFilesUnder(this.app, root, { markdownOnly: true })
       .filter((f) => !this.isExcluded(f.path))
       .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'))
@@ -103,7 +104,8 @@ export class ChapterStatsService {
     let estimated = 0
 
     for (const file of files) {
-      const raw = this.app.metadataCache.getFileCache(file)?.frontmatter?.[field]
+      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+      const raw = fm?.[field] ?? fm?.['字数'] ?? fm?.wordCount
       const parsed = typeof raw === 'number' ? raw : Number(raw)
       if (
         raw !== undefined &&

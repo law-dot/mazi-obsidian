@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 /**
  * 物品改变扫描（v1.20.0）—— 一致性面板 AI 分析的一个专用维度。
  *
@@ -135,18 +136,18 @@ export function filterUnrecordedChanges(
     const track = matchItem(claim.item, summaries)
     if (isClaimRecorded(claim, track)) continue
     const label = track?.name || claim.item
-    const kindLabel = claim.kind === 'transfer' ? '流转' : '性状改变'
+    const kindLabel = t(claim.kind === 'transfer' ? 'm.itemScan.kind.transfer' : 'm.itemScan.kind.state')
     const key = `${label}|${claim.kind}|${claim.change}`
     if (seen.has(key)) continue
     seen.add(key)
     const detailParts: string[] = []
-    if (claim.chapter) detailParts.push(`章节：${claim.chapter}`)
-    if (claim.change) detailParts.push(`改变：${claim.change}`)
-    if (claim.evidence) detailParts.push(`原文：${claim.evidence}`)
+    if (claim.chapter) detailParts.push(t('m.itemScan.chapter', { chapter: claim.chapter }))
+    if (claim.change) detailParts.push(t('m.itemScan.change', { change: claim.change }))
+    if (claim.evidence) detailParts.push(t('m.itemScan.evidence', { evidence: claim.evidence }))
     issues.push({
       type: '物品改变未记录',
       severity: 'warning',
-      message: `「${label}」在正文中发生${kindLabel}，但轨迹里没有对应记录`,
+      message: t('m.itemScan.message', { label, kind: kindLabel }),
       filePath: claim.chapter,
       detail: detailParts.join(' · ')
     })

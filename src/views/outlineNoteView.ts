@@ -1,3 +1,4 @@
+import { effectiveWordCountField } from '../utils/wordCount'
 import {
   App,
   ItemView,
@@ -819,7 +820,7 @@ export class OutlineNoteView extends ItemView {
 
     const volume = await this.pickVolume()
     if (!volume) return
-    const wordCountField = this.plugin.data.settings.wordCountField || '字数'
+    const wordCountField = effectiveWordCountField(this.plugin.data.settings.wordCountField)
 
     try {
       const file = await this.createChapterFromLine(line, volume, wordCountField)
@@ -888,7 +889,7 @@ export class OutlineNoteView extends ItemView {
 
     const volume = await this.pickVolume()
     if (!volume) return
-    const wordCountField = this.plugin.data.settings.wordCountField || '字数'
+    const wordCountField = effectiveWordCountField(this.plugin.data.settings.wordCountField)
     let done = 0
     const created: string[] = []
     try {

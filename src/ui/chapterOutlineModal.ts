@@ -1,3 +1,4 @@
+import { readFrontmatterWordCount } from '../utils/wordCount'
 import { App, Modal, Notice, Setting, TFile } from 'obsidian'
 import { t } from '../i18n'
 import { OUTLINE_STATUSES } from '../utils/chapterOutlineBlock'
@@ -44,7 +45,7 @@ export class ChapterOutlineModal extends Modal {
     const data = await readChapterOutlineFromVolume(this.app, this.file)
     if (data) this.draft = { ...data }
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter || {}
-    this.wordCount = Number(fm['字数'] ?? fm.wordCount ?? 0) || 0
+    this.wordCount = readFrontmatterWordCount(fm)
 
     // 顶部说明：让用户明白数据存在哪
     const tip = contentEl.createDiv()

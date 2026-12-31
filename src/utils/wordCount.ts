@@ -1,4 +1,5 @@
 import { App, TFile } from 'obsidian'
+import { t } from '../i18n'
 import {
   OUTLINE_BLOCK_END,
   OUTLINE_BLOCK_START
@@ -9,6 +10,18 @@ import {
  * - 去掉 frontmatter / 章节设定区块 / 代码块 / 行内代码 / 图片 / 链接 URL / 标记符号 / 空白
  * - 中文按字算，英文按字符算（与章节树显示一致）
  */
+/** 当前界面语言对应的字数 frontmatter 键：中文项目「字数」，英文项目「wordCount」；用户自定义优先 */
+export function effectiveWordCountField(configured?: string): string {
+  const c = (configured || '').trim()
+  return c || t('s.wordField.key')
+}
+
+/** 兼容中英两种字数键读取 frontmatter */
+export function readFrontmatterWordCount(fm: Record<string, unknown>, configured?: string): number {
+  const field = effectiveWordCountField(configured)
+  return Number(fm[field] ?? fm['字数'] ?? fm.wordCount) || 0
+}
+
 export function countWords(markdown: string): number {
   let body = markdown.replace(/^---[\s\S]*?---\s*/, '')
   // 章节设定区块是大纲内容，不算进写作字数
@@ -49,7 +62,7 @@ const wordCountWrites = new Set<string>()
 export async function writeChapterWordCount(
   app: App,
   file: TFile,
-  field = '字数'
+  field = effectiveWordCountField()
 ): Promise<number> {
   const wc = await computeChapterWordCount(app, file)
   const key = file.path
