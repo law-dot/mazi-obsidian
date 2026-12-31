@@ -21,7 +21,7 @@ export const SYSTEM_README_NAME = '示例导览.md'
 /** 英文界面下同一篇用户文档的文件名（中文名仍是旧项目兼容契约） */
 export const SYSTEM_README_NAME_EN = 'Sample Guide.md'
 /** 说明文档版本：升级模板后 +1，旧文档会在初始化 / 手动刷新时自动更新 */
-export const SYSTEM_README_VERSION = 17
+export const SYSTEM_README_VERSION = 18
 
 /** 按当前界面语言取唯一用户文档的文件名 */
 export function systemReadmeName(lang: Language = 'zh'): string {

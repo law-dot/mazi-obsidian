@@ -308,19 +308,18 @@ ok('示例导览与使用手册按界面语言生成对应版本', (() => {
   const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
   return (
     SYSTEM_README_NAME === '示例导览.md' && SYSTEM_README_NAME_EN === 'Sample Guide.md' &&
-    SYSTEM_README_VERSION === 17 &&
+    SYSTEM_README_VERSION === 18 &&
     systemReadmeName('zh') === '示例导览.md' && systemReadmeName('en') === 'Sample Guide.md' &&
     systemReadmePath({ projectRoot: 'Book' }, 'zh') === 'Book/示例导览.md' &&
     systemReadmePath({ projectRoot: 'Book' }, 'en') === 'Book/Sample Guide.md' &&
     zh.includes('## 一、三分钟上手') && zh.includes('## 十、常见问题') &&
-    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 17') &&
+    zh.includes('11-系统数据') && zh.includes('mazi-doc-version: 18') &&
     en.includes('## 📖 User Guide (General Manual)') && en.includes('## 10. FAQ') &&
-    en.includes('11-System Data') && en.includes('mazi-doc-version: 17') &&
+    en.includes('11-System Data') && en.includes('mazi-doc-version: 18') &&
     en.includes('mazi-type: system-readme') &&
     en.includes('Novel/Sample Guide.md') && !en.includes('示例导览.md') &&
     !en.includes('## 一、三分钟上手') &&
-    introEn.includes('# 🧭 Sample Walkthrough') && introEn.includes('`Book/05-Chapters/`') &&
-    introEn.includes('`大纲.md`')
+    introEn.includes('# 🧭 Sample Walkthrough') && introEn.includes('`Book/05-Chapters/`')
   )
 })())
 // ---------- 13. 《青岚记》示例内容整体英文化 ----------
@@ -400,15 +399,15 @@ ok('示例 frontmatter 字符串统一转义，英文引号不破坏 YAML',
   readFileSync('src/exampleContent.ts', 'utf8').includes('const yq = (v: string): string => JSON.stringify(String(v))') &&
   !/ability: "\$\{it\.ability\}"/.test(readFileSync('src/exampleContent.ts', 'utf8'))
 )
-ok('英文导览与手册对齐英文示例作品、图片目录，不再声称正文为中文', (() => {
+ok('英文导览与手册全文无中文，且对齐英文示例作品与图片目录', (() => {
   const introEn = guideIntroContentEn({ chapterRoot: 'Book/05-Chapters' } as never)
+  const fullEn = systemReadmeContent('2.0.12', introEn, 'en')
   const en = systemReadmeContent('2.0.12', '', 'en')
   return (
     introEn.includes('Qinglan Chronicles') && !introEn.includes('《青岚记》') &&
     introEn.includes('"Drawings" subfolder') && !introEn.includes('prose stays in Chinese') &&
-    introEn.includes('`大纲.md`') &&
-    en.includes('Qinglan Chronicles') && en.includes('mazi-doc-version: 17') &&
-    !en.includes('《') && !introEn.includes('《')
+    en.includes('Qinglan Chronicles') && en.includes('mazi-doc-version: 18') &&
+    !/[\u4e00-\u9fff]/.test(fullEn)
   )
 })())
 setLanguage('zh')
